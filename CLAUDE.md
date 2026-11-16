@@ -1,0 +1,65 @@
+# Crystal Client
+
+Fabric client for crystal PvP (MC 1.21.11, Java 21, Mojang mappings) plus
+CrystalCore, a Paper plugin. Looks like vanilla until crystal mode is on.
+Edo owns everything.
+
+## Canonical documents
+
+Source of truth. Read the relevant one before answering — do not work from
+memory of a previous session.
+
+| File | Covers |
+|---|---|
+| `docs/DESIGN-v0_2.md` | everything: toggle, practice, kits, HUD, multiplayer, options, visuals, bundled mods, architecture, milestones |
+| `docs/DECISIONS.md` | resolved decisions with reasoning — check before re-opening anything |
+
+Version suffixes are intentional. New versions are new files next to the old
+ones; never overwrite or rename an existing version.
+
+When a decision contradicts a document, say so and name the file and section
+that needs updating. Never let the docs and the conversation diverge silently.
+
+## Layout
+
+| Module | What |
+|---|---|
+| `protocol/` | pure Java, no Minecraft: Bridge messages + JSON codec. Bundled into client and core |
+| `client/` | the Fabric mod. Packages per DESIGN §Tech architecture |
+| `core/` | CrystalCore, Paper plugin |
+
+Build: `./gradlew build` (Gradle wrapper; Loom 1.17 is the newest that runs on
+Java 21). Run: `./gradlew :client:runClient`. Self test with screenshots and the
+terrain shader bench: `./gradlew :client:runAutopilot` (`-PtitleOnly`,
+`-Pnopatch`). Fast restart prototype: `./gradlew :client:runRelaunch`.
+
+## How to work on this
+
+**Audit before agreeing.** Check proposals against the existing design: internal
+contradictions, mechanics that don't do what they claim, exploits (a modified
+client is the threat model for anything CrystalCore accepts), numbers that don't
+add up. If a proposal has a hole, say so and propose a fix.
+
+**Off = no trace.** Anything new must be invisible with crystal mode off: no
+screens, keybinds, channels, files outside `.crystal/`, or vanilla behaviour
+changes.
+
+**Verify rather than eyeball.** Numbers get run, data structures get a script,
+code gets compiled and tested, UI gets launched and screenshotted. When a check
+finds a problem in your own earlier work, lead with that.
+
+**Be decisive, disagree once.** Give a recommendation and defend it. If a
+decision is a mistake, argue against it once, then implement what Edo chooses.
+
+**Realistic estimates.** Don't inflate what's achievable.
+
+**Record decisions with reasoning** in `docs/DECISIONS.md` or the design doc,
+not in chat.
+
+**Confirm before editing.** Don't create or change files until Edo says so.
+Show the change list, then wait; any yes ("yes", "go", "ok do it") starts it,
+docs included. A yes covers what was listed plus whatever follows directly from
+it or closes an exploit it opened — list that in the report. A decision made
+afterwards is a new list, not a go. `/go` skips all of this.
+
+**Keep it dense.** No filler, no restating the question.

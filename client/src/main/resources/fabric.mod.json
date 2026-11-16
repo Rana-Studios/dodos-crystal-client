@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "crystal",
+  "version": "${version}",
+  "name": "Crystal Client",
+  "description": "Vanilla until you switch crystal mode on.",
+  "authors": ["Rana Studios"],
+  "license": "All-Rights-Reserved",
+  "environment": "client",
+  "entrypoints": {
+    "preLaunch": ["dev.ranastudios.crystal.boot.FastRestart"],
+    "client": ["dev.ranastudios.crystal.CrystalClient"]
+  },
+  "mixins": ["crystal.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.18.4",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*",
+    "sodium": ">=0.8.14 <0.9"
+  }
+}

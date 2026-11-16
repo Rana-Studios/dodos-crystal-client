@@ -1,0 +1,68 @@
+plugins {
+    id 'fabric-loom' version "$loom_version"
+}
+
+base {
+    archivesName = 'crystal-client'
+}
+
+repositories {
+    maven { url = 'https://api.modrinth.com/maven' }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:$minecraft_version"
+    // Yarn stops at 1.21.11; Mojang's names carry over to every later version
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:$loader_version"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:$fabric_api_version"
+    // Terrain desaturation patches Sodium's shader, so Sodium is required
+    modImplementation "maven.modrinth:sodium:$sodium_version"
+
+    implementation project(':protocol')
+    include project(':protocol')
+
+    testImplementation platform("org.junit:junit-bom:$junit_version")
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+loom {
+    runs {
+        client {
+            // A separate game folder per run config keeps .crystal/ out of the repo root
+            runDir 'run'
+        }
+        // Self test: title toggle screenshots, then the terrain saturation bench
+        // (-Pnopatch measures Sodium's unpatched shader for comparison)
+        autopilot {
+            client()
+            runDir 'run'
+            property 'crystal.autopilot', 'true'
+            property 'crystal.bench', project.hasProperty('titleOnly') ? 'false' : 'true'
+            if (project.hasProperty('nopatch')) {
+                property 'crystal.bench.nopatch', 'true'
+            }
+            programArgs '--width', '1920', '--height', '1080'
+        }
+        // Fast restart prototype: restarts once in preLaunch, then plays normally
+        relaunch {
+            client()
+            runDir 'run'
+            property 'crystal.testRelaunch', 'true'
+            property 'crystal.autopilot', 'true'
+            property 'crystal.bench', 'false'
+        }
+    }
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') {
+        expand 'version': project.version
+    }
+}
+
+test {
+    useJUnitPlatform()
+}

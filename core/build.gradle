@@ -1,0 +1,31 @@
+plugins {
+    id 'java'
+}
+
+base {
+    archivesName = 'crystal-core'
+}
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://repo.papermc.io/repository/maven-public/' }
+}
+
+dependencies {
+    compileOnly "io.papermc.paper:paper-api:$paper_api_version"
+    implementation project(':protocol')
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('plugin.yml') {
+        expand 'version': project.version
+    }
+}
+
+evaluationDependsOn(':protocol')
+
+jar {
+    // protocol is bundled; Gson comes from Paper
+    from(project(':protocol').sourceSets.main.output)
+}
