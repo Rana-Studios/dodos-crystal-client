@@ -31,8 +31,13 @@ public final class ObiCycleDrill implements Drill {
     static final Setting.IntSetting ROUNDS =
         new Setting.IntSetting("rounds", "crystal.drill.obi_cycle.rounds", 20, 5, 100, 5, "");
 
-    /** Actions per second that score 100: one per server tick. */
-    static final double PERFECT_APS = 20.0;
+    /**
+     * Actions per second that score 100 (D-24). Just above the fastest hands:
+     * 10 a second is already Insane.
+     */
+    static final double TOP_APS = 13.0;
+    /** Below 1 the curve gives normal speeds more room than a straight line. */
+    static final double CURVE = 0.75;
     /** The spot: bedrock two blocks in front of the spawn, obsidian goes on top. */
     static final BlockPos SPOT = new BlockPos(0, 0, 2);
 
@@ -59,7 +64,8 @@ public final class ObiCycleDrill implements Drill {
 
     /** Score from actions per second and accuracy, 0 to 100. Pure: unit-tested. */
     static int score(double actionsPerSecond, double accuracy) {
-        double s = 100.0 * Math.min(1.0, actionsPerSecond / PERFECT_APS) * Math.clamp(accuracy, 0.0, 1.0);
+        double speed = Math.pow(Math.clamp(actionsPerSecond / TOP_APS, 0.0, 1.0), CURVE);
+        double s = 100.0 * speed * Math.clamp(accuracy, 0.0, 1.0);
         return (int) Math.round(Math.clamp(s, 0.0, 100.0));
     }
 

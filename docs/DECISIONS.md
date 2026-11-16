@@ -157,3 +157,11 @@ Resolved decisions with their reasoning. Check here before re-opening anything.
 **Decision:** count-up and rank stamp use vanilla sounds (note block pling rising in pitch; one sound per rank).
 
 **Why:** no sound work needed now; custom sounds can come with polish in M7. Edo agreed.
+
+## D-24 — Obi Cycle score tops out at human speed (Nov 16, 2026)
+
+**Decision:** score = 100 × min(1, actions per second ÷ 13)^0.75 × accuracy, rounded. Replaces D-18's formula (top speed 20, straight line); accuracy is unchanged.
+
+**Why:** Edo's first real run, 4.3 actions per second at 89% accuracy, scored 19 (Bad) under D-18, and Edo felt it should be average. One action per tick (20 a second) is out of reach by hand; Edo: "10 aps is already insanely fast". With 20 as the top, every human run was squeezed into the bottom of the scale. 13 is just above the fastest hands (Edo's choice over 12, so Unreal stays hard: it needs 12.2 a second with no misses). The 0.75 curve (Edo's choice over a straight line) spreads the speeds people actually play at: the same run now scores 39 (Okay), 6 a second is Good, 10 a second is Great (82).
+
+**Risk:** very fast clicking techniques (jitter, butterfly) may reach 12+ actions per second. Every extra click lowers accuracy, so spamming doesn't pay, but this is the number to raise if Unreal turns out too easy. Old scores aren't comparable: Edo's Obi Cycle history was wiped when this landed.
