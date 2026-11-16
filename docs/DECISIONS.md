@@ -50,10 +50,22 @@ Resolved decisions with their reasoning. Check here before re-opening anything.
 
 **Why:** simulated: damping 30 is under-damped (ζ 0.87) and overshoots 0.4%, about one pixel, so not "no bounce". 35 is just past critical (ζ 1.01): no overshoot, settles in ~490 ms against the 450 ms target. Unit-tested in `SpringTest`.
 
-## D-08 — Title screen layout (Nov 16, 2026) — partly open
+## D-08 — Title screen layout (Nov 16, 2026)
 
 **Decided:** the bottom row (Options, Quit, Accessibility) and copyright stay still in both modes; only the three main buttons slide, and the language button cross-fades with the crystal button. Buttons other mods add to the title screen belong to the vanilla set and slide out in crystal mode. Practice and Mods are greyed with "Not built yet" until M1/M6.
 
 **Why:** sliding Options out only to slide an identical Options back in reads as a glitch. Quit and Accessibility were missing from the v0.1 crystal menu; a menu without Quit is a dead end.
 
-**Open:** with crystal mode off there is no visible way in except the RShift hotkey. And the yellow splash text stays in full colour on the grey crystal-mode panorama.
+**Crystal button in both modes (Nov 16, Edo):** the crystal button replaces the language button for good, with crystal mode off too. Language settings stay in Options → Language.
+
+**Why:** with crystal mode off the RShift hotkey was the only way in, and new players wouldn't find it. **Accepted cost:** the button is a visible trace of CC with crystal mode off, the one exception to "off = no trace".
+
+**Still open:** the yellow splash text stays in full colour on the grey crystal-mode panorama.
+
+## D-09 — Practice worlds save with sync chunk writes off (Nov 16, 2026)
+
+**Decision:** practice worlds (`.crystal/worlds`) turn Minecraft's sync chunk writes off. Vanilla worlds keep the user's own setting. Built in M1 with the world manager.
+
+**Why:** on Windows Minecraft defaults to flushing every chunk to disk one by one. On Edo's hard drive, saving the 23 MB test world took 36 s for the overworld alone. Practice worlds are small arenas that reset anyway.
+
+**Accepted risk:** a power cut or OS crash right after a save can lose the last seconds of a practice world. A game crash can't (the data is already handed to Windows).

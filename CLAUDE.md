@@ -11,7 +11,7 @@ memory of a previous session.
 
 | File | Covers |
 |---|---|
-| `docs/DESIGN-v0_2.md` | everything: toggle, practice, kits, HUD, multiplayer, options, visuals, bundled mods, architecture, milestones |
+| `docs/DESIGN-v0_3.md` | everything: toggle, practice, kits, HUD, multiplayer, options, visuals, bundled mods, architecture, milestones |
 | `docs/DECISIONS.md` | resolved decisions with reasoning — check before re-opening anything |
 
 Version suffixes are intentional. New versions are new files next to the old
@@ -42,7 +42,7 @@ add up. If a proposal has a hole, say so and propose a fix.
 
 **Off = no trace.** Anything new must be invisible with crystal mode off: no
 screens, keybinds, channels, files outside `.crystal/`, or vanilla behaviour
-changes.
+changes. The only exception is the crystal button on the title screen (D-08).
 
 **Verify rather than eyeball.** Numbers get run, data structures get a script,
 code gets compiled and tested, UI gets launched and screenshotted. When a check
