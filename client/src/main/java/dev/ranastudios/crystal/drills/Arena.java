@@ -1,0 +1,97 @@
+package dev.ranastudios.crystal.drills;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * A drill's arena, built from code. Reset clears the whole box and places every
+ * block again in one tick, so whatever the last run blew up or left behind is gone.
+ */
+public final class Arena {
+    /** Blocks are placed without neighbour updates, drops or light-order effects: it's a rebuild, not gameplay. */
+    private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
+
+    private record Placed(BlockPos pos, BlockState state) {}
+
+    private final List<Placed> blocks = new ArrayList<>();
+    /** Spawn point relative to the origin, standing on the block below it. */
+    private Vec3 spawn = new Vec3(0.5, 1.0, 0.5);
+    private float spawnYaw;
+    private int minX, minY, minZ, maxX, maxY, maxZ;
+
+    public Arena set(int x, int y, int z, BlockState state) {
+        blocks.add(new Placed(new BlockPos(x, y, z), state));
+        if (blocks.size() == 1) {
+            minX = maxX = x;
+            minY = maxY = y;
+            minZ = maxZ = z;
+        } else {
+            minX = Math.min(minX, x);
+            minY = Math.min(minY, y);
+            minZ = Math.min(minZ, z);
+            maxX = Math.max(maxX, x);
+            maxY = Math.max(maxY, y);
+            maxZ = Math.max(maxZ, z);
+        }
+        return this;
+    }
+
+    /** Fills x0..x1, y, z0..z1 inclusive. */
+    public Arena floor(int x0, int x1, int y, int z0, int z1, BlockState state) {
+        for (int x = x0; x <= x1; x++) {
+            for (int z = z0; z <= z1; z++) {
+                set(x, y, z, state);
+            }
+        }
+        return this;
+    }
+
+    public Arena spawn(double x, double y, double z, float yaw) {
+        spawn = new Vec3(x, y, z);
+        spawnYaw = yaw;
+        return this;
+    }
+
+    public Vec3 spawn() {
+        return spawn;
+    }
+
+    public float spawnYaw() {
+        return spawnYaw;
+    }
+
+    /** The cleared volume: the blocks' bounds plus headroom for what runs build or knock loose. */
+    public AABB box(BlockPos origin) {
+        return new AABB(
+            origin.getX() + minX - 4, origin.getY() + minY - 2, origin.getZ() + minZ - 4,
+            origin.getX() + maxX + 5, origin.getY() + maxY + 12, origin.getZ() + maxZ + 5);
+    }
+
+    /** Clears the box (blocks and non-player entities) and builds the arena. */
+    public void reset(ServerLevel level, BlockPos origin) {
+        AABB box = box(origin);
+        BlockState air = Blocks.AIR.defaultBlockState();
+        for (BlockPos p : BlockPos.betweenClosed((int) box.minX, (int) box.minY, (int) box.minZ,
+                (int) box.maxX - 1, (int) box.maxY - 1, (int) box.maxZ - 1)) {
+            if (!level.getBlockState(p).isAir()) {
+                level.setBlock(p, air, FLAGS);
+            }
+        }
+        for (Entity e : level.getEntitiesOfClass(Entity.class, box, e -> !(e instanceof Player))) {
+            e.discard();
+        }
+        for (Placed b : blocks) {
+            level.setBlock(origin.offset(b.pos()), b.state(), FLAGS);
+        }
+    }
+}

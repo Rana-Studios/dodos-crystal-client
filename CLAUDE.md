@@ -11,7 +11,7 @@ memory of a previous session.
 
 | File | Covers |
 |---|---|
-| `docs/DESIGN-v0_3.md` | everything: toggle, practice, kits, HUD, multiplayer, options, visuals, bundled mods, architecture, milestones |
+| `docs/DESIGN-v0_4.md` | everything: toggle, practice, kits, HUD, multiplayer, options, visuals, bundled mods, architecture, milestones |
 | `docs/DECISIONS.md` | resolved decisions with reasoning — check before re-opening anything |
 
 Version suffixes are intentional. New versions are new files next to the old
@@ -31,7 +31,9 @@ that needs updating. Never let the docs and the conversation diverge silently.
 Build: `./gradlew build` (Gradle wrapper; Loom 1.17 is the newest that runs on
 Java 21). Run: `./gradlew :client:runClient`. Self test with screenshots and the
 terrain shader bench: `./gradlew :client:runAutopilot` (`-PtitleOnly`,
-`-Pnopatch`). Fast restart prototype: `./gradlew :client:runRelaunch`.
+`-Pnopatch`). Fast restart prototype: `./gradlew :client:runRelaunch`. Practice worlds self test
+(create, play, restart, leave, reopen, duplicate, export, import, Recycle Bin):
+`./gradlew :client:runPracticeTest`; it logs "Crystal practice check" lines.
 
 ## How to work on this
 

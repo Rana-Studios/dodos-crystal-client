@@ -5,7 +5,9 @@
   "client": [
     "CubeMapMixin",
     "GameRendererMixin",
+    "IntegratedServerMixin",
     "OptionsMixin",
+    "PauseScreenMixin",
     "TitleScreenMixin",
     "sodium.DefaultShaderInterfaceMixin",
     "sodium.ShaderLoaderMixin",
