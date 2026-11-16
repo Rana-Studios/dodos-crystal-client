@@ -13,8 +13,12 @@ import java.util.concurrent.ConcurrentLinkedQueue;
  * through here: immutable snapshots one way, a queue of events the other.
  */
 public final class PracticeSession {
-    /** What the server needs to run the world's drill. Settings are a private copy. */
-    public record Snapshot(String worldId, String preset, JsonObject settings, String ruleset) {
+    /**
+     * What the server needs to run the world's drill. Settings are a private
+     * copy; {@code kitJson} is the world kit as it was when the world opened
+     * (null = none).
+     */
+    public record Snapshot(String worldId, String preset, JsonObject settings, String ruleset, @Nullable String kitJson) {
         public Snapshot {
             settings = settings.deepCopy();
         }

@@ -1,0 +1,21 @@
+# CrystalCore — server side of Crystal Client.
+#
+# Which kits players with crystal.kit.load may load. A kit must pass at least
+# one of the rule sets listed; one bad item refuses the whole kit. Every set
+# except delve also requires a vanilla-legal kit (real items, legal stacks,
+# enchantments and potions vanilla allows, no other item data).
+#
+#   any        any vanilla-legal kit
+#   tt         Tier Test: at most 14 totems, 24 rockets, 64 anchors
+#   ht3        HT3+: at most 8 totems
+#   excrystal  EXCrystal: at most 8 totems, no anchors
+#   meta       Meta Tier: no extra limits
+#   smp        SMP: only totems, pearls, crystals, obsidian, glowstone,
+#              XP bottles, diamond sword and armour; at most 32 golden
+#              apples and 32 anchors
+#   delve      the live Delve server's kit rules: Delve items only, totems
+#              and anchors stack to 16, no enchantments or potions
+#
+# An empty list turns kit loading off.
+kit-rules:
+  - any

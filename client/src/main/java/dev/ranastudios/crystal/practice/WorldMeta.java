@@ -21,6 +21,8 @@ public final class WorldMeta {
     public String preset = "";
     /** The drill's settings, keyed by setting id; missing keys use the drill's defaults. */
     public JsonObject settings = new JsonObject();
+    /** Kit id that loads on every drill reset (D-28); null = the drill hands out its own items. */
+    public String kit;
     public long created;
     /** 0 = never played. */
     public long lastPlayed;

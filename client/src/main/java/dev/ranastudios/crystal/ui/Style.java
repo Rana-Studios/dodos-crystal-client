@@ -26,6 +26,23 @@ public final class Style {
         g.renderOutline(x, y, w, h, border);
     }
 
+    /**
+     * A borderless EditBox placed inside a CC field: call before rendering
+     * widgets. The box is drawn 5 px left and 6 px above the text.
+     */
+    public static void field(GuiGraphics g, net.minecraft.client.gui.components.EditBox box) {
+        int x = box.getX() - 5;
+        int y = box.getY() - 6;
+        box(g, x, y, box.getWidth() + 10, 20, CARD, box.isFocused() ? ACCENT : BORDER);
+    }
+
+    /** Makes an EditBox a CC field: no vanilla border, CC text colours. */
+    public static net.minecraft.client.gui.components.EditBox field(net.minecraft.client.gui.components.EditBox box) {
+        box.setBordered(false);
+        box.setTextColor(TEXT);
+        return box;
+    }
+
     /** Pin marker: a small diamond, filled when pinned. */
     public static void pin(GuiGraphics g, int cx, int cy, boolean pinned, boolean hovered) {
         int c = pinned ? ACCENT : hovered ? TEXT_DIM : TEXT_FAINT;

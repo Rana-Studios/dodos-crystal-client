@@ -276,7 +276,7 @@ public final class DelveCombat {
     }
 
     /** Totems and anchors stack to 16 in Delve: set on the stack itself, as live does. */
-    static void normalize(ItemStack stack) {
+    public static void normalize(ItemStack stack) {
         DelveRules r = DelveRules.get();
         int size = stack.is(Items.TOTEM_OF_UNDYING) ? r.totem.maxStackSize : stack.is(Items.RESPAWN_ANCHOR) ? r.anchor.maxStackSize : 0;
         if (size > 0 && stack.getMaxStackSize() != size) {

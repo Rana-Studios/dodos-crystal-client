@@ -42,6 +42,8 @@ public final class PracticeScreen extends Screen {
 
     private final Screen parent;
     private List<WorldStore.Entry> entries = List.of();
+    /** Kit id → name, for the world kit on each card. */
+    private java.util.Map<String, String> kitNames = java.util.Map.of();
     private @Nullable String selected;
     private double scroll;
     private int left, contentW, cols, cardW, gridBottom;
@@ -76,6 +78,9 @@ public final class PracticeScreen extends Screen {
             entries = List.of();
             say(Component.translatable("crystal.practice.error.list"), true);
         }
+        java.util.Map<String, String> names = new java.util.HashMap<>();
+        dev.ranastudios.crystal.kits.KitLoader.store().list().forEach(k -> names.put(k.id(), k.kit().name));
+        kitNames = names;
         if (selected != null && entries.stream().noneMatch(e -> e.id().equals(selected))) {
             selected = null;
         }
@@ -121,9 +126,8 @@ public final class PracticeScreen extends Screen {
         needsSelection.add(addRenderableWidget(new CButton(x, y2, w7, 20, Component.translatable("crystal.practice.folder"),
             b -> withSelected(e -> Util.getPlatform().openPath(e.dir())))));
         x += w7 + 4;
-        CButton kits = addRenderableWidget(new CButton(x, y2, w7, 20, Component.translatable("crystal.practice.kits"), b -> {}));
-        kits.active = false;
-        kits.setTooltip(Tooltip.create(Component.translatable("crystal.soon.kits")));
+        needsSelection.add(addRenderableWidget(new CButton(x, y2, w7, 20, Component.translatable("crystal.practice.kits"),
+            b -> withSelected(e -> minecraft.setScreen(new KitsScreen(this, e))))));
         x += w7 + 4;
         needsSelection.add(addRenderableWidget(new CButton(x, y2, w7, 20, Component.translatable("crystal.practice.delete"),
             CButton.Kind.DANGER, b -> withSelected(this::confirmDelete))));
@@ -447,6 +451,10 @@ public final class PracticeScreen extends Screen {
         int textW = cardW - 32 - 18;
         g.drawString(font, font.plainSubstrByWidth(m.name, textW), tx, y + 6, Style.TEXT, false);
         String presetName = drill != null ? Component.translatable(drill.key()).getString() : m.preset;
+        String kitName = m.kit == null ? null : kitNames.get(m.kit);
+        if (kitName != null) {
+            presetName += "  ·  " + Component.translatable("crystal.practice.card.kit", kitName).getString();
+        }
         g.drawString(font, font.plainSubstrByWidth(presetName, textW), tx, y + 17, Style.TEXT_DIM, false);
         // Best score first: it's what the card is for; the bar along the bottom shows the same number
         String best = m.bestScore < 0

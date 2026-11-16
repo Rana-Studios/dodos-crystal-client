@@ -13,6 +13,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Relative;
 import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
+import net.minecraft.world.item.ItemStack;
+import dev.ranastudios.crystal.kits.KitStacks;
+import dev.ranastudios.crystal.protocol.kit.Kit;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -21,6 +24,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -42,15 +46,32 @@ public final class DrillManager {
     private final MinecraftServer server;
     private final Drill drill;
     private JsonObject settings;
+    /** The world kit (slot → stack), decoded once per server; null = none. */
+    private final @Nullable Map<Integer, ItemStack> kit;
     private @Nullable DrillRun run;
     private PracticeSession.Phase state = PracticeSession.Phase.WAITING;
     private int tick;
     private int lastScore = -1;
 
-    private DrillManager(MinecraftServer server, Drill drill, JsonObject settings) {
+    private DrillManager(MinecraftServer server, Drill drill, JsonObject settings, @Nullable Map<Integer, ItemStack> kit) {
         this.server = server;
         this.drill = drill;
         this.settings = settings;
+        this.kit = kit;
+    }
+
+    private static @Nullable Map<Integer, ItemStack> worldKit(MinecraftServer server, PracticeSession.Snapshot s) {
+        if (s.kitJson() == null) {
+            return null;
+        }
+        try {
+            Kit k = Kit.fromJsonString(s.kitJson());
+            Map<Integer, ItemStack> stacks = KitStacks.stacks(k, server.registryAccess(), k.delve());
+            return stacks.isEmpty() ? null : stacks;
+        } catch (RuntimeException e) {
+            LOGGER.warn("Crystal: world kit of {} unreadable, drill items instead", s.worldId(), e);
+            return null;
+        }
     }
 
     public static void init() {
@@ -59,8 +80,10 @@ public final class DrillManager {
             if (s == null || !server.isSingleplayer()) {
                 return;
             }
+            // Worlds made before M4 too: no "has made the advancement" lines in a practice world's chat
+            server.overworld().getGameRules().set(net.minecraft.world.level.gamerules.GameRules.SHOW_ADVANCEMENT_MESSAGES, false, server);
             Drills.get(s.preset()).filter(Drill::built).ifPresentOrElse(
-                d -> instance = new DrillManager(server, d, Drills.clean(d, s.settings())),
+                d -> instance = new DrillManager(server, d, Drills.clean(d, s.settings()), worldKit(server, s)),
                 () -> LOGGER.warn("Crystal: practice world {} has no built drill '{}'", s.worldId(), s.preset()));
         });
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
@@ -135,6 +158,14 @@ public final class DrillManager {
         }
     }
 
+    /** A kit was loaded on this server (the Kits screen or the hotkey); the running drill hears about it. */
+    public static void kitLoaded(ServerPlayer player, Map<Integer, ItemStack> kit) {
+        DrillManager m = instance;
+        if (m != null && m.run != null && player == m.player()) {
+            m.run.kitLoaded(player, kit);
+        }
+    }
+
     // ------------------------------------------------------------------ lifecycle
 
     /** New run from the top. {@code newSettings} = changed in the Drill menu; null keeps the current ones. */
@@ -160,7 +191,10 @@ public final class DrillManager {
         player.fallDistance = 0;
         Vec3 spawn = run.arena().spawn().add(Vec3.atLowerCornerOf(ORIGIN));
         player.teleportTo(level, spawn.x, spawn.y, spawn.z, Set.<Relative>of(), run.arena().spawnYaw(), run.arena().spawnPitch(), true);
-        run.setup(level, player, ORIGIN);
+        if (kit != null) {
+            KitStacks.apply(player, kit, false);
+        }
+        run.setup(level, player, ORIGIN, kit);
         state = PracticeSession.Phase.COUNTDOWN;
         tick = 0;
         publish();

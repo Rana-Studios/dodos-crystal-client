@@ -1,0 +1,232 @@
+package de.example.crystalarena.kit;
+
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.bukkit.Material;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+
+/**
+ * The items that exist in Delve, as their Minecraft stand-ins. The resource
+ * pack (tools/build_pack.py) gives them Delve names and textures; this is the
+ * server's half: what a kit may hold and how the kit editor offers it.
+ *
+ * Anything not listed here is refused in a kit.
+ */
+public final class DelveItems {
+   public enum Category {
+      GEAR("Gear", Material.NETHERITE_SWORD),
+      COMBAT("Combat", Material.END_CRYSTAL),
+      BLOCKS("Blocks", Material.STONE_BRICKS);
+
+      public final String label;
+      public final Material icon;
+
+      Category(String label, Material icon) {
+         this.label = label;
+         this.icon = icon;
+      }
+   }
+
+   // Delve material order, cheapest first: Wood, Stone, Copper, Iron, Cobalt, Voidite.
+   private static final String[] TOOL_MATERIALS = {"WOODEN", "STONE", "COPPER", "IRON", "DIAMOND", "NETHERITE"};
+   // Hide, Copper, Iron, Cobalt, Voidite.
+   private static final String[] ARMOR_MATERIALS = {"LEATHER", "COPPER", "IRON", "DIAMOND", "NETHERITE"};
+   private static final String[] TOOLS = {"SWORD", "PICKAXE", "AXE", "SHOVEL"};
+   private static final String[] ARMOR = {"HELMET", "CHESTPLATE", "LEGGINGS", "BOOTS"};
+
+   private static final List<Material> COMBAT = List.of(
+      Material.END_CRYSTAL, Material.OBSIDIAN, Material.RESPAWN_ANCHOR, Material.GLOWSTONE,
+      Material.TOTEM_OF_UNDYING, Material.GOLDEN_APPLE);
+
+   /** Building blocks, in palette order. Each maps to a Delve block (see build_pack.py). */
+   private static final List<Material> BLOCKS = List.of(
+      Material.STONE, Material.ANDESITE, Material.DEEPSLATE, Material.BLACKSTONE, Material.NETHERRACK,
+      Material.STONE_BRICKS, Material.DEEPSLATE_BRICKS, Material.POLISHED_BLACKSTONE_BRICKS, Material.NETHER_BRICKS,
+      Material.SMOOTH_STONE, Material.POLISHED_ANDESITE, Material.POLISHED_DEEPSLATE, Material.POLISHED_BLACKSTONE,
+      Material.CHISELED_STONE_BRICKS, Material.CHISELED_DEEPSLATE, Material.CHISELED_POLISHED_BLACKSTONE, Material.CHISELED_NETHER_BRICKS,
+      Material.DIRT, Material.GRASS_BLOCK, Material.SAND, Material.GRAVEL, Material.SNOW_BLOCK,
+      Material.OAK_LOG, Material.OAK_LEAVES, Material.GLASS, Material.KELP, Material.BRAIN_CORAL, Material.LADDER,
+      Material.FURNACE, Material.CRAFTING_TABLE, Material.BLAST_FURNACE, Material.SMITHING_TABLE, Material.RED_CARPET,
+      Material.COAL_ORE, Material.COPPER_ORE, Material.IRON_ORE, Material.GOLD_ORE, Material.DIAMOND_ORE,
+      Material.ANCIENT_DEBRIS, Material.EMERALD_ORE, Material.REDSTONE_ORE, Material.LAPIS_ORE, Material.NETHER_GOLD_ORE,
+      Material.TERRACOTTA, Material.YELLOW_TERRACOTTA, Material.WHITE_TERRACOTTA, Material.CYAN_TERRACOTTA,
+      Material.LIGHT_BLUE_TERRACOTTA, Material.LIME_TERRACOTTA, Material.RED_TERRACOTTA, Material.MAGENTA_TERRACOTTA);
+
+   /** Stones that also come as stairs, slab and wall: base block -> vanilla prefix of its shapes. */
+   private static final Map<Material, String> SHAPED = new LinkedHashMap<>();
+
+   static {
+      SHAPED.put(Material.STONE, "STONE");
+      SHAPED.put(Material.ANDESITE, "ANDESITE");
+      SHAPED.put(Material.BLACKSTONE, "BLACKSTONE");
+      SHAPED.put(Material.STONE_BRICKS, "STONE_BRICK");
+      SHAPED.put(Material.DEEPSLATE_BRICKS, "DEEPSLATE_BRICK");
+      SHAPED.put(Material.POLISHED_BLACKSTONE_BRICKS, "POLISHED_BLACKSTONE_BRICK");
+      SHAPED.put(Material.NETHER_BRICKS, "NETHER_BRICK");
+      SHAPED.put(Material.SMOOTH_STONE, "SMOOTH_STONE");
+      SHAPED.put(Material.POLISHED_ANDESITE, "POLISHED_ANDESITE");
+      SHAPED.put(Material.POLISHED_DEEPSLATE, "POLISHED_DEEPSLATE");
+      SHAPED.put(Material.POLISHED_BLACKSTONE, "POLISHED_BLACKSTONE");
+   }
+
+   private static final Set<Material> ALLOWED = EnumSet.noneOf(Material.class);
+
+   static {
+      ALLOWED.addAll(COMBAT);
+      ALLOWED.add(Material.ELYTRA);
+      ALLOWED.addAll(BLOCKS);
+      for (String m : TOOL_MATERIALS) {
+         for (String t : TOOLS) {
+            add(m + "_" + t);
+         }
+      }
+      for (String m : ARMOR_MATERIALS) {
+         for (String a : ARMOR) {
+            add(m + "_" + a);
+         }
+      }
+      for (String prefix : SHAPED.values()) {
+         for (String shape : new String[]{"STAIRS", "SLAB", "WALL"}) {
+            add(prefix + "_" + shape);
+         }
+      }
+   }
+
+   private static void add(String name) {
+      Material m = Material.getMaterial(name);
+      if (m != null) {
+         ALLOWED.add(m);
+      }
+   }
+
+   private DelveItems() {
+   }
+
+   /** Everything the stash builder offers: every Delve block, shaped stone, combat blocks and containers. */
+   public static List<ItemStack> builderBlocks() {
+      List<ItemStack> out = new ArrayList<>();
+      for (Material m : BLOCKS) {
+         out.add(full(m));
+         String prefix = SHAPED.get(m);
+         if (prefix != null) {
+            for (String shape : new String[]{"STAIRS", "SLAB", "WALL"}) {
+               Material shaped = Material.getMaterial(prefix + "_" + shape);
+               if (shaped != null) {
+                  out.add(full(shaped));
+               }
+            }
+         }
+      }
+      for (Material m : List.of(Material.OBSIDIAN, Material.RESPAWN_ANCHOR, Material.GLOWSTONE, Material.CHEST, Material.BEDROCK, Material.WATER_BUCKET, Material.LAVA_BUCKET)) {
+         out.add(full(m));
+      }
+      return out;
+   }
+
+   public static boolean allowed(Material type) {
+      return ALLOWED.contains(type);
+   }
+
+   /** Stack size a kit item is handed out with: Ward Stones and Anchors stack to 16 (GDD §7.6). */
+   public static int stackSize(Material type) {
+      return switch (type) {
+         case TOTEM_OF_UNDYING, RESPAWN_ANCHOR -> 16;
+         default -> type.getMaxStackSize();
+      };
+   }
+
+   public static ItemStack stack(Material type, int amount) {
+      ItemStack item = new ItemStack(type, Math.max(1, amount));
+      if (type == Material.TOTEM_OF_UNDYING || type == Material.RESPAWN_ANCHOR) {
+         ItemMeta meta = item.getItemMeta();
+         meta.setMaxStackSize(16);
+         item.setItemMeta(meta);
+         item.setAmount(Math.min(16, Math.max(1, amount)));
+      }
+      return item;
+   }
+
+   public static ItemStack full(Material type) {
+      return stack(type, stackSize(type));
+   }
+
+   public static List<ItemStack> palette(Category category) {
+      List<ItemStack> out = new ArrayList<>();
+      switch (category) {
+         case GEAR -> {
+            for (String a : ARMOR) {
+               out.add(full(Material.valueOf("NETHERITE_" + a)));
+            }
+            out.add(full(Material.ELYTRA));
+            for (String t : TOOLS) {
+               out.add(full(Material.valueOf("NETHERITE_" + t)));
+            }
+         }
+         case COMBAT -> COMBAT.forEach(m -> out.add(full(m)));
+         case BLOCKS -> BLOCKS.forEach(m -> out.add(full(m)));
+      }
+      return out;
+   }
+
+   /** Same item in every other Delve material (Iron Sword -> Wood ... Voidite Sword), or empty. */
+   public static List<Material> materials(Material type) {
+      String name = type.name();
+      for (String t : TOOLS) {
+         if (name.endsWith("_" + t)) {
+            return existing(TOOL_MATERIALS, "_" + t, true);
+         }
+      }
+      for (String a : ARMOR) {
+         if (name.endsWith("_" + a)) {
+            return existing(ARMOR_MATERIALS, "_" + a, true);
+         }
+      }
+      return List.of();
+   }
+
+   /** Same material in every other shape (sword -> pickaxe ..., stone -> stone stairs ...), or empty. */
+   public static List<Material> types(Material type) {
+      String name = type.name();
+      for (String t : TOOLS) {
+         if (name.endsWith("_" + t)) {
+            return existing(TOOLS, name.substring(0, name.length() - t.length()), false);
+         }
+      }
+      for (Map.Entry<Material, String> e : SHAPED.entrySet()) {
+         String prefix = e.getValue();
+         if (type == e.getKey() || name.equals(prefix + "_STAIRS") || name.equals(prefix + "_SLAB") || name.equals(prefix + "_WALL")) {
+            List<Material> out = new ArrayList<>();
+            out.add(e.getKey());
+            for (String shape : new String[]{"STAIRS", "SLAB", "WALL"}) {
+               Material m = Material.getMaterial(prefix + "_" + shape);
+               if (m != null) {
+                  out.add(m);
+               }
+            }
+            return out;
+         }
+      }
+      return List.of();
+   }
+
+   private static List<Material> existing(String[] parts, String fixed, boolean partFirst) {
+      List<Material> out = new ArrayList<>();
+      for (String p : parts) {
+         Material m = Material.getMaterial(partFirst ? p + fixed : fixed + p);
+         if (m != null) {
+            out.add(m);
+         }
+      }
+      return out;
+   }
+
+   /** Converts an item to another type, keeping its amount within the new stack size. */
+   public static ItemStack convert(ItemStack from, Material to) {
+      return stack(to, Math.min(from.getAmount(), stackSize(to)));
+   }
+}

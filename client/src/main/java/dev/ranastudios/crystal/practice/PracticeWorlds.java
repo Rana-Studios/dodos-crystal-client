@@ -83,7 +83,8 @@ public final class PracticeWorlds {
         Minecraft mc = Minecraft.getInstance();
         playing = entry;
         lastTick = 0;
-        PracticeSession.begin(new PracticeSession.Snapshot(entry.id(), entry.meta().preset, entry.meta().settings, entry.meta().ruleset));
+        PracticeSession.begin(new PracticeSession.Snapshot(entry.id(), entry.meta().preset, entry.meta().settings, entry.meta().ruleset,
+            worldKit(entry.meta())));
         WorldOpenFlows flows = new WorldOpenFlows(mc, LevelStorageSource.createDefault(store().root()));
         Runnable cancelled = () -> {
             finish();
@@ -98,6 +99,13 @@ public final class PracticeWorlds {
         }
     }
 
+    /** The world kit, if it still exists and belongs to the world's ruleset. */
+    private static @Nullable String worldKit(WorldMeta meta) {
+        return dev.ranastudios.crystal.kits.KitLoader.store().get(meta.kit)
+            .filter(e -> e.kit().ruleset.equals(meta.ruleset))
+            .map(e -> e.kit().toJsonString()).orElse(null);
+    }
+
     private static LevelSettings levelSettings(WorldMeta meta) {
         GameRules rules = new GameRules(FeatureFlags.DEFAULT_FLAGS, new GameRuleMap.Builder()
             .set(GameRules.ADVANCE_TIME, false)
@@ -108,6 +116,7 @@ public final class PracticeWorlds {
             .set(GameRules.SPAWN_PATROLS, false)
             .set(GameRules.SPAWN_WANDERING_TRADERS, false)
             .set(GameRules.RESPAWN_RADIUS, 0)
+            .set(GameRules.SHOW_ADVANCEMENT_MESSAGES, false)
             .build());
         // Commands on: it's the player's own practice world
         return new LevelSettings(meta.name, GameType.SURVIVAL, false, Difficulty.NORMAL, true, rules, WorldDataConfiguration.DEFAULT);

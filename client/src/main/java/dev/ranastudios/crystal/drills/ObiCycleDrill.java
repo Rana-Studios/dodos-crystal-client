@@ -107,6 +107,8 @@ public final class ObiCycleDrill implements Drill {
         private int endTick = -1;
         private final List<Integer> cycleTicks = new ArrayList<>();
         private final List<BlockPos> stray = new ArrayList<>();
+        /** Slot → the stack it's kept full with: obsidian and crystals, where the world kit has them (D-28). */
+        private final java.util.Map<Integer, ItemStack> refills = new java.util.TreeMap<>();
         private double bestRate;
 
         Run(boolean roundsMode, int durationTicks, int rounds) {
@@ -131,22 +133,65 @@ public final class ObiCycleDrill implements Drill {
         }
 
         @Override
-        public void setup(ServerLevel level, ServerPlayer player, BlockPos origin) {
+        public void setup(ServerLevel level, ServerPlayer player, BlockPos origin, java.util.Map<Integer, ItemStack> kit) {
             spotAbove = origin.offset(SPOT).above();
-            player.getInventory().clearContent();
+            refills.clear();
+            if (kit == null) {
+                // No world kit: obsidian in slot 1, crystals in slot 2 (D-22)
+                player.getInventory().clearContent();
+                refills.put(0, new ItemStack(Items.OBSIDIAN, 64));
+                refills.put(1, new ItemStack(Items.END_CRYSTAL, 64));
+            } else {
+                followKit(player, kit);
+            }
             refill(player);
-            player.getInventory().setSelectedSlot(0);
+            int first = refills.keySet().stream().filter(slot -> slot < 9 && refills.get(slot).is(Items.OBSIDIAN))
+                .findFirst().orElse(0);
+            player.getInventory().setSelectedSlot(first);
         }
 
-        /** Obsidian in slot 1, crystals in slot 2, always full (until kits arrive in M4). */
-        private static void refill(ServerPlayer player) {
+        /** The kit is already in the inventory: keep its own obsidian and crystal slots full (D-28). */
+        private void followKit(ServerPlayer player, java.util.Map<Integer, ItemStack> kit) {
+            refills.clear();
+            kit.forEach((slot, stack) -> {
+                if (stack.is(Items.OBSIDIAN) || stack.is(Items.END_CRYSTAL)) {
+                    refills.put(slot, stack.copy());
+                }
+            });
+            need(player, Items.OBSIDIAN, 0);
+            need(player, Items.END_CRYSTAL, 1);
+        }
+
+        @Override
+        public void kitLoaded(ServerPlayer player, java.util.Map<Integer, ItemStack> kit) {
+            followKit(player, kit);
+            refill(player);
+        }
+
+        /** A kit without obsidian or crystals still gets them: in the first empty hotbar slot, else {@code fallback}. */
+        private void need(ServerPlayer player, net.minecraft.world.item.Item item, int fallback) {
+            if (refills.values().stream().anyMatch(s -> s.is(item))) {
+                return;
+            }
+            int slot = fallback;
+            for (int i = 0; i < 9; i++) {
+                if (player.getInventory().getItem(i).isEmpty() && !refills.containsKey(i)) {
+                    slot = i;
+                    break;
+                }
+            }
+            refills.put(slot, new ItemStack(item, 64));
+        }
+
+        /** Every refill slot back to full, every tick. */
+        private void refill(ServerPlayer player) {
             var inv = player.getInventory();
-            if (!inv.getItem(0).is(Items.OBSIDIAN) || inv.getItem(0).getCount() < 64) {
-                inv.setItem(0, new ItemStack(Items.OBSIDIAN, 64));
-            }
-            if (!inv.getItem(1).is(Items.END_CRYSTAL) || inv.getItem(1).getCount() < 64) {
-                inv.setItem(1, new ItemStack(Items.END_CRYSTAL, 64));
-            }
+            refills.forEach((slot, full) -> {
+                ItemStack current = inv.getItem(slot);
+                if (!ItemStack.isSameItemSameComponents(current, full) || current.getCount() < full.getCount()) {
+                    inv.setItem(slot, full.copy());
+                }
+            });
         }
 
         private double seconds() {

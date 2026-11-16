@@ -1,0 +1,282 @@
+package de.example.crystalarena.kit;
+
+import de.example.crystalarena.CrystalArenaPlugin;
+import de.example.crystalarena.game.Scenario;
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.logging.Level;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
+
+/**
+ * Each player has {@link #SLOTS} kits and one of them is active — the one a
+ * match hands out. Stored in kits/&lt;uuid&gt;.yml. Files from before multiple
+ * kits (contents/armor/offhand at the top level) load as kit 1.
+ */
+public final class KitManager {
+   public static final int SLOTS = 3;
+   private static final Set<Material> ANCHOR_ITEMS = Set.of(Material.RESPAWN_ANCHOR, Material.GLOWSTONE, Material.GLOWSTONE_DUST);
+   private final CrystalArenaPlugin plugin;
+   private final ItemValidator validator;
+   private final File dir;
+   private final Map<UUID, KitManager.Kits> cache = new HashMap<>();
+
+   public KitManager(CrystalArenaPlugin plugin, ItemValidator validator) {
+      this.plugin = plugin;
+      this.validator = validator;
+      this.dir = new File(plugin.getDataFolder(), "kits");
+      if (!this.dir.exists() && !this.dir.mkdirs()) {
+         plugin.getLogger().warning("Could not create kits directory");
+      }
+   }
+
+   public ItemValidator validator() {
+      return this.validator;
+   }
+
+   private File fileFor(UUID id) {
+      return new File(this.dir, id + ".yml");
+   }
+
+   private KitManager.Kits all(UUID id) {
+      return this.cache.computeIfAbsent(id, this::read);
+   }
+
+   private KitManager.Kits read(UUID id) {
+      KitManager.Kits kits = new KitManager.Kits(new KitManager.Kit[SLOTS], 0);
+      File f = this.fileFor(id);
+      if (!f.exists()) {
+         return kits;
+      }
+      YamlConfiguration yml = YamlConfiguration.loadConfiguration(f);
+      if (yml.contains("contents")) {
+         kits.slots()[0] = readKit(yml);
+         return kits;
+      }
+      ConfigurationSection section = yml.getConfigurationSection("kits");
+      for (int i = 0; i < SLOTS; i++) {
+         if (section != null && section.isConfigurationSection(Integer.toString(i))) {
+            kits.slots()[i] = readKit(section.getConfigurationSection(Integer.toString(i)));
+         }
+      }
+      return new KitManager.Kits(kits.slots(), Math.max(0, Math.min(SLOTS - 1, yml.getInt("active", 0))));
+   }
+
+   private static KitManager.Kit readKit(ConfigurationSection yml) {
+      List<?> rawContents = yml.getList("contents");
+      List<?> rawArmor = yml.getList("armor");
+      ItemStack[] contents = new ItemStack[36];
+      if (rawContents != null) {
+         for (int i = 0; i < Math.min(36, rawContents.size()); i++) {
+            contents[i] = rawContents.get(i) instanceof ItemStack is ? is : null;
+         }
+      }
+
+      ItemStack[] armor = new ItemStack[4];
+      if (rawArmor != null) {
+         for (int i = 0; i < Math.min(4, rawArmor.size()); i++) {
+            armor[i] = rawArmor.get(i) instanceof ItemStack is ? is : null;
+         }
+      }
+
+      return new KitManager.Kit(contents, armor, yml.getItemStack("offhand"));
+   }
+
+   private void write(UUID id) {
+      KitManager.Kits kits = this.all(id);
+      YamlConfiguration yml = new YamlConfiguration();
+      yml.set("active", kits.active());
+      for (int i = 0; i < SLOTS; i++) {
+         KitManager.Kit kit = kits.slots()[i];
+         if (kit != null) {
+            String at = "kits." + i + ".";
+            yml.set(at + "contents", new ArrayList<>(Arrays.asList(kit.contents())));
+            yml.set(at + "armor", new ArrayList<>(Arrays.asList(kit.armor())));
+            yml.set(at + "offhand", kit.offhand());
+         }
+      }
+
+      try {
+         yml.save(this.fileFor(id));
+      } catch (IOException var5) {
+         this.plugin.getLogger().log(Level.SEVERE, "Could not save kits for " + id, (Throwable)var5);
+      }
+   }
+
+   /** The active kit, or null if the player never saved one. */
+   public KitManager.Kit load(UUID id) {
+      KitManager.Kits kits = this.all(id);
+      return kits.slots()[kits.active()];
+   }
+
+   public KitManager.Kit load(UUID id, int slot) {
+      return this.all(id).slots()[slot];
+   }
+
+   public int active(UUID id) {
+      return this.all(id).active();
+   }
+
+   public void setActive(UUID id, int slot) {
+      KitManager.Kits kits = this.all(id);
+      this.cache.put(id, new KitManager.Kits(kits.slots(), slot));
+      this.write(id);
+   }
+
+   public void clear(UUID id, int slot) {
+      this.all(id).slots()[slot] = null;
+      this.write(id);
+   }
+
+   /** Validates and stores a kit; on any problem nothing is stored. */
+   public KitManager.SaveResult save(UUID id, int slot, KitManager.Kit kit) {
+      List<String> problems = new ArrayList<>();
+      for (ItemStack item : kit.contents()) {
+         this.check(item, problems);
+      }
+      for (ItemStack item : kit.armor()) {
+         this.check(item, problems);
+      }
+      this.check(kit.offhand(), problems);
+      if (!problems.isEmpty()) {
+         return new KitManager.SaveResult(false, problems);
+      }
+      this.all(id).slots()[slot] = kit;
+      this.write(id);
+      return new KitManager.SaveResult(true, List.of());
+   }
+
+   private void check(ItemStack item, List<String> problems) {
+      String reason = this.validator.reject(item);
+      if (reason != null && !problems.contains(reason)) {
+         problems.add(reason);
+      }
+   }
+
+   public void apply(Player p, Scenario scenario) {
+      PlayerInventory inv = p.getInventory();
+      inv.clear();
+      inv.setArmorContents(new ItemStack[4]);
+      inv.setItemInOffHand(null);
+      KitManager.Kit kit = this.load(p.getUniqueId());
+      if (kit == null) {
+         kit = defaultKit();
+      }
+
+      for (int i = 0; i < kit.contents().length; i++) {
+         ItemStack item = kit.contents()[i];
+         if (this.keep(item, scenario)) {
+            inv.setItem(i, strip(item));
+         }
+      }
+
+      ItemStack[] armor = new ItemStack[4];
+
+      for (int ix = 0; ix < 4; ix++) {
+         ItemStack item = kit.armor()[ix];
+         armor[ix] = this.keep(item, scenario) ? strip(item) : null;
+      }
+
+      inv.setArmorContents(armor);
+      if (this.keep(kit.offhand(), scenario)) {
+         inv.setItemInOffHand(strip(kit.offhand()));
+      }
+
+      p.updateInventory();
+      Bukkit.getScheduler().runTaskLater(this.plugin, new InventorySync(p), 1L);
+   }
+
+   public List<ItemStack> kitItems(Player p, Scenario scenario) {
+      KitManager.Kit kit = this.load(p.getUniqueId());
+      if (kit == null) {
+         kit = defaultKit();
+      }
+
+      List<ItemStack> out = new ArrayList<>();
+
+      for (ItemStack item : kit.contents()) {
+         if (scenario == null ? item != null && !item.getType().isAir() : this.keep(item, scenario)) {
+            out.add(item.clone());
+         }
+      }
+
+      for (ItemStack itemx : kit.armor()) {
+         if (scenario == null ? itemx != null && !itemx.getType().isAir() : this.keep(itemx, scenario)) {
+            out.add(itemx.clone());
+         }
+      }
+
+      ItemStack off = kit.offhand();
+      if (scenario == null ? off != null && !off.getType().isAir() : this.keep(off, scenario)) {
+         out.add(off.clone());
+      }
+
+      return out;
+   }
+
+   // Kits saved before the Delve whitelist may hold banned items; they are
+   // dropped when handed out rather than failing the whole kit.
+   private boolean keep(ItemStack item, Scenario scenario) {
+      return item != null && !item.getType().isAir() && this.validator.reject(strip(item)) == null
+         ? !scenario.stripsAnchors() || !ANCHOR_ITEMS.contains(item.getType())
+         : false;
+   }
+
+   /** What a player fights with before saving a kit of their own: full Voidite and the crystal set. */
+   public static KitManager.Kit defaultKit() {
+      ItemStack[] contents = new ItemStack[36];
+      contents[0] = DelveItems.full(Material.NETHERITE_SWORD);
+      contents[1] = DelveItems.full(Material.END_CRYSTAL);
+      contents[2] = DelveItems.full(Material.OBSIDIAN);
+      contents[3] = DelveItems.full(Material.RESPAWN_ANCHOR);
+      contents[4] = DelveItems.full(Material.GLOWSTONE);
+      contents[5] = DelveItems.full(Material.TOTEM_OF_UNDYING);
+      contents[6] = DelveItems.full(Material.GOLDEN_APPLE);
+      contents[7] = DelveItems.full(Material.NETHERITE_PICKAXE);
+      contents[8] = DelveItems.full(Material.TOTEM_OF_UNDYING);
+      ItemStack[] armor = new ItemStack[]{
+         DelveItems.full(Material.NETHERITE_BOOTS),
+         DelveItems.full(Material.NETHERITE_LEGGINGS),
+         DelveItems.full(Material.NETHERITE_CHESTPLATE),
+         DelveItems.full(Material.NETHERITE_HELMET)
+      };
+      return new KitManager.Kit(contents, armor, DelveItems.full(Material.TOTEM_OF_UNDYING));
+   }
+
+   public static record Kit(ItemStack[] contents, ItemStack[] armor, ItemStack offhand) {
+      public boolean isEmpty() {
+         return Arrays.stream(this.contents).allMatch(KitManager::empty)
+            && Arrays.stream(this.armor).allMatch(KitManager::empty)
+            && empty(this.offhand);
+      }
+   }
+
+   /** A copy without enchantments: Delve has none, and older kits carry them. */
+   static ItemStack strip(ItemStack item) {
+      ItemStack copy = item.clone();
+      copy.removeEnchantments();
+      return copy;
+   }
+
+   static boolean empty(ItemStack item) {
+      return item == null || item.getType().isAir();
+   }
+
+   private static record Kits(KitManager.Kit[] slots, int active) {
+   }
+
+   public static record SaveResult(boolean success, List<String> problems) {
+   }
+}
