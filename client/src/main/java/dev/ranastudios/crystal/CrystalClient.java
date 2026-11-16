@@ -5,7 +5,10 @@ import dev.ranastudios.crystal.dev.Autopilot;
 import dev.ranastudios.crystal.drills.DrillManager;
 import dev.ranastudios.crystal.mode.CrystalMode;
 import dev.ranastudios.crystal.practice.PracticeWorlds;
+import dev.ranastudios.crystal.render.DelveAnchorRenderer;
 import dev.ranastudios.crystal.render.PanoramaPass;
+import dev.ranastudios.crystal.rules.DelveAnchors;
+import dev.ranastudios.crystal.rules.DelveWorld;
 import net.fabricmc.api.ClientModInitializer;
 
 public final class CrystalClient implements ClientModInitializer {
@@ -16,6 +19,9 @@ public final class CrystalClient implements ClientModInitializer {
         BridgeClient.init();
         PracticeWorlds.init();
         DrillManager.init();
+        DelveAnchors.init();
+        DelveWorld.init();
+        DelveAnchorRenderer.init();
         Autopilot.initIfRequested();
     }
 }

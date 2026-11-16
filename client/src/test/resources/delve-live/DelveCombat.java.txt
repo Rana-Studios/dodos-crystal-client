@@ -1,0 +1,338 @@
+package de.example.crystalcombat;
+
+import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+import org.bukkit.FluidCollisionMode;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.World;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.damage.DamageSource;
+import org.bukkit.damage.DamageType;
+import org.bukkit.entity.EnderCrystal;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
+import org.bukkit.event.entity.EntityDamageEvent.DamageModifier;
+import io.papermc.paper.event.entity.EntityKnockbackEvent;
+import org.bukkit.event.entity.EntityResurrectEvent;
+import org.bukkit.inventory.EntityEquipment;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
+import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.BoundingBox;
+import org.bukkit.util.RayTraceResult;
+import org.bukkit.util.Vector;
+
+/**
+ * Delve's combat numbers (GDD §12), on Minecraft's 20 health instead of
+ * Delve's 100 — every Delve figure here is divided by 5.
+ *
+ * Crystals and anchors no longer hurt players through Minecraft's explosion:
+ * the explosion only breaks blocks, and this class deals the Delve blast to
+ * each player itself — damage by distance to the feet × wall cover, one push.
+ * Armour is Delve's flat percentage for every kind of damage, not Minecraft's
+ * armour points.
+ */
+public final class DelveCombat implements Listener {
+   /** GDD §12.3: 65 at 0.5 blocks, linear to 0 at 6. */
+   static final double CRYSTAL_DAMAGE = 13.0;
+   static final double CRYSTAL_FULL = 0.5;
+   static final double CRYSTAL_RANGE = 6.0;
+   /** GDD §12.4: 84 per charge at 1 block, to 0 at 8. */
+   static final double ANCHOR_DAMAGE = 16.8;
+   static final double ANCHOR_FULL = 1.0;
+   static final double ANCHOR_RANGE = 8.0;
+   /**
+    * GDD §12.3 gives 12 blocks/s for Delve, chosen to throw ~4.5 blocks with no
+    * air drag. Minecraft's air drag eats about a tenth of the speed each tick,
+    * so the same 4.5-block throw here needs ~0.45 blocks/tick at the blast.
+    */
+   static final double KNOCKBACK = 0.45;
+
+   private final CrystalCombatPlugin plugin;
+   private final Map<UUID, Float> charge = new HashMap<>();
+   // Set while this class deals a blast, so its own damage passes through as-is.
+   private Double dealing;
+   private int blockOnly;
+   private BukkitTask speedTask;
+
+   public DelveCombat(CrystalCombatPlugin plugin) {
+      this.plugin = plugin;
+   }
+
+   public void start() {
+      this.speedTask = this.plugin.getServer().getScheduler().runTaskTimer(this.plugin, () -> {
+         for (Player p : this.plugin.getServer().getOnlinePlayers()) {
+            this.applyAttackSpeed(p);
+         }
+      }, 2L, 2L);
+   }
+
+   public void stop() {
+      if (this.speedTask != null) {
+         this.speedTask.cancel();
+      }
+   }
+
+   // ------------------------------------------------------------------ swords
+
+   /** Delve sword damage (÷5) and cooldown in seconds, by Minecraft material. */
+   private static double[] sword(Material type) {
+      return switch (type) {
+         case WOODEN_SWORD -> new double[]{0.8, 0.70};
+         case STONE_SWORD -> new double[]{1.0, 0.68};
+         case COPPER_SWORD -> new double[]{1.3, 0.62};
+         case IRON_SWORD -> new double[]{1.6, 0.58};
+         case DIAMOND_SWORD -> new double[]{1.8, 0.55};
+         case NETHERITE_SWORD -> new double[]{2.2, 0.50};
+         default -> null;
+      };
+   }
+
+   /**
+    * Minecraft's sword attack speed is the player's base (4) plus the sword's
+    * own -2.4. Setting the base per held sword gives Delve's cooldown without
+    * touching the item.
+    */
+   private void applyAttackSpeed(Player p) {
+      AttributeInstance speed = p.getAttribute(Attribute.ATTACK_SPEED);
+      if (speed == null) {
+         return;
+      }
+      double[] s = sword(p.getInventory().getItemInMainHand().getType());
+      double base = s == null ? 4.0 : 1.0 / s[1] + 2.4;
+      if (Math.abs(speed.getBaseValue() - base) > 1.0E-6) {
+         speed.setBaseValue(base);
+      }
+   }
+
+   @EventHandler
+   public void onPreAttack(PrePlayerAttackEntityEvent event) {
+      this.charge.put(event.getPlayer().getUniqueId(), event.getPlayer().getAttackCooldown());
+   }
+
+   /** Sword hits scale with charge and do nothing below 20% (GDD §12.3). Other items hit for 0.4. */
+   private double meleeDamage(Player attacker) {
+      float c = this.charge.getOrDefault(attacker.getUniqueId(), 1.0F);
+      if (c < 0.2F) {
+         return 0.0;
+      }
+      double[] s = sword(attacker.getInventory().getItemInMainHand().getType());
+      return (s == null ? 0.4 : s[0]) * c;
+   }
+
+   // ------------------------------------------------------------------ armour
+
+   private static double pieceShare(Material type) {
+      String n = type.name();
+      double set;
+      if (n.startsWith("LEATHER_")) {
+         set = 0.12;
+      } else if (n.startsWith("COPPER_")) {
+         set = 0.24;
+      } else if (n.startsWith("IRON_")) {
+         set = 0.40;
+      } else if (n.startsWith("DIAMOND_")) {
+         set = 0.56;
+      } else if (n.startsWith("NETHERITE_")) {
+         set = 0.68;
+      } else {
+         return 0.0;
+      }
+      if (n.endsWith("_CHESTPLATE")) {
+         return set * 0.40;
+      } else if (n.endsWith("_LEGGINGS")) {
+         return set * 0.30;
+      } else if (n.endsWith("_HELMET") || n.endsWith("_BOOTS")) {
+         return set * 0.15;
+      }
+      return 0.0;
+   }
+
+   /** GDD §12.3: a set's reduction split chest 40, legs 30, helmet 15, boots 15. */
+   static double reduction(Player p) {
+      EntityEquipment eq = p.getEquipment();
+      double total = 0.0;
+      for (ItemStack piece : new ItemStack[]{eq.getHelmet(), eq.getChestplate(), eq.getLeggings(), eq.getBoots()}) {
+         if (piece != null) {
+            total += pieceShare(piece.getType());
+         }
+      }
+      return Math.min(0.95, total);
+   }
+
+   // ------------------------------------------------------------------ damage
+
+   @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+   public void onDamage(EntityDamageEvent event) {
+      if (!(event.getEntity() instanceof Player victim)) {
+         return;
+      }
+      DamageCause cause = event.getCause();
+      boolean explosion = cause == DamageCause.ENTITY_EXPLOSION || cause == DamageCause.BLOCK_EXPLOSION;
+      double raw;
+      if (this.dealing != null) {
+         raw = this.dealing;
+      } else if (explosion && this.blockOnly > 0) {
+         event.setCancelled(true);
+         return;
+      } else if (cause == DamageCause.ENTITY_ATTACK && event instanceof EntityDamageByEntityEvent byEntity
+         && byEntity.getDamager() instanceof Player attacker) {
+         raw = this.meleeDamage(attacker);
+         if (raw <= 0.0) {
+            event.setCancelled(true);
+            return;
+         }
+      } else {
+         raw = event.getDamage();
+      }
+      double amount = raw * (1.0 - reduction(victim));
+      for (DamageModifier m : DamageModifier.values()) {
+         if (m != DamageModifier.BASE && event.isApplicable(m)) {
+            event.setDamage(m, 0.0);
+         }
+      }
+      event.setDamage(DamageModifier.BASE, amount);
+   }
+
+   /** Explosions never push players; the Delve blast pushes once, below. */
+   @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+   public void onKnockback(EntityKnockbackEvent event) {
+      if (event.getEntity() instanceof Player
+         && (event.getCause() == EntityKnockbackEvent.Cause.EXPLOSION || this.dealing != null)) {
+         event.setCancelled(true);
+      }
+   }
+
+   // ------------------------------------------------------------------ blasts
+
+   /** Runs an explosion that may break blocks but never touches a player. */
+   public void blocksOnly(Runnable explosion) {
+      this.blockOnly++;
+      try {
+         explosion.run();
+      } finally {
+         this.blockOnly--;
+      }
+   }
+
+   /**
+    * A Delve blast at {@code origin}: each player within range takes
+    * {@code hits} separate blows (no i-frames, so each lethal one pops a Ward
+    * Stone) and one push.
+    */
+   public void blast(Location origin, Entity credit, double damage, double full, double range, int hits) {
+      World world = origin.getWorld();
+      for (Player p : world.getPlayers()) {
+         if (p.isDead() || p.getGameMode() == GameMode.CREATIVE || p.getGameMode() == GameMode.SPECTATOR) {
+            continue;
+         }
+         double d = p.getLocation().distance(origin);
+         if (d >= range) {
+            continue;
+         }
+         double falloff = d <= full ? 1.0 : 1.0 - (d - full) / (range - full);
+         double cover = exposure(origin, p);
+         if (cover <= 0.0) {
+            continue;
+         }
+         double each = damage * falloff * cover;
+         DamageSource source = credit == null
+            ? DamageSource.builder(DamageType.EXPLOSION).withDamageLocation(origin).build()
+            : DamageSource.builder(DamageType.PLAYER_EXPLOSION).withCausingEntity(credit).withDirectEntity(credit).withDamageLocation(origin).build();
+         for (int i = 0; i < hits && !p.isDead(); i++) {
+            this.dealing = each;
+            try {
+               p.damage(each, source);
+            } finally {
+               this.dealing = null;
+            }
+         }
+         if (!p.isDead()) {
+            Vector push = p.getEyeLocation().toVector().subtract(origin.toVector());
+            if (push.lengthSquared() > 1.0E-6) {
+               p.setVelocity(p.getVelocity().add(push.normalize().multiply(KNOCKBACK * falloff * cover)));
+            }
+         }
+      }
+   }
+
+   /** Minecraft's exposure: the share of points on the body with a clear line to the blast. */
+   static double exposure(Location origin, Player p) {
+      BoundingBox box = p.getBoundingBox();
+      int clear = 0;
+      int total = 0;
+      for (double x = 0; x <= 1.0; x += 0.5) {
+         for (double y = 0; y <= 1.0; y += 0.25) {
+            for (double z = 0; z <= 1.0; z += 0.5) {
+               Vector point = new Vector(box.getMinX() + box.getWidthX() * x, box.getMinY() + box.getHeight() * y, box.getMinZ() + box.getWidthZ() * z);
+               Vector to = origin.toVector().subtract(point);
+               double len = to.length();
+               total++;
+               if (len < 1.0E-3) {
+                  clear++;
+                  continue;
+               }
+               RayTraceResult hit = origin.getWorld().rayTraceBlocks(point.toLocation(origin.getWorld()), to, len, FluidCollisionMode.NEVER, true);
+               if (hit == null) {
+                  clear++;
+               }
+            }
+         }
+      }
+      return (double)clear / total;
+   }
+
+   /** Crystals detonate here: blocks via a harmless explosion, players via the Delve blast. */
+   @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+   public void onCrystalHit(EntityDamageEvent event) {
+      if (!(event.getEntity() instanceof EnderCrystal crystal) || !crystal.isValid()) {
+         return;
+      }
+      event.setCancelled(true);
+      Entity credit = null;
+      if (event instanceof EntityDamageByEntityEvent byEntity) {
+         Entity damager = byEntity.getDamager();
+         if (damager instanceof Player) {
+            credit = damager;
+         } else if (damager instanceof org.bukkit.entity.Projectile proj && proj.getShooter() instanceof Player shooter) {
+            credit = shooter;
+         }
+      }
+      Location origin = crystal.getLocation();
+      crystal.remove();
+      this.blast(origin, credit, CRYSTAL_DAMAGE, CRYSTAL_FULL, CRYSTAL_RANGE, 1);
+      // Chains (GDD §12.2): the explosion damages nearby crystals, which come back through here.
+      this.blocksOnly(() -> origin.getWorld().createExplosion(origin, 6.0F, false, this.plugin.crystalBreakBlocks));
+   }
+
+   // ---------------------------------------------------------------- ward stone
+
+   /** GDD §12.6: a pop leaves 30 of 100 health and 3 s without lava damage; no absorption, no regeneration. */
+   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+   public void onPop(EntityResurrectEvent event) {
+      if (event.getEntity() instanceof Player p) {
+         this.plugin.getServer().getScheduler().runTask(this.plugin, () -> {
+            if (!p.isValid()) {
+               return;
+            }
+            p.removePotionEffect(PotionEffectType.ABSORPTION);
+            p.removePotionEffect(PotionEffectType.REGENERATION);
+            p.removePotionEffect(PotionEffectType.FIRE_RESISTANCE);
+            p.addPotionEffect(new PotionEffect(PotionEffectType.FIRE_RESISTANCE, 60, 0, false, false, true));
+            p.setHealth(Math.min(6.0, p.getAttribute(Attribute.MAX_HEALTH).getValue()));
+         });
+      }
+   }
+}

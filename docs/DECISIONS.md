@@ -76,7 +76,7 @@ Resolved decisions with their reasoning. Check here before re-opening anything.
 
 **Why:** Edo chose the live config over the plugin's own default config. The two differ (anchor damage-multiplier 1.0 live vs 0.7 default; the live file still has a totem grace window that the plugin ignores). delve-pvp-mc deploys from its `server/` folder, so "live" is a file CC's tests can read.
 
-**Known:** `totem-grace-ticks: 20` is ignored by the plugin since 1.2.1, and anchor `damage-multiplier` may not be read any more since the plugin deals anchor damage itself. M2 checks both in the code.
+**Checked in M2:** three live settings are dead. `totem-grace-ticks: 20` is read and then ignored with a warning. Anchor `damage-multiplier` only scales Minecraft's own anchor damage, which Delve never lets through. The whole `anchor.display` block belongs to a floating number that the charge textures replaced. Edo agreed to remove them from the live config in a separate delve-pvp-mc PR (merging it redeploys the server).
 
 ## D-11 — Drill arenas are built from code (Nov 16, 2026)
 
@@ -101,3 +101,23 @@ Resolved decisions with their reasoning. Check here before re-opening anything.
 **Decision:** M2 is "Delve rules": the client's copy of the live Delve combat on the integrated server, plus a test that reads delve-pvp-mc's live config and fails if CC's numbers differ. The old M2–M6 become M3–M7.
 
 **Why:** v0.1 gave every world a ruleset but no milestone ever built one. Doing it before the first real drill means every drill from M3 on is tested under both rulesets from the start. Edo's choice over doing it late in M7.
+
+## D-15 — Live Delve rules are synced by a script, checked by a test (Nov 16, 2026)
+
+**Decision:** every Delve number CC uses lives in `crystal/delve-rules.json`. `tools/sync_delve_rules.py` copies the live configs, the plugins' default configs, `DelveCombat.java`, `CrystalCombatPlugin.java` and the anchor textures from delve-pvp-mc into this repo; `DelveRulesMatchTest` fails when a CC number differs from them. Run the script at the start of every milestone.
+
+**Why:** about half of Delve's numbers (damage, falloff, armour shares, swords, the pop) only exist in the plugin's code, not its config, so the test reads both. Downloading from GitHub during every build would make the build fail offline.
+
+**Accepted weakness:** a live change is only noticed after the script runs, not the moment it happens. Checked by mutation: changing any of four numbers in delve-rules.json made the test fail.
+
+## D-16 — Drill dummies are fake players (Nov 16, 2026)
+
+**Decision:** any dummy a drill hits or blows up is a fake player, never a mob or armour stand.
+
+**Why:** live Delve applies armour, melee and blast damage only when the victim is a player. A mob dummy in a Delve world would take vanilla damage, and the drill would train the wrong numbers.
+
+## D-17 — Anchors use the live Delve texture; crystals use CC's models (Nov 16, 2026)
+
+**Decision:** in Delve worlds every respawn anchor is drawn with the live server's charge texture (anchor_00 to anchor_16) on all six faces, copied from delve-pvp-mc's resource pack. Crystals use CC's own models in every world; the live server's spinning purple cube is not copied.
+
+**Why:** the live server shows the charge by texture (GDD §12.4); a floating number would read differently from what players see on delvepvp. Edo chose CC's crystal models over Delve's cube.

@@ -1,0 +1,21 @@
+crystal:
+  # Crystal-Entity sofort entfernen und im selben Tick zuenden,
+  # statt den normalen Vanilla-Ablauf abzuwarten.
+  # Spart den serverseitigen Anteil der Verzoegerung (wenige ms).
+  instant-detonate: false
+
+  # Explosionsstaerke. Vanilla-Crystal = 6.0
+  explosion-power: 6.0
+
+  # Sollen Bloecke zerstoert werden? false = reiner Spielerschaden,
+  # Obsidian und Umgebung bleiben stehen (deutlich weniger Serverlast).
+  break-blocks: true
+
+  # Feuer nach der Explosion
+  set-fire: false
+
+anchor:
+  # Bloecke bei der Anchor-Explosion zerstoeren
+  break-blocks: false
+  # Anteil der zerstoerten Bloecke, der als Item dropt (0.0 - 1.0)
+  drop-yield: 0.3
