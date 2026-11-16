@@ -22,6 +22,7 @@ dependencies {
     implementation project(':protocol')
     include project(':protocol')
 
+    testImplementation 'org.yaml:snakeyaml:2.3'
     testImplementation platform("org.junit:junit-bom:$junit_version")
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
@@ -50,6 +51,13 @@ loom {
             client()
             runDir 'run'
             property 'crystal.practiceTest', 'true'
+            programArgs '--width', '1280', '--height', '720'
+        }
+        // Delve rules self test: every rule checked against delve-rules.json, then the same crystal in a vanilla world
+        delveTest {
+            client()
+            runDir 'run'
+            property 'crystal.delveTest', 'true'
             programArgs '--width', '1280', '--height', '720'
         }
         // Fast restart prototype: restarts once in preLaunch, then plays normally

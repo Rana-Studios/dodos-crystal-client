@@ -1,0 +1,263 @@
+package de.example.crystalcombat;
+
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import org.bukkit.Material;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
+import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
+import org.bukkit.plugin.java.JavaPlugin;
+
+public class CrystalCombatPlugin extends JavaPlugin {
+   public boolean iframesEnabled;
+   public int environmentalIframeTicks;
+   public boolean sharedEnvTimer;
+   public Set<DamageCause> noIframeCauses = EnumSet.noneOf(DamageCause.class);
+   public int totemGraceTicks;
+   public int iframeSweepTicks;
+   public boolean applyOnChunkLoad;
+   public boolean requireFullCharge;
+   public boolean applyToPlayers;
+   public boolean applyToMobs;
+   public int crystalCooldownTicks;
+   public double anchorDamageMultiplier;
+   public boolean anchorBreakEnabled;
+   public int anchorBreakRadius;
+   public int anchorBreakVerticalRadius;
+   public int anchorBreakYOffset;
+   public double anchorBlockRadiusMultiplier;
+   public Set<Material> anchorBreakMaterials = EnumSet.noneOf(Material.class);
+   public double anchorBreakDropChance;
+   public boolean anchorSuppressVanillaBlocks;
+   public boolean anchorChargesEnabled;
+   public int anchorMaxCharges;
+   public double anchorExplosionPower;
+   public int anchorBlockExplosions;
+   public int anchorExplosionDelayTicks;
+   public double anchorExplosionSpread;
+   public boolean anchorCreditDetonator;
+   public boolean anchorDetonateInNether;
+   public boolean anchorDisplayEnabled;
+   public double anchorDisplayRange;
+   public int anchorDisplayIntervalTicks;
+   public double anchorDisplayYOffset;
+   public double anchorDisplayScale;
+   public String anchorDisplayFormat;
+   public boolean anchorDisplayShowEmpty;
+   public boolean totemNormalize;
+   public int totemMaxStackSize;
+   public int totemRescanSeconds;
+   public int totemAbsorptionAmplifier;
+   public boolean applesEnabled;
+   public int appleFoodLevel;
+   public float appleSaturation;
+   public boolean appleRemoveAbsorption;
+   public List<String> goldenAppleEffects;
+   public List<String> enchantedGoldenAppleEffects;
+   public double dummyHealth;
+   public boolean dummyNetheriteArmor;
+   public int dummyProtectionLevel;
+   private TotemListener totemListener;
+   private IFrameListener iframeListener;
+   private DamageDebugListener debugListener;
+   private AnchorChargeStore anchorChargeStore;
+   private AnchorDisplayManager anchorDisplayManager;
+   private Visuals visuals;
+   private CrystalDisplayManager crystalDisplayManager;
+   public int anchorMaxStackSize;
+   public boolean crystalBreakBlocks;
+   private DelveCombat delveCombat;
+
+   public void onEnable() {
+      this.saveDefaultConfig();
+      this.loadSettings();
+      this.iframeListener = new IFrameListener(this);
+      this.getServer().getPluginManager().registerEvents(this.iframeListener, this);
+      this.iframeListener.applyToAllWorlds();
+      this.iframeListener.startSweepTask();
+      this.getServer().getPluginManager().registerEvents(new AttackChargeListener(this), this);
+      this.debugListener = new DamageDebugListener(this);
+      this.getServer().getPluginManager().registerEvents(this.debugListener, this);
+      this.delveCombat = new DelveCombat(this);
+      this.getServer().getPluginManager().registerEvents(this.delveCombat, this);
+      this.delveCombat.start();
+      this.anchorChargeStore = new AnchorChargeStore(this);
+      this.getServer().getPluginManager().registerEvents(new AnchorListener(this, this.anchorChargeStore, this.delveCombat), this);
+      AnchorDisplayManager.purgeStale(this);
+      this.visuals = new Visuals(this);
+      this.visuals.start();
+      this.anchorDisplayManager = new AnchorDisplayManager(this, this.anchorChargeStore, this.visuals);
+      this.anchorChargeStore.onChange(this.anchorDisplayManager::update);
+      this.getServer().getPluginManager().registerEvents(this.anchorDisplayManager, this);
+      this.anchorDisplayManager.start();
+      this.crystalDisplayManager = new CrystalDisplayManager(this, this.visuals);
+      this.getServer().getPluginManager().registerEvents(this.crystalDisplayManager, this);
+      this.crystalDisplayManager.start();
+      this.getServer().getPluginManager().registerEvents(new CrystalListener(this), this);
+      this.getServer().getPluginManager().registerEvents(new AppleListener(this), this);
+      this.totemListener = new TotemListener(this);
+      this.getServer().getPluginManager().registerEvents(this.totemListener, this);
+      this.totemListener.startRescanTask();
+      DummyCommand var1 = new DummyCommand(this);
+      this.getServer().getPluginManager().registerEvents(var1, this);
+      if (this.getCommand("dummy") != null) {
+         this.getCommand("dummy").setExecutor(var1);
+         this.getCommand("dummy").setTabCompleter(var1);
+      }
+
+      this.getLogger()
+         .info(
+            "CrystalCombat active (env iframes: "
+               + this.environmentalIframeTicks
+               + "t, crystal cooldown: "
+               + this.crystalCooldownTicks
+               + "t, anchor damage: "
+               + (int)Math.round(this.anchorDamageMultiplier * 100.0)
+               + "%, anchor charges: "
+               + this.anchorMaxCharges
+               + ", totem stack: "
+               + this.totemMaxStackSize
+               + ")"
+         );
+      if (this.getServer().getPluginManager().getPlugin("NoIFrames") != null) {
+         this.getLogger().warning("NoIFrames is also installed. Both plugins manage invulnerability ticks and will fight each other — remove NoIFrames.");
+      }
+   }
+
+   public void onDisable() {
+      if (this.anchorDisplayManager != null) {
+         this.anchorDisplayManager.stop();
+      }
+
+      if (this.crystalDisplayManager != null) {
+         this.crystalDisplayManager.stop();
+      }
+
+      if (this.visuals != null) {
+         this.visuals.stop();
+      }
+
+      if (this.delveCombat != null) {
+         this.delveCombat.stop();
+      }
+   }
+
+   public void loadSettings() {
+      this.reloadConfig();
+      this.iframesEnabled = this.getConfig().getBoolean("iframes.enabled", true);
+      this.environmentalIframeTicks = this.getConfig().getInt("iframes.environmental-ticks", 10);
+      this.sharedEnvTimer = this.getConfig().getBoolean("iframes.shared-timer", true);
+      this.totemGraceTicks = this.getConfig().getInt("iframes.totem-grace-ticks", 0);
+      this.iframeSweepTicks = this.getConfig().getInt("iframes.sweep-ticks", 100);
+      this.applyOnChunkLoad = this.getConfig().getBoolean("iframes.apply-on-chunk-load", true);
+      this.requireFullCharge = this.getConfig().getBoolean("iframes.require-full-charge", false);
+      this.applyToPlayers = this.getConfig().getBoolean("iframes.apply-to-players", true);
+      this.applyToMobs = this.getConfig().getBoolean("iframes.apply-to-mobs", true);
+      this.noIframeCauses = EnumSet.noneOf(DamageCause.class);
+
+      for (String var2 : this.getConfig().getStringList("iframes.no-iframe-causes")) {
+         try {
+            this.noIframeCauses.add(DamageCause.valueOf(var2.toUpperCase(Locale.ROOT)));
+         } catch (IllegalArgumentException var4) {
+            this.getLogger().warning("Unknown damage cause in iframes.no-iframe-causes: " + var2);
+         }
+      }
+
+      this.crystalCooldownTicks = this.getConfig().getInt("crystal.place-cooldown-ticks", 3);
+      this.crystalBreakBlocks = this.getConfig().getBoolean("crystal.break-blocks", true);
+      this.anchorDamageMultiplier = this.getConfig().getDouble("anchor.damage-multiplier", 0.7);
+      this.anchorBreakEnabled = this.getConfig().getBoolean("anchor.obsidian-break.enabled", true);
+      this.anchorBreakRadius = this.getConfig().getInt("anchor.obsidian-break.radius", 1);
+      this.anchorBreakVerticalRadius = this.getConfig().getInt("anchor.obsidian-break.vertical-radius", 1);
+      this.anchorBreakYOffset = this.getConfig().getInt("anchor.obsidian-break.y-offset", 0);
+      this.anchorBlockRadiusMultiplier = this.getConfig().getDouble("anchor.block-radius-multiplier", 0.7);
+      this.anchorBreakDropChance = this.getConfig().getDouble("anchor.obsidian-break.drop-chance", 0.0);
+      this.anchorSuppressVanillaBlocks = this.getConfig().getBoolean("anchor.suppress-vanilla-block-damage", false);
+      this.anchorChargesEnabled = this.getConfig().getBoolean("anchor.charges.enabled", true);
+      this.anchorMaxCharges = Math.max(1, Math.min(64, this.getConfig().getInt("anchor.charges.max", 16)));
+      this.anchorExplosionPower = this.getConfig().getDouble("anchor.charges.explosion-power", 5.0);
+      this.anchorBlockExplosions = this.getConfig().getInt("anchor.charges.block-explosions", 6);
+      this.anchorExplosionDelayTicks = Math.max(0, this.getConfig().getInt("anchor.charges.delay-ticks", 0));
+      this.anchorExplosionSpread = Math.max(0.0, this.getConfig().getDouble("anchor.charges.spread", 0.0));
+      this.anchorCreditDetonator = this.getConfig().getBoolean("anchor.charges.credit-detonator", true);
+      this.anchorDetonateInNether = this.getConfig().getBoolean("anchor.charges.detonate-in-nether", true);
+      this.anchorDisplayEnabled = this.getConfig().getBoolean("anchor.display.enabled", true);
+      this.anchorDisplayRange = Math.max(1.0, this.getConfig().getDouble("anchor.display.range", 6.0));
+      this.anchorDisplayIntervalTicks = Math.max(1, this.getConfig().getInt("anchor.display.update-interval-ticks", 2));
+      this.anchorDisplayYOffset = this.getConfig().getDouble("anchor.display.y-offset", 1.0);
+      this.anchorDisplayScale = Math.max(0.1, this.getConfig().getDouble("anchor.display.scale", 1.0));
+      this.anchorDisplayFormat = this.getConfig().getString("anchor.display.format", "&f%charges%");
+      this.anchorDisplayShowEmpty = this.getConfig().getBoolean("anchor.display.show-when-empty", false);
+      this.anchorBreakMaterials = EnumSet.noneOf(Material.class);
+
+      for (String var6 : this.getConfig().getStringList("anchor.obsidian-break.materials")) {
+         Material var3 = Material.matchMaterial(var6);
+         if (var3 == null) {
+            this.getLogger().warning("Unknown material in anchor.obsidian-break.materials: " + var6);
+         } else {
+            this.anchorBreakMaterials.add(var3);
+         }
+      }
+
+      this.totemNormalize = this.getConfig().getBoolean("totems.normalize", true);
+      this.totemMaxStackSize = Math.max(1, Math.min(99, this.getConfig().getInt("totems.max-stack-size", 16)));
+      this.anchorMaxStackSize = Math.max(1, Math.min(99, this.getConfig().getInt("anchor.max-stack-size", 16)));
+      this.totemRescanSeconds = this.getConfig().getInt("totems.rescan-interval-seconds", 60);
+      this.totemAbsorptionAmplifier = Math.max(-1, Math.min(4, this.getConfig().getInt("totems.absorption-amplifier", -1)));
+      this.applesEnabled = this.getConfig().getBoolean("apples.enabled", true);
+      this.appleFoodLevel = this.getConfig().getInt("apples.food-level", 20);
+      this.appleSaturation = (float)this.getConfig().getDouble("apples.saturation", 20.0);
+      this.appleRemoveAbsorption = this.getConfig().getBoolean("apples.remove-absorption", true);
+      this.goldenAppleEffects = this.getConfig().getStringList("apples.golden-apple-effects");
+      this.enchantedGoldenAppleEffects = this.getConfig().getStringList("apples.enchanted-golden-apple-effects");
+      this.dummyHealth = this.getConfig().getDouble("dummy.health", 20.0);
+      this.dummyNetheriteArmor = this.getConfig().getBoolean("dummy.netherite-armor", false);
+      this.dummyProtectionLevel = this.getConfig().getInt("dummy.protection-level", 4);
+   }
+
+   public boolean onCommand(CommandSender var1, Command var2, String var3, String[] var4) {
+      if (var4.length == 1 && var4[0].equalsIgnoreCase("reload")) {
+         this.loadSettings();
+         if (this.totemListener != null) {
+            this.totemListener.startRescanTask();
+         }
+
+         if (this.iframeListener != null) {
+            this.iframeListener.applyToAllWorlds();
+            this.iframeListener.startSweepTask();
+         }
+
+         if (this.anchorDisplayManager != null) {
+            this.anchorDisplayManager.start();
+         }
+
+         var1.sendMessage("§aCrystalCombat reloaded.");
+         return true;
+      } else if (var4.length != 1 || !var4[0].equalsIgnoreCase("debug")) {
+         var1.sendMessage(
+            "§eCrystalCombat §7— env iframes §f"
+               + this.environmentalIframeTicks
+               + "t§7, crystal cooldown §f"
+               + this.crystalCooldownTicks
+               + "t§7, anchor §f"
+               + (int)Math.round(this.anchorDamageMultiplier * 100.0)
+               + "%§7, anchor charges §f"
+               + this.anchorMaxCharges
+               + "§7, totem stack §f"
+               + this.totemMaxStackSize
+         );
+         var1.sendMessage("§7Usage: /crystalcombat reload §7| §7/crystalcombat debug");
+         return true;
+      } else if (var1 instanceof Player var5) {
+         boolean var6 = this.debugListener.toggle(var5);
+         var1.sendMessage(var6 ? "§aDamage debug on. §7Format: [tick] victim <- cause/type raw final ndt/max" : "§eDamage debug off.");
+         return true;
+      } else {
+         var1.sendMessage("§cDebug output goes to a player.");
+         return true;
+      }
+   }
+}

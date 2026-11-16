@@ -1,0 +1,49 @@
+crystal:
+  # Crystal-Entity sofort entfernen und im selben Tick zuenden,
+  # statt den normalen Vanilla-Ablauf abzuwarten.
+  # Spart den serverseitigen Anteil der Verzoegerung (wenige ms).
+  instant-detonate: true
+
+  # Explosionsstaerke. Vanilla-Crystal = 6.0
+  explosion-power: 6.0
+
+  # Sollen Bloecke zerstoert werden? false = reiner Spielerschaden,
+  # Obsidian und Umgebung bleiben stehen (deutlich weniger Serverlast).
+  break-blocks: true
+
+  # Feuer nach der Explosion
+  set-fire: false
+
+anchor:
+  # Bloecke bei der Anchor-Explosion zerstoeren
+  break-blocks: true
+  # Anteil der zerstoerten Bloecke, der als Item dropt (0.0 - 1.0)
+  drop-yield: 0.3
+
+air-knockback:
+  # Garantierter Aufwaerts-Impuls nach jedem Treffer, auch mitten in der Luft.
+  # Vanilla deckelt hier bei 0.4 und halbiert vorher die Y-Geschwindigkeit,
+  # dadurch bekommt man in der Luft kaum noch Hoehe.
+  enabled: true
+
+  # Mindest-Y-Geschwindigkeit nach dem Treffer. Vanilla-Knockback = 0.4
+  vertical: 0.4
+
+  # Obergrenze, damit sich Treffer nicht ins Unendliche aufaddieren
+  max-vertical: 0.8
+
+  # Mindestschub nach hinten (weg vom Angreifer), ebenfalls in der Luft.
+  # 0.0 schaltet den waagerechten Anteil ab.
+  horizontal: 0.3
+
+  # Obergrenze fuer den waagerechten Schub
+  max-horizontal: 0.6
+
+  # Nur wenn das Ziel gerade nicht auf dem Boden steht
+  only-in-air: true
+
+  # Nur Spieler betreffen, Mobs bleiben vanilla
+  players-only: true
+
+  # Auch bei Crystal-/Anchor-Explosionen anwenden
+  also-on-explosion: false
