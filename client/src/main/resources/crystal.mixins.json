@@ -1,0 +1,17 @@
+{
+  "required": true,
+  "package": "dev.ranastudios.crystal.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "CubeMapMixin",
+    "GameRendererMixin",
+    "OptionsMixin",
+    "TitleScreenMixin",
+    "sodium.DefaultShaderInterfaceMixin",
+    "sodium.ShaderLoaderMixin",
+    "sodium.SodiumWorldRendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

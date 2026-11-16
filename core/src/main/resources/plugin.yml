@@ -1,0 +1,10 @@
+name: CrystalCore
+version: '${version}'
+main: dev.ranastudios.crystal.core.CrystalCore
+api-version: '1.21.11'
+description: Server side of Crystal Client - kit loading over the crystal:bridge channel.
+authors: [Rana Studios]
+permissions:
+  crystal.kit.load:
+    description: Load a Crystal Client kit on this server.
+    default: op
