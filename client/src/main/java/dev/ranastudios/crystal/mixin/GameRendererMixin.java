@@ -2,6 +2,7 @@ package dev.ranastudios.crystal.mixin;
 
 import dev.ranastudios.crystal.dev.Autopilot;
 import dev.ranastudios.crystal.dev.DelveAutopilot;
+import dev.ranastudios.crystal.dev.ObiAutopilot;
 import dev.ranastudios.crystal.dev.PracticeAutopilot;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.renderer.GameRenderer;
@@ -19,5 +20,6 @@ abstract class GameRendererMixin {
         Autopilot.onFrame();
         PracticeAutopilot.onFrame();
         DelveAutopilot.onFrame();
+        ObiAutopilot.onFrame();
     }
 }

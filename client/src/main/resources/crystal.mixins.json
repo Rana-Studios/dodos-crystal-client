@@ -6,6 +6,7 @@
     "CubeMapMixin",
     "GameRendererMixin",
     "IntegratedServerMixin",
+    "MinecraftClicksMixin",
     "OptionsMixin",
     "PauseScreenMixin",
     "TitleScreenMixin",

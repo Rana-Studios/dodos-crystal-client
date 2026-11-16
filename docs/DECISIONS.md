@@ -121,3 +121,47 @@ Resolved decisions with their reasoning. Check here before re-opening anything.
 **Decision:** in Delve worlds every respawn anchor is drawn with the live server's charge texture (anchor_00 to anchor_16) on all six faces, copied from delve-pvp-mc's resource pack. Crystals use CC's own models in every world; the live server's spinning purple cube is not copied.
 
 **Why:** the live server shows the charge by texture (GDD §12.4); a floating number would read differently from what players see on delvepvp. Edo chose CC's crystal models over Delve's cube.
+
+## D-18 — Obi Cycle score: speed times accuracy (Nov 16, 2026)
+
+**Decision:** score = 100 × min(1, actions per second ÷ 20) × accuracy, rounded; accuracy = steps ÷ clicks.
+
+**Why:** Edo set "one action per tick is Unreal" (20 actions per second, about 6.7 cycles per second). A straight line from there keeps the score easy to read: 10 actions per second with no misses is 50. Unreal (95+) needs at least 19 actions per second without a single miss, so it stays rare. Edo approved the formula.
+
+## D-19 — An Obi Cycle cycle places the obsidian every time (Nov 16, 2026)
+
+**Decision:** one cycle is obsidian → crystal → break; the drill removes the obsidian when the crystal breaks.
+
+**Why:** Edo's choice. A crystal's blast never breaks obsidian, so without the drill clearing it, "obsidian" would only be placed once.
+
+## D-20 — A miss is any click that isn't a drill step (Nov 16, 2026)
+
+**Decision:** CC counts real mouse presses (attack and use) while the drill runs; misses = presses − completed steps. Held-down repeats and hotbar keys aren't presses.
+
+**Why:** Edo: "any click that isn't in the drill". Counting presses on the client is exact and catches clicks the server never hears about (swinging at air).
+
+## D-21 — Obi Cycle: no damage, no knockback, no setting (Nov 16, 2026)
+
+**Decision:** the drill's player is protected from all damage and knockback for the whole drill, in both rulesets. There is no setting to turn it off.
+
+**Why:** your own crystals hurt; in Delve, with no invulnerability, they kill within seconds. Obi Cycle trains hands, not survival (Edo).
+
+## D-22 — Drills hand out their own items until kits exist (Nov 16, 2026)
+
+**Decision:** Obi Cycle puts obsidian in slot 1 and crystals in slot 2 and refills them every tick. When kits arrive (M4), a world kit can replace this.
+
+**Why:** kits come after the first drill. Edo agreed.
+
+## D-23 — Results sounds are Minecraft's own (Nov 16, 2026)
+
+**Decision:** count-up and rank stamp use vanilla sounds (note block pling rising in pitch; one sound per rank).
+
+**Why:** no sound work needed now; custom sounds can come with polish in M7. Edo agreed.
+
+## D-24 — Obi Cycle score tops out at human speed (Nov 16, 2026)
+
+**Decision:** score = 100 × min(1, actions per second ÷ 13)^0.75 × accuracy, rounded. Replaces D-18's formula (top speed 20, straight line); accuracy is unchanged.
+
+**Why:** Edo's first real run, 4.3 actions per second at 89% accuracy, scored 19 (Bad) under D-18, and Edo felt it should be average. One action per tick (20 a second) is out of reach by hand; Edo: "10 aps is already insanely fast". With 20 as the top, every human run was squeezed into the bottom of the scale. 13 is just above the fastest hands (Edo's choice over 12, so Unreal stays hard: it needs 12.2 a second with no misses). The 0.75 curve (Edo's choice over a straight line) spreads the speeds people actually play at: the same run now scores 39 (Okay), 6 a second is Good, 10 a second is Great (82).
+
+**Risk:** very fast clicking techniques (jitter, butterfly) may reach 12+ actions per second. Every extra click lowers accuracy, so spamming doesn't pay, but this is the number to raise if Unreal turns out too easy. Old scores aren't comparable: Edo's Obi Cycle history was wiped when this landed.

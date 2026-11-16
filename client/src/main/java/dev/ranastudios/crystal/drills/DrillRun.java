@@ -1,19 +1,37 @@
 package dev.ranastudios.crystal.drills;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
+import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.List;
 
 /**
  * One attempt at a drill. The {@link DrillManager} owns the lifecycle
- * (setup, countdown, running, results, reset); a run only says what happens
- * while running and when it's over. Only the run decides that a drill has
- * ended: the HUD never does.
+ * (setup, countdown, running, results, reset); a run says what happens while
+ * running and when it's over. Only the run decides that a drill has ended:
+ * the HUD never does.
  */
 public interface DrillRun {
+    /** One HUD or results line: a translation key and a formatted value. */
+    record Stat(String label, String value) {}
+
+    /** A HUD field; {@code record} = it just reached a new high for this run, so it flashes. */
+    record Field(String label, String value, boolean record) {}
+
     /** Built at setup and rebuilt on every reset. */
     Arena arena();
+
+    /** The player takes no damage and no knockback for the whole drill. */
+    default boolean protectsPlayer() {
+        return false;
+    }
+
+    /** Right after the arena reset and teleport: loadout, effects. */
+    default void setup(ServerLevel level, ServerPlayer player, BlockPos origin) {}
 
     /** First running tick, right after the countdown. */
     default void start(ServerLevel level, ServerPlayer player, BlockPos origin) {}
@@ -24,6 +42,17 @@ public interface DrillRun {
     /** Normalised result, 0 to 100. Read once, after {@link #tick} returned true. */
     int score();
 
-    /** One line while running. Temporary: the drill HUD (M3) replaces it. */
-    Component status(int tick);
+    /** What the HUD pill shows; at most four fields. */
+    List<Field> hud(int tick);
+
+    /** The results screen's stats, in order. */
+    List<Stat> results();
+
+    // Events while running (server thread), from CC's hooks into Minecraft
+
+    default void blockChanged(ServerLevel level, BlockPos pos, BlockState state) {}
+
+    default void crystalPlaced(ServerLevel level, EndCrystal crystal) {}
+
+    default void crystalBroken(ServerLevel level, EndCrystal crystal, Entity breaker) {}
 }

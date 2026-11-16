@@ -55,7 +55,7 @@ public final class Autopilot {
     /** Runs before Minecraft decides on the first screen, so the onboarding never shows. */
     public static void onOptionsLoaded(Options options) {
         if (Boolean.getBoolean("crystal.autopilot") || Boolean.getBoolean("crystal.practiceTest")
-                || Boolean.getBoolean("crystal.delveTest")) {
+                || Boolean.getBoolean("crystal.delveTest") || Boolean.getBoolean("crystal.obiTest")) {
             // A fresh run folder opens the accessibility onboarding, which blocks the
             // title screen and starts the narrator; skip it and mute the game
             options.onboardAccessibility = false;

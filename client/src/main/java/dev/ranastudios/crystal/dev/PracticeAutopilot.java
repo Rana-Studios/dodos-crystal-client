@@ -129,7 +129,16 @@ public final class PracticeAutopilot {
                     next(now);
                 }
             }
-            case 7 -> { if (t > 0.5) { shot("drill_done"); mc.pauseGame(false); next(now); } }
+            case 7 -> {
+                if (t > 2.5) {
+                    // Since M3 the results card is up; the Esc menu only opens over the game
+                    check("results screen opened", mc.screen instanceof dev.ranastudios.crystal.ui.ResultsScreen);
+                    shot("drill_done");
+                    mc.setScreen(null);
+                    mc.pauseGame(false);
+                    next(now);
+                }
+            }
             case 8 -> {
                 if (t > 1.0) {
                     check("Esc menu open", mc.screen instanceof PauseScreen);

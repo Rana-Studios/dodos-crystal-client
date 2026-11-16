@@ -2,7 +2,6 @@ package dev.ranastudios.crystal.drills;
 
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
@@ -65,8 +64,15 @@ final class StandStillDrill implements Drill {
             }
 
             @Override
-            public Component status(int tick) {
-                return Component.translatable("crystal.drill.stand_still.status", String.format("%.1f", Math.max(0, ticks - tick) / 20.0));
+            public List<Field> hud(int tick) {
+                return List.of(new Field("crystal.hud.time", String.format("%.1fs", Math.max(0, ticks - tick) / 20.0), false),
+                    new Field("crystal.hud.on_centre", Math.round(100f * onCentre / Math.max(1, ran)) + "%", false));
+            }
+
+            @Override
+            public List<Stat> results() {
+                return List.of(new Stat("crystal.hud.on_centre", score() + "%"),
+                    new Stat("crystal.stat.time", String.format("%.1f s", ran / 20.0)));
             }
         };
     }
