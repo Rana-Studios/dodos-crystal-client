@@ -15,10 +15,10 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 public final class PracticeSession {
     /**
      * What the server needs to run the world's drill. Settings are a private
-     * copy; {@code kitJson} is the world kit as it was when the world opened
-     * (null = none).
+     * copy. The kit lives apart ({@link #kitJson()}): it can change while the
+     * world is open.
      */
-    public record Snapshot(String worldId, String preset, JsonObject settings, String ruleset, @Nullable String kitJson) {
+    public record Snapshot(String worldId, String preset, JsonObject settings, String ruleset) {
         public Snapshot {
             settings = settings.deepCopy();
         }
@@ -46,6 +46,7 @@ public final class PracticeSession {
 
     private static volatile @Nullable Snapshot current;
     private static volatile Hud hud = Hud.NONE;
+    private static volatile @Nullable String kitJson;
     private static final ConcurrentLinkedQueue<Event> events = new ConcurrentLinkedQueue<>();
 
     private PracticeSession() {}
@@ -63,6 +64,15 @@ public final class PracticeSession {
     public static void end() {
         current = null;
         hud = Hud.NONE;
+    }
+
+    /** The selected kit for this world's ruleset, as JSON: loads on every drill reset (D-31). */
+    public static @Nullable String kitJson() {
+        return kitJson;
+    }
+
+    public static void setKit(@Nullable String json) {
+        kitJson = json;
     }
 
     public static boolean active() {

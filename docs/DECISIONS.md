@@ -201,3 +201,21 @@ Resolved decisions with their reasoning. Check here before re-opening anything.
 **Decision:** Restore defaults sits on the Kits screen (Crystal Options only arrives in M5). Practice worlds hide advancement and recipe pop-ups and advancement chat messages.
 
 **Why:** the button needs a home now. Kits hand out netherite and elytras, so every fresh practice world would cover the drill HUD with "Cover Me in Debris".
+
+## D-31 — One selected kit per ruleset, used everywhere (Nov 16, 2026)
+
+**Decision:** each ruleset has one selected kit: Tier Test for Minecraft CPVP, the Delve kit for Delve, until the player picks another. It loads on every drill reset in every practice world of that ruleset and with the hotkey. Clicking a kit selects it (and loads it, in a world where it can load); loading a kit selects it. Per-world kits (D-28) are removed; Obi Cycle still refills the kit's own obsidian and crystal slots.
+
+**Why:** Edo, after playing M4: per-world kits weren't accessible, the Kits button needed a world selected, and it wasn't clear which kit was in use. "Make TT always the default everywhere", "a kit is selected and used everywhere". Tier Test can't be the Delve default: it isn't a legal Delve kit (D-25).
+
+## D-32 — Default kit layouts are Edo's (Nov 16, 2026)
+
+**Decision:** the five Minecraft CPVP defaults use the layouts from Edo's screenshots, and every default follows their rule: pearls left, totems in a middle block, potions and XP right, refills in the bottom row under their hotbar column. Unedited default kits from M4 are replaced automatically.
+
+**Why:** Edo: the M4 layouts (items in list order, totems filling the gaps) were ugly; "always choose this type of layout". Contents and totem counts are unchanged, so the rule sets (D-06) still pass.
+
+## D-33 — Hands still during the countdown (Nov 16, 2026)
+
+**Decision:** during the 3-2-1 the drill's player can't place, use, hit or break anything; the arena is reset again at "go".
+
+**Why:** Edo found that placing blocks during the countdown broke the drill: obsidian placed on the spot before "go" stayed there, so the first step could never happen. Refusing on the client too means nothing flickers in and out; the reset at "go" is the safety net.

@@ -82,7 +82,9 @@ public final class KitStacks {
             return null;
         }
         ItemStack copy = stack.copy();
-        copy.remove(DataComponents.MAX_STACK_SIZE);
+        // Back to the item's own stack size. remove() would write "!max_stack_size", a marker that takes
+        // the stack size away (pearls would stop stacking) and that servers rightly refuse
+        copy.set(DataComponents.MAX_STACK_SIZE, copy.getItem().components().get(DataComponents.MAX_STACK_SIZE));
         var result = ItemStack.CODEC.encodeStart(ops(registries), copy);
         if (result.result().isPresent()) {
             return result.result().get().getAsJsonObject();

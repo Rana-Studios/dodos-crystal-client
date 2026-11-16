@@ -36,7 +36,7 @@ public final class KitLoader {
     private static final long SERVER_COOLDOWN_MS = 3000;
 
     private static @Nullable KitStore store;
-    private static @Nullable KeyMapping loadLastKey;
+    private static @Nullable KeyMapping loadKey;
     private static long lastServerLoad;
     private static @Nullable String pendingName;
 
@@ -57,12 +57,12 @@ public final class KitLoader {
 
     public static void init() {
         KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("crystal", "crystal"));
-        loadLastKey = KeyBindingHelper.registerKeyBinding(
-            new KeyMapping("key.crystal.load_last_kit", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), category));
+        loadKey = KeyBindingHelper.registerKeyBinding(
+            new KeyMapping("key.crystal.load_selected_kit", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), category));
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
-            while (loadLastKey.consumeClick()) {
+            while (loadKey.consumeClick()) {
                 if (CrystalMode.on() && mc.player != null && mc.screen == null) {
-                    loadLast();
+                    loadSelected();
                 }
             }
         });
@@ -117,10 +117,32 @@ public final class KitLoader {
 
     // ------------------------------------------------------------------ loading
 
-    public static void loadLast() {
+    /** The ruleset of where the player is: its selected kit is the one that loads here. */
+    public static String rulesetHere() {
+        return delveHere() ? Kit.DELVE : Kit.VANILLA;
+    }
+
+    /** The hotkey: loads this ruleset's selected kit. */
+    public static void loadSelected() {
         KitStore s = store();
-        s.get(s.state().last).ifPresentOrElse(e -> load(e, s.state().refill),
-            () -> report(Component.translatable("crystal.kits.status.no_last"), false));
+        s.selected(rulesetHere()).ifPresentOrElse(e -> load(e, s.state().refill),
+            () -> report(Component.translatable("crystal.kits.status.none"), false));
+    }
+
+    /**
+     * Makes the kit its ruleset's selected kit (D-31): it loads on every
+     * drill reset in practice worlds of that ruleset, and with the hotkey.
+     */
+    public static void select(KitStore.Entry entry) {
+        store().select(entry);
+        publish();
+    }
+
+    /** Hands the practice world's drills the selected kit as it is now. Call after any kit change. */
+    public static void publish() {
+        PracticeSession.Snapshot s = PracticeSession.current();
+        PracticeSession.setKit(s == null ? null
+            : store().selected(WorldMeta.DELVE.equals(s.ruleset()) ? Kit.DELVE : Kit.VANILLA).map(e -> e.kit().toJsonString()).orElse(null));
     }
 
     public static void load(KitStore.Entry entry, boolean refill) {
@@ -130,9 +152,7 @@ public final class KitLoader {
             report(why, false);
             return;
         }
-        KitStore s = store();
-        s.state().last = entry.id();
-        s.saveState();
+        select(entry);
         Minecraft mc = Minecraft.getInstance();
         IntegratedServer server = mc.getSingleplayerServer();
         if (server != null) {

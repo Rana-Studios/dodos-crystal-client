@@ -40,6 +40,62 @@ class KitTest {
         assertTrue(kit("delve_custom").items.isEmpty());
     }
 
+    /** One short name per slot, row by row: hotbar, then inventory rows top to bottom. */
+    private static String grid(Kit k) {
+        StringBuilder sb = new StringBuilder();
+        int[] first = {0, 9, 18, 27};
+        for (int r : first) {
+            for (int c = 0; c < 9; c++) {
+                JsonObject item = k.items.get(r + c);
+                String id = item == null ? "-" : KitItem.id(item).substring(10);
+                String potion = item == null ? "" : KitItem.potion(item);
+                String code = switch (id) {
+                    case "totem_of_undying" -> "T";
+                    case "ender_pearl" -> "P";
+                    case "end_crystal" -> "C";
+                    case "obsidian" -> "O";
+                    case "golden_apple" -> "G";
+                    case "respawn_anchor" -> "A";
+                    case "glowstone" -> "L";
+                    case "experience_bottle" -> "X";
+                    case "splash_potion" -> potion.endsWith("strength") ? "Str" : "Spd";
+                    default -> id;
+                };
+                sb.append(code).append(c < 8 ? " " : "");
+            }
+            sb.append(" | ");
+        }
+        return sb.toString().strip();
+    }
+
+    @Test
+    void layoutsAreEdosKits() {
+        // From Edo's screenshots (D-32)
+        assertEquals("netherite_sword P O C G A L netherite_axe T | cobblestone firework_rocket T T T T T T shield | "
+            + "mace elytra T T T T T T netherite_pickaxe | P P C C X X X crossbow arrow |", grid(kit("tt")));
+        assertEquals("netherite_sword P O C G A L crossbow T | P P Str T T T Spd X X | P P Spd T T T Str X X | "
+            + "P P C C G L L arrow X |", grid(kit("ht3")));
+        assertEquals("diamond_sword P O C G elytra firework_rocket crossbow T | wind_charge wind_charge cobweb T T T Str Str Str | "
+            + "P P C T T T Str Str Str | P P O C G firework_rocket firework_rocket arrow shield |", grid(kit("excrystal")));
+        assertEquals("netherite_sword P O C G A L netherite_axe T | T T T T T T T T T | T T T T T T T T T | "
+            + "P P C C P A L X X |", grid(kit("meta")));
+        assertEquals("diamond_sword P O C G A L T T | P P T T T T T O O | P P T T T T T O O | P P T T T T T X X |",
+            grid(kit("smp")));
+        assertEquals(32, KitItem.count(kit("smp").items.get(4)));
+        assertEquals(32, KitItem.count(kit("smp").items.get(5)));
+        assertEquals(24, KitItem.count(kit("tt").items.get(10)));
+    }
+
+    @Test
+    void oldLayoutsAreRecognisedSoUneditedDefaultsCanBeReplaced() {
+        for (String id : DefaultKits.OLD_LAYOUTS.keySet()) {
+            assertNotEquals(DefaultKits.OLD_LAYOUTS.get(id), DefaultKits.fingerprint(kit(id)), id + " has a new layout");
+        }
+        // Survives a trip through a kit file
+        Kit k = kit("tt");
+        assertEquals(DefaultKits.fingerprint(k), DefaultKits.fingerprint(Kit.fromJsonString(k.toJsonString())));
+    }
+
     @Test
     void totemCountsMatchTheDesign() {
         assertEquals(14, kit("tt").total(KitRules.TOTEM));
@@ -186,6 +242,16 @@ class KitTest {
         assertEquals("Kit", broken.name);
         assertEquals(Kit.VANILLA, broken.ruleset);
         assertEquals(List.of(0), new ArrayList<>(broken.items.keySet()));
+    }
+
+    @Test
+    void stackSizeMarkersFromTheM4EditorAreRepairedOnRead() {
+        Kit k = Kit.fromJsonString("{\"items\":{\"0\":{\"id\":\"minecraft:ender_pearl\",\"count\":16,"
+            + "\"components\":{\"!minecraft:max_stack_size\":{}}},\"1\":{\"id\":\"minecraft:totem_of_undying\","
+            + "\"components\":{\"minecraft:max_stack_size\":16,\"minecraft:damage\":0}}}}");
+        assertFalse(k.items.get(0).has("components"));
+        assertEquals("{\"minecraft:damage\":0}", k.items.get(1).get("components").toString());
+        assertNull(KitRules.legal(k, F));
     }
 
     @Test

@@ -55,8 +55,16 @@ public final class KitStore {
     /** What the Kits screen remembers between sessions. */
     public static final class State {
         public boolean seeded;
-        public @Nullable String last;
+        /** Which default layouts are on disk: 2 = Edo's layouts (D-32). */
+        public int defaultsVersion;
+        /** Ruleset to the selected kit's id (D-31). */
+        public java.util.Map<String, String> selected = new java.util.HashMap<>();
         public boolean refill;
+    }
+
+    /** The kit a ruleset starts with: Tier Test, or live's kit in Delve (D-31). */
+    public static String defaultSelection(String ruleset) {
+        return Kit.DELVE.equals(ruleset) ? "delve" : "tt";
     }
 
     public KitStore(Path root) {
@@ -93,11 +101,43 @@ public final class KitStore {
 
     /** First run: write the default kits. Once seeded, deleted defaults stay deleted until Restore defaults. */
     public void seed(long now) {
+        if (state().selected == null) {
+            state().selected = new java.util.HashMap<>();
+        }
         if (!state().seeded) {
             restoreDefaults(now);
             state().seeded = true;
+            state().defaultsVersion = 2;
             saveState();
         }
+        if (state().defaultsVersion < 2) {
+            // Default kits nobody edited get Edo's layouts (D-32); edited ones stay as they are
+            for (var e : DefaultKits.OLD_LAYOUTS.entrySet()) {
+                get(e.getKey()).filter(KitStore.Entry::isDefault)
+                    .filter(k -> DefaultKits.fingerprint(k.kit()).equals(e.getValue()))
+                    .ifPresent(this::reset);
+            }
+            state().defaultsVersion = 2;
+            saveState();
+        }
+    }
+
+    /**
+     * The selected kit of a ruleset: the one the player picked, else the
+     * default (Tier Test / Delve), else the first kit of that ruleset.
+     */
+    public Optional<Entry> selected(String ruleset) {
+        Optional<Entry> picked = get(state().selected.get(ruleset)).filter(e -> e.kit().ruleset.equals(ruleset));
+        if (picked.isPresent()) {
+            return picked;
+        }
+        Optional<Entry> fallback = get(defaultSelection(ruleset)).filter(e -> e.kit().ruleset.equals(ruleset));
+        return fallback.isPresent() ? fallback : list(ruleset).stream().findFirst();
+    }
+
+    public void select(Entry e) {
+        state().selected.put(e.kit().ruleset, e.id());
+        saveState();
     }
 
     // ------------------------------------------------------------------ kits

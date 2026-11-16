@@ -43,6 +43,10 @@ public final class KitsScreen extends Screen {
     private static final int CELL = 18;
     private static final int CARD_W = 9 * CELL + 14;
     private static final int CARD_H = 66;
+    /** The Edit and more buttons a hovered card shows in its top-right corner. */
+    private static final int EDIT_W = 30;
+    private static final int MORE_W = 14;
+    private static final int CARD_BTN_H = 12;
     private static final int MENU_W = 96;
     private static final int MENU_ROW = 14;
 
@@ -50,7 +54,6 @@ public final class KitsScreen extends Screen {
     private static String tab = Kit.VANILLA;
 
     private final Screen parent;
-    private final WorldStore.@Nullable Entry pickFor;
     private List<KitStore.Entry> entries = List.of();
     private final Map<String, ItemStack[]> previews = new HashMap<>();
     private double scroll;
@@ -65,21 +68,15 @@ public final class KitsScreen extends Screen {
 
     private record Menu(KitStore.Entry entry, int x, int y, List<Option> options) {}
 
-    /** LOAD mode. */
+    /** In a world: opens on the tab whose kits load there. Elsewhere: the tab last used. */
     public KitsScreen(Screen parent) {
-        this(parent, null);
+        this(parent, minecraftPlayerPresent() ? KitLoader.rulesetHere() : tab);
     }
 
-    /** PICK mode when {@code pickFor} isn't null: choosing a kit sets it as that world's kit. */
-    public KitsScreen(Screen parent, WorldStore.@Nullable Entry pickFor) {
-        super(Component.translatable(pickFor == null ? "crystal.kits.title" : "crystal.kits.title.world"));
+    public KitsScreen(Screen parent, String openTab) {
+        super(Component.translatable("crystal.kits.title"));
         this.parent = parent;
-        this.pickFor = pickFor;
-        if (pickFor != null) {
-            tab = pickFor.meta().ruleset;
-        } else if (minecraftPlayerPresent()) {
-            tab = KitLoader.delveHere() ? Kit.DELVE : Kit.VANILLA;
-        }
+        tab = Kit.DELVE.equals(openTab) ? Kit.DELVE : Kit.VANILLA;
         KitLoader.Status s = KitLoader.status();
         lastStatusSeen = s == null ? 0 : s.at();
     }
@@ -108,6 +105,7 @@ public final class KitsScreen extends Screen {
             previews.put(e.id(), stacks);
         }
         scroll = Math.clamp(scroll, 0, maxScroll());
+        KitLoader.publish();
     }
 
     @Override
@@ -116,27 +114,20 @@ public final class KitsScreen extends Screen {
         cols = Math.max(1, (contentW + GAP) / (CARD_W + GAP));
         contentW = cols * CARD_W + (cols - 1) * GAP;
         left = (width - contentW) / 2;
-        gridBottom = height - 40;
+        gridBottom = height - 52;
         menu = null;
 
-        if (pickFor == null) {
-            int tabW = Math.min(100, (contentW - 80) / 2);
-            addRenderableWidget(new CButton(left + contentW - tabW * 2 - 4, 10, tabW, 16,
-                Component.translatable("crystal.practice.tab.vanilla"), b -> switchTab(Kit.VANILLA)).selected(tab.equals(Kit.VANILLA)));
-            addRenderableWidget(new CButton(left + contentW - tabW, 10, tabW, 16,
-                Component.translatable("crystal.practice.tab.delve"), b -> switchTab(Kit.DELVE)).selected(tab.equals(Kit.DELVE)));
-        }
+        int tabW = Math.min(100, (contentW - 80) / 2);
+        addRenderableWidget(new CButton(left + contentW - tabW * 2 - 4, 10, tabW, 16,
+            Component.translatable("crystal.practice.tab.vanilla"), b -> switchTab(Kit.VANILLA)).selected(tab.equals(Kit.VANILLA)));
+        addRenderableWidget(new CButton(left + contentW - tabW, 10, tabW, 16,
+            Component.translatable("crystal.practice.tab.delve"), b -> switchTab(Kit.DELVE)).selected(tab.equals(Kit.DELVE)));
 
         int y = height - 30;
         List<CButton> row = new ArrayList<>();
-        if (pickFor == null) {
-            boolean refill = store().state().refill;
-            row.add(new CButton(0, y, 0, 20, Component.translatable("crystal.kits.replace"), b -> setRefill(false)).selected(!refill));
-            row.add(new CButton(0, y, 0, 20, Component.translatable("crystal.kits.refill"), b -> setRefill(true)).selected(refill));
-        } else {
-            row.add(new CButton(0, y, 0, 20, Component.translatable("crystal.kits.none"), b -> pick(null))
-                .selected(pickFor.meta().kit == null));
-        }
+        boolean refill = store().state().refill;
+        row.add(new CButton(0, y, 0, 20, Component.translatable("crystal.kits.replace"), b -> setRefill(false)).selected(!refill));
+        row.add(new CButton(0, y, 0, 20, Component.translatable("crystal.kits.refill"), b -> setRefill(true)).selected(refill));
         row.add(new CButton(0, y, 0, 20, Component.translatable("crystal.kits.paste"), b -> paste()));
         CButton restore = new CButton(0, y, 0, 20, Component.translatable("crystal.kits.restore"), b -> restoreDefaults());
         restore.setTooltip(Tooltip.create(Component.translatable("crystal.kits.restore.tip")));
@@ -149,10 +140,8 @@ public final class KitsScreen extends Screen {
             b.setWidth(i == row.size() - 1 ? contentW - i * (w + 4) : w);
             addRenderableWidget(b);
         }
-        row.get(0).setTooltip(Tooltip.create(Component.translatable(pickFor == null ? "crystal.kits.replace.tip" : "crystal.kits.none.tip")));
-        if (pickFor == null) {
-            row.get(1).setTooltip(Tooltip.create(Component.translatable("crystal.kits.refill.tip")));
-        }
+        row.get(0).setTooltip(Tooltip.create(Component.translatable("crystal.kits.replace.tip")));
+        row.get(1).setTooltip(Tooltip.create(Component.translatable("crystal.kits.refill.tip")));
         reload();
     }
 
@@ -178,27 +167,21 @@ public final class KitsScreen extends Screen {
 
     // ------------------------------------------------------------------ actions
 
+    /**
+     * Click on a kit: it becomes the selected kit of its tab, used everywhere
+     * (D-31). In a world where it can load, it loads too. The screen stays open.
+     */
     private void use(KitStore.Entry e) {
-        if (pickFor != null) {
-            pick(e);
-            return;
-        }
-        Component why = KitLoader.whyNot(e.kit());
-        if (why != null) {
-            say(why, true);
-            return;
-        }
-        KitLoader.load(e, store().state().refill);
-        // Loaded on this computer: straight back to the game. On a server, wait for CrystalCore's answer here.
-        if (minecraft.hasSingleplayerServer()) {
-            minecraft.setScreen(null);
+        KitLoader.select(e);
+        if (minecraft.player != null && KitLoader.whyNot(e.kit()) == null) {
+            KitLoader.load(e, store().state().refill);
+        } else {
+            say(Component.translatable("crystal.kits.status.selected", e.kit().name), false);
         }
     }
 
-    private void pick(KitStore.@Nullable Entry e) {
-        pickFor.meta().kit = e == null ? null : e.id();
-        PracticeWorlds.store().save(pickFor);
-        minecraft.setScreen(parent);
+    private void edit(KitStore.Entry e) {
+        minecraft.setScreen(new KitEditScreen(this, e, e.kit()));
     }
 
     private void paste() {
@@ -231,8 +214,7 @@ public final class KitsScreen extends Screen {
 
     private void openMenu(KitStore.Entry e, int mx, int my) {
         List<Option> o = new ArrayList<>();
-        o.add(new Option(Component.translatable("crystal.kits.edit"), false,
-            () -> minecraft.setScreen(new KitEditScreen(this, e, e.kit()))));
+        o.add(new Option(Component.translatable("crystal.kits.edit"), false, () -> edit(e)));
         o.add(new Option(Component.translatable("crystal.kits.rename"), false,
             () -> minecraft.setScreen(new NameDialog(this, Component.translatable("crystal.kits.rename"), e.kit().name, name -> {
                 e.kit().name = name;
@@ -310,6 +292,18 @@ public final class KitsScreen extends Screen {
         return -1;
     }
 
+    private boolean onEdit(int i, double mx, double my) {
+        int x = cardX(i) + CARD_W - 6 - MORE_W - 3 - EDIT_W;
+        int y = cardY(i) + 4;
+        return mx >= x && mx < x + EDIT_W && my >= y && my < y + CARD_BTN_H;
+    }
+
+    private boolean onMore(int i, double mx, double my) {
+        int x = cardX(i) + CARD_W - 6 - MORE_W;
+        int y = cardY(i) + 4;
+        return mx >= x && mx < x + MORE_W && my >= y && my < y + CARD_BTN_H;
+    }
+
     private int maxScroll() {
         int rows = (entries.size() + 1 + cols - 1) / Math.max(1, cols);
         return Math.max(0, rows * (CARD_H + GAP) - GAP - (gridBottom - GRID_TOP));
@@ -342,7 +336,11 @@ public final class KitsScreen extends Screen {
             return true;
         }
         KitStore.Entry e = entries.get(i);
-        if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+        if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && onEdit(i, event.x(), event.y())) {
+            edit(e);
+        } else if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && onMore(i, event.x(), event.y())) {
+            openMenu(e, (int) event.x(), (int) event.y());
+        } else if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
             use(e);
         } else if (event.button() == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
             openMenu(e, (int) event.x(), (int) event.y());
@@ -391,8 +389,7 @@ public final class KitsScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mx, int my, float partialTick) {
         super.render(g, mx, my, partialTick);
-        Component heading = pickFor == null ? title : Component.translatable("crystal.kits.title.world", pickFor.meta().name);
-        g.drawString(font, heading, left, 14, Style.TEXT, false);
+        g.drawString(font, title, left, 14, Style.TEXT, false);
 
         KitLoader.Status st = KitLoader.status();
         if (st != null && st.at() > lastStatusSeen) {
@@ -400,12 +397,12 @@ public final class KitsScreen extends Screen {
             say(st.text(), !st.ok());
         }
 
-        @Nullable String marked = pickFor != null ? pickFor.meta().kit : store().state().last;
+        @Nullable String marked = store().selected(tab).map(KitStore.Entry::id).orElse(null);
         int hovered = menu == null ? cardAt(mx, my) : -1;
         g.enableScissor(left - 1, GRID_TOP - 1, left + contentW + 1, gridBottom + 1);
         for (int i = 0; i < entries.size(); i++) {
             KitStore.Entry e = entries.get(i);
-            renderCard(g, e, cardX(i), cardY(i), i == hovered, e.id().equals(marked), mx, my);
+            renderCard(g, e, cardX(i), cardY(i), i == hovered, e.id().equals(marked), mx, my, i);
         }
         renderPlus(g, cardX(entries.size()), cardY(entries.size()), hovered == entries.size());
         g.disableScissor();
@@ -417,29 +414,50 @@ public final class KitsScreen extends Screen {
             int ty = GRID_TOP + (int) ((track - thumb) * scroll / max);
             g.fill(left + contentW + 3, ty, left + contentW + 5, ty + thumb, Style.BORDER);
         }
-        if (hovered >= 0 && hovered < entries.size() && pickFor == null) {
-            Component why = KitLoader.whyNot(entries.get(hovered).kit());
-            if (why != null) {
-                g.setTooltipForNextFrame(font, why.copy().withStyle(ChatFormatting.GRAY), mx, my);
-            }
-        }
         if (message != null && Util.getMillis() < messageUntil) {
-            g.drawCenteredString(font, message, width / 2, height - 40, messageIsError ? Style.DANGER : Style.TEXT_DIM);
+            g.drawCenteredString(font, message, width / 2, height - 44, messageIsError ? Style.DANGER : Style.TEXT);
+        } else {
+            g.drawCenteredString(font, Component.translatable(tab.equals(Kit.DELVE) ? "crystal.kits.hint.delve" : "crystal.kits.hint"),
+                width / 2, height - 44, Style.TEXT_FAINT);
         }
         if (menu != null) {
             renderMenu(g, menu, mx, my);
         }
     }
 
-    private void renderCard(GuiGraphics g, KitStore.Entry e, int x, int y, boolean hovered, boolean marked, int mx, int my) {
+    private void renderCard(GuiGraphics g, KitStore.Entry e, int x, int y, boolean hovered, boolean marked, int mx, int my, int index) {
         Kit k = e.kit();
-        Style.box(g, x, y, CARD_W, CARD_H, hovered ? Style.CARD_HOVER : Style.CARD, marked ? Style.ACCENT : Style.BORDER);
-        String tag = e.isDefault() ? Component.translatable("crystal.kits.tag.default").getString() : "";
-        int tagW = tag.isEmpty() ? 0 : font.width(tag) + 6;
-        g.drawString(font, font.plainSubstrByWidth(k.name, CARD_W - 14 - tagW), x + 7, y + 6, Style.TEXT, false);
-        if (!tag.isEmpty()) {
-            g.drawString(font, tag, x + CARD_W - 7 - font.width(tag), y + 6, Style.TEXT_FAINT, false);
+        Style.box(g, x, y, CARD_W, CARD_H, marked ? 0xFF221A33 : hovered ? Style.CARD_HOVER : Style.CARD,
+            marked ? Style.ACCENT : hovered ? Style.TEXT_FAINT : Style.BORDER);
+        int tagW;
+        if (hovered && menu == null) {
+            // Edit and more, where everyone looks first
+            boolean overEdit = onEdit(index, mx, my);
+            boolean overMore = onMore(index, mx, my);
+            int ex = x + CARD_W - 6 - MORE_W - 3 - EDIT_W;
+            Style.box(g, ex, y + 4, EDIT_W, CARD_BTN_H, overEdit ? Style.ACCENT : Style.CARD, overEdit ? Style.ACCENT : Style.BORDER);
+            String edit = Component.translatable("crystal.kits.edit").getString();
+            g.drawString(font, edit, ex + (EDIT_W - font.width(edit)) / 2, y + 6, Style.TEXT, false);
+            int mxBtn = x + CARD_W - 6 - MORE_W;
+            Style.box(g, mxBtn, y + 4, MORE_W, CARD_BTN_H, overMore ? Style.ACCENT : Style.CARD, overMore ? Style.ACCENT : Style.BORDER);
+            for (int d = 0; d < 3; d++) {
+                g.fill(mxBtn + 3 + d * 3, y + 9, mxBtn + 5 + d * 3, y + 11, Style.TEXT);
+            }
+            tagW = EDIT_W + MORE_W + 10;
+        } else if (marked) {
+            String sel = Component.translatable("crystal.kits.tag.selected").getString();
+            int pw = font.width(sel) + 8;
+            g.fill(x + CARD_W - 6 - pw, y + 4, x + CARD_W - 6, y + 4 + CARD_BTN_H, Style.ACCENT);
+            g.drawString(font, sel, x + CARD_W - 2 - pw, y + 6, Style.TEXT, false);
+            tagW = pw + 6;
+        } else {
+            String tag = e.isDefault() ? Component.translatable("crystal.kits.tag.default").getString() : "";
+            if (!tag.isEmpty()) {
+                g.drawString(font, tag, x + CARD_W - 7 - font.width(tag), y + 6, Style.TEXT_FAINT, false);
+            }
+            tagW = tag.isEmpty() ? 0 : font.width(tag) + 6;
         }
+        g.drawString(font, font.plainSubstrByWidth(k.name, CARD_W - 14 - tagW), x + 7, y + 6, Style.TEXT, false);
         ItemStack[] stacks = previews.get(e.id());
         int armorY = y + 19;
         int barY = y + 19 + CELL + 4;

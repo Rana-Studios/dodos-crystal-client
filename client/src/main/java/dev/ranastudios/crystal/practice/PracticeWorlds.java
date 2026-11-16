@@ -83,8 +83,8 @@ public final class PracticeWorlds {
         Minecraft mc = Minecraft.getInstance();
         playing = entry;
         lastTick = 0;
-        PracticeSession.begin(new PracticeSession.Snapshot(entry.id(), entry.meta().preset, entry.meta().settings, entry.meta().ruleset,
-            worldKit(entry.meta())));
+        PracticeSession.begin(new PracticeSession.Snapshot(entry.id(), entry.meta().preset, entry.meta().settings, entry.meta().ruleset));
+        dev.ranastudios.crystal.kits.KitLoader.publish();
         WorldOpenFlows flows = new WorldOpenFlows(mc, LevelStorageSource.createDefault(store().root()));
         Runnable cancelled = () -> {
             finish();
@@ -97,13 +97,6 @@ public final class PracticeWorlds {
             flows.createFreshLevel(entry.id(), levelSettings(entry.meta()), new WorldOptions(0L, false, false),
                 PracticeWorlds::voidWorld, back.get());
         }
-    }
-
-    /** The world kit, if it still exists and belongs to the world's ruleset. */
-    private static @Nullable String worldKit(WorldMeta meta) {
-        return dev.ranastudios.crystal.kits.KitLoader.store().get(meta.kit)
-            .filter(e -> e.kit().ruleset.equals(meta.ruleset))
-            .map(e -> e.kit().toJsonString()).orElse(null);
     }
 
     private static LevelSettings levelSettings(WorldMeta meta) {

@@ -126,7 +126,7 @@ public final class Kit {
                     continue;
                 }
                 if (slot >= 0 && slot < SLOTS && e.getValue().isJsonObject() && KitItem.id(e.getValue().getAsJsonObject()) != null) {
-                    k.items.put(slot, e.getValue().getAsJsonObject().deepCopy());
+                    k.items.put(slot, repair(e.getValue().getAsJsonObject().deepCopy()));
                 }
             }
         }
@@ -139,6 +139,25 @@ public final class Kit {
             throw new IllegalArgumentException("not a kit");
         }
         return fromJson(root.getAsJsonObject());
+    }
+
+    /**
+     * Stack size is never part of a kit item: Delve's 16 is added where a kit
+     * loads. CC's M4 editor wrote "!minecraft:max_stack_size" (a marker that
+     * removes the stack size) into every item it saved; files with it are
+     * repaired on read.
+     */
+    static JsonObject repair(JsonObject item) {
+        JsonElement c = item.get("components");
+        if (c != null && c.isJsonObject()) {
+            JsonObject comps = c.getAsJsonObject();
+            comps.remove("!minecraft:max_stack_size");
+            comps.remove("minecraft:max_stack_size");
+            if (comps.size() == 0) {
+                item.remove("components");
+            }
+        }
+        return item;
     }
 
     public static String clampName(String name) {

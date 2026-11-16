@@ -92,7 +92,7 @@ public final class KitAutopilot {
         return KitLoader.store().get(id).orElseThrow(() -> new IllegalStateException("no kit " + id));
     }
 
-    private static WorldStore.Entry world(String name, String ruleset, String kitId) {
+    private static WorldStore.Entry world(String name, String ruleset) {
         WorldStore store = PracticeWorlds.store();
         for (WorldStore.Entry e : store.list()) {
             if (e.meta().name.equals(name)) {
@@ -103,7 +103,6 @@ public final class KitAutopilot {
         m.name = name;
         m.ruleset = ruleset;
         m.preset = "obi_cycle";
-        m.kit = kitId;
         m.settings.addProperty("mode", "time");
         m.settings.addProperty("duration", 120);
         return store.create(m, System.currentTimeMillis());
@@ -185,8 +184,8 @@ public final class KitAutopilot {
         check("TT sword: Sharpness V, Knockback I (" + level(sword, reg, "minecraft:sharpness") + ", "
             + level(sword, reg, "minecraft:knockback") + ")", level(sword, reg, "minecraft:sharpness") == 5
             && level(sword, reg, "minecraft:knockback") == 1);
-        ItemStack strength = KitStacks.stacks(DefaultKits.get("ht3"), reg, false).get(15);
-        check("HT3+ slot 16 is a splash Strength potion (" + strength.getHoverName().getString() + ")",
+        ItemStack strength = KitStacks.stacks(DefaultKits.get("ht3"), reg, false).get(11);
+        check("HT3+ inventory row 1, column 3 is a splash Strength potion (" + strength.getHoverName().getString() + ")",
             strength.is(Items.SPLASH_POTION) && strength.getHoverName().getString().contains("Strength"));
 
         int palette = DelveKitItems.palette(facts).size();
@@ -204,6 +203,10 @@ public final class KitAutopilot {
             tipOk = false;
         }
         check("title-screen tooltip of an enchanted item (" + tip + ")", tipOk);
+
+        // The M4 editor saved "!max_stack_size" into every item (pearls stopped stacking, servers refused the kit)
+        String pearl = String.valueOf(KitStacks.encode(new ItemStack(Items.ENDER_PEARL, 16), reg));
+        check("a saved pearl carries no stack-size marker (" + pearl + ")", !pearl.contains("max_stack_size"));
 
         Kit fromCode = ShareCode.decode(ShareCode.encode(kit("tt").kit()));
         check("share code of TT decodes to the same items", fromCode.items.equals(kit("tt").kit().items));
@@ -256,6 +259,20 @@ public final class KitAutopilot {
                     if (!CrystalMode.on()) {
                         CrystalMode.toggle();
                     }
+                    // Default kits written by the old layout code are replaced; edited ones are not (D-32)
+                    for (String id : DefaultKits.OLD_LAYOUTS.keySet()) {
+                        String fp = DefaultKits.fingerprint(kit(id).kit());
+                        boolean updated = fp.equals(DefaultKits.fingerprint(DefaultKits.get(id)));
+                        check(id + " on disk has Edo's layout or was edited by hand (" + (updated ? "new layout" : "edited") + ")",
+                            !fp.equals(DefaultKits.OLD_LAYOUTS.get(id)));
+                    }
+                    // The test starts from the default selection (D-31)
+                    KitLoader.select(kit("tt"));
+                    KitLoader.select(kit("delve"));
+                    check("Tier Test and Delve are the selected kits (" + KitLoader.store().selected(Kit.VANILLA).map(KitStore.Entry::id)
+                        + ", " + KitLoader.store().selected(Kit.DELVE).map(KitStore.Entry::id) + ")",
+                        KitLoader.store().selected(Kit.VANILLA).map(KitStore.Entry::id).orElse("").equals("tt")
+                            && KitLoader.store().selected(Kit.DELVE).map(KitStore.Entry::id).orElse("").equals("delve"));
                     titleChecks();
                     next(now);
                     mc.setScreen(new KitsScreen(title));
@@ -273,7 +290,7 @@ public final class KitAutopilot {
                     shot("kit_editor");
                     next(now);
                     mc.setScreen(new TitleScreen());
-                    PracticeWorlds.play(world("Autopilot Kits", WorldMeta.VANILLA, "tt"), TitleScreen::new);
+                    PracticeWorlds.play(world("Autopilot Kits", WorldMeta.VANILLA), TitleScreen::new);
                 }
             }
             // ---- vanilla world, TT as world kit
@@ -288,7 +305,7 @@ public final class KitAutopilot {
                             + "," + totems(i) + ",sel" + i.getSelectedSlot();
                     });
                     ruleChecks(new ClientFacts(mc.level.registryAccess()));
-                    check("world kit TT loaded on drill reset (" + inv + ")", inv.equals(
+                    check("selected kit TT loaded on drill reset (" + inv + ")", inv.equals(
                         "minecraft:netherite_sword,minecraft:obsidianx64,minecraft:end_crystalx64,minecraft:netherite_helmet,4,"
                             + "minecraft:totem_of_undying,14,sel2"));
                     onServer(p -> {
@@ -331,11 +348,23 @@ public final class KitAutopilot {
                         inv.equals("minecraft:respawn_anchorx64,minecraft:stick,64"));
                     check("a Delve kit can't load in a Minecraft world", KitLoader.whyNot(kit("delve").kit()) != null);
                     check("a Minecraft kit can load here", KitLoader.whyNot(kit("tt").kit()) == null);
+                    String sel = KitLoader.store().selected(Kit.VANILLA).map(KitStore.Entry::id).orElse("");
+                    check("loading Meta Tier made it the selected kit (" + sel + ")", sel.equals("meta"));
+                    MinecraftServer s = mc.getSingleplayerServer();
+                    s.execute(() -> dev.ranastudios.crystal.drills.DrillManager.get().restart(null));
+                    next(now);
+                }
+            }
+            case 7 -> {
+                if (PracticeSession.hud().phase() == PracticeSession.Phase.RUNNING && t > 0.5) {
+                    int n = onServer(p -> totems(p.getInventory()));
+                    check("the selected kit (Meta Tier) loads on the next drill reset (" + n + " totems)", n == 20);
+                    KitLoader.select(kit("tt"));
                     next(now);
                     mc.setScreen(new KitsScreen(new PauseScreen(true)));
                 }
             }
-            case 7 -> {
+            case 8 -> {
                 if (t > 2.0) {
                     shot("kits_ingame");
                     next(now);
@@ -343,13 +372,13 @@ public final class KitAutopilot {
                 }
             }
             // ---- Delve world, live's default kit
-            case 8 -> {
+            case 9 -> {
                 if (mc.screen instanceof PracticeScreen && mc.level == null) {
                     next(now);
-                    PracticeWorlds.play(world("Autopilot Kits delve", WorldMeta.DELVE, "delve"), TitleScreen::new);
+                    PracticeWorlds.play(world("Autopilot Kits delve", WorldMeta.DELVE), TitleScreen::new);
                 }
             }
-            case 9 -> {
+            case 10 -> {
                 if (mc.player != null && PracticeSession.hud().phase() == PracticeSession.Phase.RUNNING) {
                     HolderLookup.Provider reg = mc.getSingleplayerServer().registryAccess();
                     String inv = onServer(p -> {
@@ -358,7 +387,7 @@ public final class KitAutopilot {
                             + i.getItem(3).getCount() + "/" + i.getItem(3).getMaxStackSize() + ","
                             + i.getItem(Kit.OFFHAND).getCount() + "," + level(i.getItem(0), reg, "minecraft:sharpness");
                     });
-                    check("Delve world kit: totems and anchors 16/16, offhand 16, no enchantments (" + inv + ")",
+                    check("selected Delve kit: totems and anchors 16/16, offhand 16, no enchantments (" + inv + ")",
                         inv.equals("16/16,16/16,16,0"));
                     check("a Minecraft kit can't load in a Delve world", KitLoader.whyNot(kit("tt").kit()) != null);
                     String why = KitRules.delve(kit("tt").kit(), new ClientFacts(reg));
@@ -367,7 +396,7 @@ public final class KitAutopilot {
                     mc.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE);
                 }
             }
-            case 10 -> {
+            case 11 -> {
                 if (mc.level == null && mc.screen instanceof PracticeScreen) {
                     if (serverAddress.isEmpty()) {
                         step = 99;
@@ -379,7 +408,7 @@ public final class KitAutopilot {
                 }
             }
             // ---- a real server with CrystalCore (kit-rules: tt, delve)
-            case 11 -> {
+            case 12 -> {
                 if (mc.player != null && !BridgeClient.features().isEmpty()) {
                     List<String> f = BridgeClient.features();
                     check("CrystalCore offers kit.load and kit.delve (" + f + ")",
@@ -389,7 +418,7 @@ public final class KitAutopilot {
                     next(now);
                 }
             }
-            case 12 -> {
+            case 13 -> {
                 KitLoader.Status s = newStatus();
                 if (s != null && !s.text().getString().startsWith("Loading")) {
                     check("server: TT loaded (" + s.text().getString() + ")", s.ok());
@@ -402,14 +431,14 @@ public final class KitAutopilot {
                     next(now);
                 }
             }
-            case 13 -> {
+            case 14 -> {
                 if (t > 3.3) {
                     newStatus();
                     BridgeClient.send(new Message.KitLoad(wire(kit("meta").kit()), false));
                     next(now);
                 }
             }
-            case 14 -> {
+            case 15 -> {
                 KitLoader.Status s = newStatus();
                 if (s == null) {
                     break;
@@ -424,14 +453,14 @@ public final class KitAutopilot {
                     next(now);
                 }
             }
-            case 15 -> {
+            case 16 -> {
                 if (t > 3.3) {
                     newStatus();
                     KitLoader.load(kit("delve"), false);
                     next(now);
                 }
             }
-            case 16 -> {
+            case 17 -> {
                 KitLoader.Status s = newStatus();
                 if (s != null && !s.text().getString().startsWith("Loading")) {
                     check("server: Delve kit loaded (" + s.text().getString() + ")", s.ok());
@@ -443,7 +472,7 @@ public final class KitAutopilot {
                     next(now);
                 }
             }
-            case 17 -> {
+            case 18 -> {
                 if (t > 3.3) {
                     Kit bad = new Kit("bad", Kit.VANILLA);
                     bad.put(0, KitItem.enchant(KitItem.of("netherite_sword"), "sharpness", 10));
@@ -451,14 +480,14 @@ public final class KitAutopilot {
                     next(now);
                 }
             }
-            case 18 -> {
+            case 19 -> {
                 KitLoader.Status s = newStatus();
                 if (s != null) {
                     check("server: Sharpness X refused (" + s.text().getString() + ")", !s.ok() && s.text().getString().contains("Sharpness 10"));
                     next(now);
                 }
             }
-            case 19 -> {
+            case 20 -> {
                 if (t > 3.3) {
                     Kit bad = new Kit("bad", Kit.VANILLA);
                     JsonObject named = KitItem.of("totem_of_undying");
@@ -470,7 +499,7 @@ public final class KitAutopilot {
                     next(now);
                 }
             }
-            case 20 -> {
+            case 21 -> {
                 KitLoader.Status s = newStatus();
                 if (s != null) {
                     check("server: item with a custom name refused (" + s.text().getString() + ")",
@@ -480,14 +509,14 @@ public final class KitAutopilot {
                     next(now);
                 }
             }
-            case 21 -> {
+            case 22 -> {
                 if (t > 3.3) {
                     newStatus();
                     KitLoader.load(kit("delve"), true);
                     next(now);
                 }
             }
-            case 22 -> {
+            case 23 -> {
                 KitLoader.Status s = newStatus();
                 if (s != null && !s.text().getString().startsWith("Loading")) {
                     check("server: Delve kit refilled (" + s.text().getString() + ")", s.ok());

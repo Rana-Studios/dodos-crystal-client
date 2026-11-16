@@ -2,7 +2,6 @@ package dev.ranastudios.crystal.protocol.kit;
 
 import com.google.gson.JsonObject;
 
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -13,9 +12,9 @@ import static dev.ranastudios.crystal.protocol.kit.KitItem.of;
 import static dev.ranastudios.crystal.protocol.kit.KitItem.potion;
 
 /**
- * CC's default kits (DESIGN §Kits, D-06), built in code so Reset and Restore
- * defaults always give the same kit. Every kit fills 36 slots + offhand
- * (Custom kits are empty); slots the tables don't name are totems.
+ * CC's default kits (DESIGN §Kits, D-06, layouts D-32), built in code so
+ * Reset and Restore defaults always give the same kit. Every kit fills 36
+ * slots + offhand (Custom kits are empty).
  * The Delve default is the live server's starting kit (D-25).
  */
 public final class DefaultKits {
@@ -108,14 +107,6 @@ public final class DefaultKits {
         return potion(of("splash_potion"), "long_swiftness");
     }
 
-    static List<JsonObject> times(int n, Supplier<JsonObject> item) {
-        List<JsonObject> out = new ArrayList<>();
-        for (int i = 0; i < n; i++) {
-            out.add(item.get());
-        }
-        return out;
-    }
-
     // ------------------------------------------------------------------ kits
 
     private static Kit base(String id, String name, String ruleset) {
@@ -124,21 +115,24 @@ public final class DefaultKits {
         return k;
     }
 
-    /** Hotbar, then the inventory list from slot 9, totems in every slot left, armour, totem in the offhand. */
-    private static Kit fill(String id, String name, String armor, List<JsonObject> hotbar, List<List<JsonObject>> inventory) {
+    /**
+     * The layout rule every default follows (Edo's kits, D-32): the hotbar,
+     * then the three inventory rows top to bottom (slots 9-17, 18-26, 27-35);
+     * pearls in the left columns, totems in a block in the middle, potions and
+     * XP on the right, refills in the bottom row under their hotbar column
+     * where they fit. Armour and a totem in the offhand.
+     */
+    private static Kit layout(String id, String name, String armor, List<JsonObject> hotbar,
+                              List<JsonObject> row1, List<JsonObject> row2, List<JsonObject> row3) {
         Kit k = base(id, name, Kit.VANILLA);
-        for (int i = 0; i < hotbar.size(); i++) {
-            k.put(i, hotbar.get(i));
-        }
-        int slot = 9;
-        for (List<JsonObject> group : inventory) {
-            for (JsonObject item : group) {
-                k.put(slot++, item);
+        List<List<JsonObject>> rows = List.of(hotbar, row1, row2, row3);
+        int[] firstSlot = {0, 9, 18, 27};
+        for (int r = 0; r < rows.size(); r++) {
+            if (rows.get(r).size() != 9) {
+                throw new IllegalStateException(id + " row " + r + " has " + rows.get(r).size() + " items");
             }
-        }
-        for (int s = 0; s < 36; s++) {
-            if (!k.items.containsKey(s)) {
-                k.put(s, totem());
+            for (int c = 0; c < 9; c++) {
+                k.put(firstSlot[r] + c, rows.get(r).get(c));
             }
         }
         for (int s = Kit.BOOTS; s <= Kit.HELMET; s++) {
@@ -148,47 +142,84 @@ public final class DefaultKits {
         return k;
     }
 
+    private static List<JsonObject> row(JsonObject... items) {
+        return List.of(items);
+    }
+
+    private static JsonObject t() {
+        return totem();
+    }
+
     private static Kit tierTest() {
-        return fill("tt", "Tier Test", "netherite",
-            List.of(sword("netherite"), pearls(), stack("obsidian"), stack("end_crystal"), stack("golden_apple"),
+        return layout("tt", "Tier Test", "netherite",
+            row(sword("netherite"), pearls(), stack("obsidian"), stack("end_crystal"), stack("golden_apple"),
                 stack("respawn_anchor"), stack("glowstone"), axe(), totem()),
-            List.of(List.of(mace(), elytra(), shield(), stack("cobblestone"), of("firework_rocket", 24), pickaxe()),
-                times(2, DefaultKits::pearls), times(2, () -> stack("end_crystal")),
-                times(3, () -> stack("experience_bottle")), List.of(stack("arrow"), crossbow())));
+            row(stack("cobblestone"), of("firework_rocket", 24), t(), t(), t(), t(), t(), t(), shield()),
+            row(mace(), elytra(), t(), t(), t(), t(), t(), t(), pickaxe()),
+            row(pearls(), pearls(), stack("end_crystal"), stack("end_crystal"), stack("experience_bottle"),
+                stack("experience_bottle"), stack("experience_bottle"), crossbow(), stack("arrow")));
     }
 
     private static Kit ht3() {
-        return fill("ht3", "HT3+", "netherite",
-            List.of(sword("netherite"), pearls(), stack("obsidian"), stack("end_crystal"), stack("golden_apple"),
+        return layout("ht3", "HT3+", "netherite",
+            row(sword("netherite"), pearls(), stack("obsidian"), stack("end_crystal"), stack("golden_apple"),
                 stack("respawn_anchor"), stack("glowstone"), crossbow(), totem()),
-            List.of(times(6, DefaultKits::pearls), times(2, DefaultKits::strength), times(2, DefaultKits::speed),
-                times(5, () -> stack("experience_bottle")), times(2, () -> stack("end_crystal")),
-                List.of(stack("golden_apple")), times(2, () -> stack("glowstone")), List.of(stack("arrow"))));
+            row(pearls(), pearls(), strength(), t(), t(), t(), speed(), stack("experience_bottle"), stack("experience_bottle")),
+            row(pearls(), pearls(), speed(), t(), t(), t(), strength(), stack("experience_bottle"), stack("experience_bottle")),
+            row(pearls(), pearls(), stack("end_crystal"), stack("end_crystal"), stack("golden_apple"), stack("glowstone"),
+                stack("glowstone"), stack("arrow"), stack("experience_bottle")));
     }
 
     private static Kit exCrystal() {
-        return fill("excrystal", "EXCrystal", "diamond",
-            List.of(sword("diamond"), pearls(), stack("obsidian"), stack("end_crystal"), stack("golden_apple"),
+        return layout("excrystal", "EXCrystal", "diamond",
+            row(sword("diamond"), pearls(), stack("obsidian"), stack("end_crystal"), stack("golden_apple"),
                 elytra(), stack("firework_rocket"), crossbow(), totem()),
-            List.of(times(2, () -> stack("wind_charge")), List.of(stack("cobweb")), times(6, DefaultKits::strength),
-                times(4, DefaultKits::pearls), times(2, () -> stack("end_crystal")), List.of(stack("obsidian"), stack("golden_apple")),
-                times(2, () -> stack("firework_rocket")), List.of(stack("arrow"), shield())));
+            row(stack("wind_charge"), stack("wind_charge"), stack("cobweb"), t(), t(), t(), strength(), strength(), strength()),
+            row(pearls(), pearls(), stack("end_crystal"), t(), t(), t(), strength(), strength(), strength()),
+            row(pearls(), pearls(), stack("obsidian"), stack("end_crystal"), stack("golden_apple"), stack("firework_rocket"),
+                stack("firework_rocket"), stack("arrow"), shield()));
     }
 
     private static Kit metaTier() {
-        return fill("meta", "Meta Tier", "netherite",
-            List.of(sword("netherite"), pearls(), stack("obsidian"), stack("end_crystal"), stack("golden_apple"),
+        return layout("meta", "Meta Tier", "netherite",
+            row(sword("netherite"), pearls(), stack("obsidian"), stack("end_crystal"), stack("golden_apple"),
                 stack("respawn_anchor"), stack("glowstone"), axe(), totem()),
-            List.of(times(3, DefaultKits::pearls), times(2, () -> stack("end_crystal")),
-                List.of(stack("respawn_anchor"), stack("glowstone")), times(2, () -> stack("experience_bottle"))));
+            row(t(), t(), t(), t(), t(), t(), t(), t(), t()),
+            row(t(), t(), t(), t(), t(), t(), t(), t(), t()),
+            row(pearls(), pearls(), stack("end_crystal"), stack("end_crystal"), pearls(), stack("respawn_anchor"),
+                stack("glowstone"), stack("experience_bottle"), stack("experience_bottle")));
     }
 
     private static Kit smp() {
-        return fill("smp", "SMP", "diamond",
-            List.of(sword("diamond"), pearls(), stack("obsidian"), stack("end_crystal"), of("golden_apple", 32),
+        return layout("smp", "SMP", "diamond",
+            row(sword("diamond"), pearls(), stack("obsidian"), stack("end_crystal"), of("golden_apple", 32),
                 of("respawn_anchor", 32), stack("glowstone"), totem(), totem()),
-            List.of(times(6, DefaultKits::pearls), times(4, () -> stack("obsidian")),
-                times(2, () -> stack("experience_bottle"))));
+            row(pearls(), pearls(), t(), t(), t(), t(), t(), stack("obsidian"), stack("obsidian")),
+            row(pearls(), pearls(), t(), t(), t(), t(), t(), stack("obsidian"), stack("obsidian")),
+            row(pearls(), pearls(), t(), t(), t(), t(), t(), stack("experience_bottle"), stack("experience_bottle")));
+    }
+
+    /**
+     * Fingerprints of the defaults as CC wrote them before D-32 (first 8
+     * bytes of SHA-256 over the items JSON). A default kit on disk that still
+     * matches was never edited and is replaced by the new layout.
+     */
+    public static final java.util.Map<String, String> OLD_LAYOUTS = java.util.Map.of(
+        "tt", "2e49e71095ce55c7", "ht3", "8c620410cd9c470f", "excrystal", "df5008744257110d",
+        "meta", "d99a724e0dc2f137", "smp", "8fabc5120858d514");
+
+    public static String fingerprint(Kit kit) {
+        try {
+            byte[] h = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(kit.toJson().get("items").toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < 8; i++) {
+                sb.append(String.format("%02x", h[i]));
+            }
+            return sb.toString();
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /** Live's KitManager.defaultKit(): full Voidite (netherite) and the crystal set, no enchantments. */
