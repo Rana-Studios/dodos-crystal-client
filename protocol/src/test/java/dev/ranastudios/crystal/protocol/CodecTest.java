@@ -34,7 +34,7 @@ class CodecTest {
         List<String> items = new ArrayList<>(Arrays.asList(new String[41]));
         items.set(0, "AAEC");
         items.set(40, "AwQF");
-        Message m = new Message.KitLoad(items);
+        Message m = new Message.KitLoad(items, false);
         assertEquals(m, roundTrip(m));
     }
 
@@ -48,13 +48,13 @@ class CodecTest {
         for (int i = 0; i < 41; i++) {
             items.add(item);
         }
-        assertTrue(Codec.encode(new Message.KitLoad(items)).length <= Bridge.MAX_PAYLOAD);
+        assertTrue(Codec.encode(new Message.KitLoad(items, false)).length <= Bridge.MAX_PAYLOAD);
     }
 
     @Test
     void oversizedEncodeThrows() {
         List<String> items = List.of("A".repeat(Bridge.MAX_PAYLOAD));
-        assertThrows(IllegalArgumentException.class, () -> Codec.encode(new Message.KitLoad(items)));
+        assertThrows(IllegalArgumentException.class, () -> Codec.encode(new Message.KitLoad(items, false)));
     }
 
     @Test

@@ -6,6 +6,11 @@ import dev.ranastudios.crystal.practice.PracticeSession;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -13,6 +18,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Relative;
 import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
+import net.minecraft.world.item.ItemStack;
+import dev.ranastudios.crystal.kits.KitStacks;
+import dev.ranastudios.crystal.protocol.kit.Kit;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -21,6 +29,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -53,12 +62,30 @@ public final class DrillManager {
         this.settings = settings;
     }
 
+    /** The selected kit as it is right now (it can change while the world is open); null = none or unreadable. */
+    private @Nullable Map<Integer, ItemStack> selectedKit() {
+        String json = PracticeSession.kitJson();
+        if (json == null) {
+            return null;
+        }
+        try {
+            Kit k = Kit.fromJsonString(json);
+            Map<Integer, ItemStack> stacks = KitStacks.stacks(k, server.registryAccess(), k.delve());
+            return stacks.isEmpty() ? null : stacks;
+        } catch (RuntimeException e) {
+            LOGGER.warn("Crystal: selected kit unreadable, drill items instead", e);
+            return null;
+        }
+    }
+
     public static void init() {
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             PracticeSession.Snapshot s = PracticeSession.current();
             if (s == null || !server.isSingleplayer()) {
                 return;
             }
+            // Worlds made before M4 too: no "has made the advancement" lines in a practice world's chat
+            server.overworld().getGameRules().set(net.minecraft.world.level.gamerules.GameRules.SHOW_ADVANCEMENT_MESSAGES, false, server);
             Drills.get(s.preset()).filter(Drill::built).ifPresentOrElse(
                 d -> instance = new DrillManager(server, d, Drills.clean(d, s.settings())),
                 () -> LOGGER.warn("Crystal: practice world {} has no built drill '{}'", s.worldId(), s.preset()));
@@ -79,6 +106,12 @@ public final class DrillManager {
                 m.tick();
             }
         });
+        // Hands still during the 3-2-1: nothing placed, used, hit or broken. Before this, obsidian placed
+        // on the spot during the countdown stayed there and the drill could never count a cycle.
+        UseBlockCallback.EVENT.register((player, level, hand, hit) -> frozen(player) ? InteractionResult.FAIL : InteractionResult.PASS);
+        UseItemCallback.EVENT.register((player, level, hand) -> frozen(player) ? InteractionResult.FAIL : InteractionResult.PASS);
+        AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> frozen(player) ? InteractionResult.FAIL : InteractionResult.PASS);
+        AttackBlockCallback.EVENT.register((player, level, hand, pos, dir) -> frozen(player) ? InteractionResult.FAIL : InteractionResult.PASS);
     }
 
     /** Server thread only. Null when this isn't a practice world. */
@@ -97,6 +130,20 @@ public final class DrillManager {
     private @Nullable ServerPlayer player() {
         var players = server.getPlayerList().getPlayers();
         return players.isEmpty() ? null : players.getFirst();
+    }
+
+    /**
+     * The drill's player during the countdown. Asked on both sides: the client
+     * refuses before sending anything (no block flickering in and out), the
+     * server refuses whatever arrives anyway.
+     */
+    public static boolean frozen(net.minecraft.world.entity.player.Player player) {
+        if (player.level().isClientSide()) {
+            return PracticeSession.active() && PracticeSession.hud().phase() == PracticeSession.Phase.COUNTDOWN
+                && player == net.minecraft.client.Minecraft.getInstance().player;
+        }
+        DrillManager m = instance;
+        return m != null && m.state == PracticeSession.Phase.COUNTDOWN && player.level().getServer() == m.server && player == m.player();
     }
 
     // ------------------------------------------------------------------ hooks from mixins
@@ -135,6 +182,14 @@ public final class DrillManager {
         }
     }
 
+    /** A kit was loaded on this server (the Kits screen or the hotkey); the running drill hears about it. */
+    public static void kitLoaded(ServerPlayer player, Map<Integer, ItemStack> kit) {
+        DrillManager m = instance;
+        if (m != null && m.run != null && player == m.player()) {
+            m.run.kitLoaded(player, kit);
+        }
+    }
+
     // ------------------------------------------------------------------ lifecycle
 
     /** New run from the top. {@code newSettings} = changed in the Drill menu; null keeps the current ones. */
@@ -160,7 +215,11 @@ public final class DrillManager {
         player.fallDistance = 0;
         Vec3 spawn = run.arena().spawn().add(Vec3.atLowerCornerOf(ORIGIN));
         player.teleportTo(level, spawn.x, spawn.y, spawn.z, Set.<Relative>of(), run.arena().spawnYaw(), run.arena().spawnPitch(), true);
-        run.setup(level, player, ORIGIN);
+        Map<Integer, ItemStack> kit = selectedKit();
+        if (kit != null) {
+            KitStacks.apply(player, kit, false);
+        }
+        run.setup(level, player, ORIGIN, kit);
         state = PracticeSession.Phase.COUNTDOWN;
         tick = 0;
         publish();
@@ -183,6 +242,8 @@ public final class DrillManager {
                 if (++tick >= COUNTDOWN_TICKS) {
                     state = PracticeSession.Phase.RUNNING;
                     tick = 0;
+                    // A clean arena at "go", whatever happened during the countdown
+                    run.arena().reset(server.overworld(), ORIGIN);
                     DrillClicks.start();
                     run.start(server.overworld(), player, ORIGIN);
                     LOGGER.info("Crystal drill {}: running", drill.id());

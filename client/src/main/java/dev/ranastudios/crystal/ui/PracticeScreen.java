@@ -121,9 +121,9 @@ public final class PracticeScreen extends Screen {
         needsSelection.add(addRenderableWidget(new CButton(x, y2, w7, 20, Component.translatable("crystal.practice.folder"),
             b -> withSelected(e -> Util.getPlatform().openPath(e.dir())))));
         x += w7 + 4;
-        CButton kits = addRenderableWidget(new CButton(x, y2, w7, 20, Component.translatable("crystal.practice.kits"), b -> {}));
-        kits.active = false;
-        kits.setTooltip(Tooltip.create(Component.translatable("crystal.soon.kits")));
+        // No world needed: the selected kit is used in every world (D-31)
+        addRenderableWidget(new CButton(x, y2, w7, 20, Component.translatable("crystal.practice.kits"),
+            b -> minecraft.setScreen(new KitsScreen(this, tab))));
         x += w7 + 4;
         needsSelection.add(addRenderableWidget(new CButton(x, y2, w7, 20, Component.translatable("crystal.practice.delete"),
             CButton.Kind.DANGER, b -> withSelected(this::confirmDelete))));

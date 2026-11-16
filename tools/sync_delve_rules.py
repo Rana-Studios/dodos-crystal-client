@@ -9,12 +9,17 @@ Needs the GitHub CLI (gh), logged in with access to delve-pvp-mc. Writes:
   client/src/test/resources/delve-live/   the live configs, the plugins' default
                                           configs and DelveCombat.java, which
                                           DelveRulesMatchTest compares against
-                                          CC's delve-rules.json
+                                          CC's delve-rules.json; the arena
+                                          plugin's DelveItems.java, KitManager.java
+                                          and config, which DelveKitMatchTest
+                                          compares against CC's Delve kit rules
   client/src/main/resources/assets/crystal/textures/delve/anchor_NN.png
                                           the live anchor charge textures
 
 Then run ./gradlew :client:test. A failing DelveRulesMatchTest means the live
 server changed: update delve-rules.json (and the code if a rule changed shape).
+A failing DelveKitMatchTest means live's kit items or default kit changed:
+update protocol/.../kit/DelveKitItems.java or DefaultKits.delve().
 """
 
 import base64
@@ -35,6 +40,9 @@ FILES = {
     "plugins/crystal-optimizer/src/main/resources/config.yml": "crystal-optimizer.defaults.yml",
     "plugins/crystal-combat/src/main/java/de/example/crystalcombat/DelveCombat.java": "DelveCombat.java.txt",
     "plugins/crystal-combat/src/main/java/de/example/crystalcombat/CrystalCombatPlugin.java": "CrystalCombatPlugin.java.txt",
+    "plugins/crystal-arena/src/main/java/de/example/crystalarena/kit/DelveItems.java": "DelveItems.java.txt",
+    "plugins/crystal-arena/src/main/java/de/example/crystalarena/kit/KitManager.java": "KitManager.java.txt",
+    "server/plugins/CrystalArena/config.yml": "crystal-arena.live.yml",
 }
 ANCHOR_CHARGES = 16
 

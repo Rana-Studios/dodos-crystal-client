@@ -1,0 +1,58 @@
+# CrystalArena — Paper 1.21.11
+#
+# Set the lobby with /arena setlobby while standing where players should spawn.
+# Check pool health at any time with /arena status.
+
+lobby:
+  # Filled in by /arena setlobby. Empty world = the server's first world.
+  world: world
+  x: 57.439916310805266
+  y: 315.0
+  z: 238.51153294604381
+  yaw: 136.63943
+  pitch: -4.2320933
+
+vote:
+  # Seconds each of the two votes stays open. Two votes, so the total pre-match
+  # wait is roughly double this plus the arena countdown.
+  seconds: 10
+
+match:
+  # Frozen countdown after both players land in the arena.
+  countdown-seconds: 3
+
+duel:
+  request-timeout-seconds: 60
+
+arenas:
+  # Arenas are generated once from worldtemplates/arenas (Delve's own generator,
+  # tools/delve-export) into the world delve_arenas and reused: after a match
+  # only the blocks that changed are put back. How many copies per scenario,
+  # i.e. how many matches of one scenario can run at once.
+  plots-per-scenario: 2
+
+kit:
+  # Item types refused outright. Everything carrying custom data — names, lore,
+  # model data, attributes, plugin tags, filled shulkers — is rejected
+  # regardless of what is listed here, and so is every potion and tipped arrow.
+  blacklist:
+  - MACE
+  - SHIELD
+  - TURTLE_HELMET
+  - COMMAND_BLOCK
+  - CHAIN_COMMAND_BLOCK
+  - REPEATING_COMMAND_BLOCK
+  - COMMAND_BLOCK_MINECART
+  - STRUCTURE_BLOCK
+  - STRUCTURE_VOID
+  - JIGSAW
+  - BARRIER
+  - LIGHT
+  - DEBUG_STICK
+  - BEDROCK
+  - SPAWNER
+  - BUNDLE
+  - SHULKER_BOX
+  - WRITTEN_BOOK
+  - KNOWLEDGE_BOOK
+  - FILLED_MAP

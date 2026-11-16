@@ -41,6 +41,12 @@ public final class Codec {
                     items.add(item == null ? JsonNull.INSTANCE : new JsonPrimitive(item));
                 }
                 json.add("items", items);
+                json.addProperty("refill", k.refill());
+            }
+            case Message.KitResult r -> {
+                json.addProperty("type", "kit.result");
+                json.addProperty("ok", r.ok());
+                json.addProperty("reason", r.reason());
             }
         }
         byte[] bytes = GSON.toJson(json).getBytes(StandardCharsets.UTF_8);
@@ -68,7 +74,8 @@ public final class Codec {
             return Optional.ofNullable(switch (type) {
                 case "hello" -> new Message.Hello(json.get("protocol").getAsInt(), required(json, "clientVersion"));
                 case "welcome" -> new Message.Welcome(required(json, "coreVersion"), strings(json, "features", false));
-                case "kit.load" -> new Message.KitLoad(strings(json, "items", true));
+                case "kit.load" -> new Message.KitLoad(strings(json, "items", true), bool(json, "refill"));
+                case "kit.result" -> new Message.KitResult(bool(json, "ok"), required(json, "reason"));
                 default -> null;
             });
         } catch (RuntimeException e) {
@@ -80,6 +87,11 @@ public final class Codec {
     private static String string(JsonObject json, String key) {
         JsonElement e = json.get(key);
         return e == null || e.isJsonNull() || !e.isJsonPrimitive() ? null : e.getAsString();
+    }
+
+    private static boolean bool(JsonObject json, String key) {
+        JsonElement e = json.get(key);
+        return e != null && e.isJsonPrimitive() && e.getAsJsonPrimitive().isBoolean() && e.getAsBoolean();
     }
 
     private static String required(JsonObject json, String key) {

@@ -31,7 +31,15 @@ public interface DrillRun {
     }
 
     /** Right after the arena reset and teleport: loadout, effects. */
-    default void setup(ServerLevel level, ServerPlayer player, BlockPos origin) {}
+    /**
+     * After the arena reset and the teleport. {@code kit} is the world kit,
+     * already in the player's inventory (slot → stack), or null when the world
+     * has none and the drill should hand out its own items.
+     */
+    default void setup(ServerLevel level, ServerPlayer player, BlockPos origin, java.util.@org.jspecify.annotations.Nullable Map<Integer, net.minecraft.world.item.ItemStack> kit) {}
+
+    /** The player loaded a kit mid-drill (already in the inventory): a drill that refills kit slots follows the new kit. */
+    default void kitLoaded(ServerPlayer player, java.util.Map<Integer, net.minecraft.world.item.ItemStack> kit) {}
 
     /** First running tick, right after the countdown. */
     default void start(ServerLevel level, ServerPlayer player, BlockPos origin) {}

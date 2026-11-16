@@ -87,21 +87,34 @@ public final class Arena {
             origin.getX() + maxX + 5, origin.getY() + maxY + 12, origin.getZ() + maxZ + 5);
     }
 
-    /** Clears the box (blocks and non-player entities) and builds the arena. */
+    /**
+     * Puts the box back to the arena: removes non-player entities and sets
+     * only the blocks that differ from the arena. Blocks that are already
+     * right are never touched, so the floor never vanishes for a moment
+     * under a player standing on it (D-33).
+     */
     public void reset(ServerLevel level, BlockPos origin) {
         AABB box = box(origin);
+        java.util.Map<BlockPos, BlockState> want = new java.util.HashMap<>();
+        for (Placed b : blocks) {
+            want.put(origin.offset(b.pos()), b.state());
+        }
         BlockState air = Blocks.AIR.defaultBlockState();
         for (BlockPos p : BlockPos.betweenClosed((int) box.minX, (int) box.minY, (int) box.minZ,
                 (int) box.maxX - 1, (int) box.maxY - 1, (int) box.maxZ - 1)) {
-            if (!level.getBlockState(p).isAir()) {
-                level.setBlock(p, air, FLAGS);
+            BlockState target = want.getOrDefault(p, air);
+            if (level.getBlockState(p) != target) {
+                level.setBlock(p.immutable(), target, FLAGS);
             }
         }
         for (Entity e : level.getEntitiesOfClass(Entity.class, box, e -> !(e instanceof Player))) {
             e.discard();
         }
-        for (Placed b : blocks) {
-            level.setBlock(origin.offset(b.pos()), b.state(), FLAGS);
-        }
+        // Arena blocks outside the box can't happen (the box is built from them), but be exact anyway
+        want.forEach((p, state) -> {
+            if (level.getBlockState(p) != state) {
+                level.setBlock(p, state, FLAGS);
+            }
+        });
     }
 }

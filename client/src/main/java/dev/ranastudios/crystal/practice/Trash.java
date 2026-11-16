@@ -16,13 +16,14 @@ import java.util.concurrent.TimeUnit;
 public final class Trash {
     private Trash() {}
 
-    /** Blocking; call off the render thread. Throws if the folder is still there afterwards. */
+    /** Blocking; call off the render thread. Works for a folder or a file; throws if it is still there afterwards. */
     public static void move(Path dir) throws IOException {
         Path abs = dir.toAbsolutePath().normalize();
         List<String> cmd = switch (Util.getPlatform()) {
             case WINDOWS -> List.of("powershell", "-NoProfile", "-NonInteractive", "-Command",
                 "Add-Type -AssemblyName Microsoft.VisualBasic; "
-                    + "[Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($env:CRYSTAL_TRASH, 'OnlyErrorDialogs', 'SendToRecycleBin')");
+                    + "[Microsoft.VisualBasic.FileIO.FileSystem]::" + (Files.isDirectory(abs) ? "DeleteDirectory" : "DeleteFile")
+                    + "($env:CRYSTAL_TRASH, 'OnlyErrorDialogs', 'SendToRecycleBin')");
             case OSX -> List.of("osascript", "-e", "tell application \"Finder\" to delete POSIX file (system attribute \"CRYSTAL_TRASH\")");
             default -> List.of("gio", "trash", "--", abs.toString());
         };

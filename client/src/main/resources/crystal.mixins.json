@@ -22,7 +22,8 @@
     "delve.ServerExplosionMixin",
     "sodium.DefaultShaderInterfaceMixin",
     "sodium.ShaderLoaderMixin",
-    "sodium.SodiumWorldRendererMixin"
+    "sodium.SodiumWorldRendererMixin",
+    "ToastManagerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

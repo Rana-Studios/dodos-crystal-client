@@ -165,3 +165,57 @@ Resolved decisions with their reasoning. Check here before re-opening anything.
 **Why:** Edo's first real run, 4.3 actions per second at 89% accuracy, scored 19 (Bad) under D-18, and Edo felt it should be average. One action per tick (20 a second) is out of reach by hand; Edo: "10 aps is already insanely fast". With 20 as the top, every human run was squeezed into the bottom of the scale. 13 is just above the fastest hands (Edo's choice over 12, so Unreal stays hard: it needs 12.2 a second with no misses). The 0.75 curve (Edo's choice over a straight line) spreads the speeds people actually play at: the same run now scores 39 (Okay), 6 a second is Good, 10 a second is Great (82).
 
 **Risk:** very fast clicking techniques (jitter, butterfly) may reach 12+ actions per second. Every extra click lowers accuracy, so spamming doesn't pay, but this is the number to raise if Unreal turns out too easy. Old scores aren't comparable: Edo's Obi Cycle history was wiped when this landed.
+
+## D-25 — Delve kits follow the live server's kit rules (Nov 16, 2026)
+
+**Decision:** Delve kits only hold Delve items, with totems and anchors to 16, no enchantments and no potions, exactly as the live server's `crystal-arena` plugin allows. One default Delve kit: live's starting kit. This replaces DESIGN v0.7's plan of "Delve layouts" of the five vanilla kits.
+
+**Why:** the live server refuses pearls, rockets, XP bottles, crossbows, potions and enchantments in kits, so a shrunk Tier Test would be mostly illegal there, and D-10 says CC's Delve is whatever live runs. Edo chose this, and one default. Enchantments matter even though Delve ignores Protection: Efficiency still speeds up mining, so they are refused like live does. `DelveKitMatchTest` keeps CC's item list, stack sizes and default kit matched to live's code.
+
+## D-26 — Your own Minecraft CPVP kits take anything (Nov 16, 2026)
+
+**Decision:** in the Minecraft CPVP tab the editor lets any item, any enchantment (up to level 255) and any count up to 99 into a kit. Pasted share codes are only checked for size. Delve kits always follow D-25.
+
+**Why:** Edo: "if it's your own custom kit everything can go in". It's the player's own practice. Servers still check every kit (CrystalCore), so this never reaches a server unchecked. Edo chose that Delve kits stay live-legal (option a), or the Delve tab would just be the Minecraft tab with other numbers.
+
+## D-27 — Kit items travel as Minecraft's item JSON (Nov 16, 2026)
+
+**Decision:** kits, share codes and kit.load all carry items as Minecraft's own ItemStack JSON. CrystalCore reads id, count, enchantments, potion and damage from it, checks them, and builds new items from those fields only. Custom names are not allowed in server kits.
+
+**Why:** DESIGN v0.7 planned Paper's NBT bytes. Paper would then deserialise whatever bytes a client sent before checking them; reading a few known fields from JSON means unchecked data never becomes an item. One format everywhere lets the same rule code (in the protocol module, no Minecraft needed) run in CC, CrystalCore and the unit tests. Custom names were in the old allowlist, but they are text components that can carry click and hover events, and no kit needs them.
+
+## D-28 — World kits load on drill reset; drills follow the kit (Nov 16, 2026)
+
+**Decision:** a practice world's kit loads (Replace) on every drill reset. Obi Cycle refills obsidian and crystals in the kit's own slots. Loading a kit mid-drill doesn't restart the drill; the drill switches to the new kit's slots.
+
+**Why:** Edo: train with your real hotbar (obsidian in slot 3, crystals in slot 4), and no restart on loading. The self test found that without "follow the new kit", Obi Cycle kept refilling the old kit's crystal slots and overwrote a totem of the new one.
+
+## D-29 — Kits load in any world on this computer (Nov 16, 2026)
+
+**Decision:** kits load in practice worlds and in any singleplayer world, survival without cheats included. On servers only through CrystalCore. Edo accepted Minecraft's EULA for CC's local Paper test server (`tools/kit_server_test.py`).
+
+**Why:** Edo: "all worlds, anywhere". I recommended limiting it to worlds with cheats on (in survival the Kits button is free items); Edo's call. On someone else's server the client can't give itself items, so CrystalCore is the only way there.
+
+## D-30 — Small M4 calls (Nov 16, 2026)
+
+**Decision:** Restore defaults sits on the Kits screen (Crystal Options only arrives in M5). Practice worlds hide advancement and recipe pop-ups and advancement chat messages.
+
+**Why:** the button needs a home now. Kits hand out netherite and elytras, so every fresh practice world would cover the drill HUD with "Cover Me in Debris".
+
+## D-31 — One selected kit per ruleset, used everywhere (Nov 16, 2026)
+
+**Decision:** each ruleset has one selected kit: Tier Test for Minecraft CPVP, the Delve kit for Delve, until the player picks another. It loads on every drill reset in every practice world of that ruleset and with the hotkey. Clicking a kit selects it (and loads it, in a world where it can load); loading a kit selects it. Per-world kits (D-28) are removed; Obi Cycle still refills the kit's own obsidian and crystal slots.
+
+**Why:** Edo, after playing M4: per-world kits weren't accessible, the Kits button needed a world selected, and it wasn't clear which kit was in use. "Make TT always the default everywhere", "a kit is selected and used everywhere". Tier Test can't be the Delve default: it isn't a legal Delve kit (D-25).
+
+## D-32 — Default kit layouts are Edo's (Nov 16, 2026)
+
+**Decision:** the five Minecraft CPVP defaults use the layouts from Edo's screenshots, and every default follows their rule: pearls left, totems in a middle block, potions and XP right, refills in the bottom row under their hotbar column. Unedited default kits from M4 are replaced automatically.
+
+**Why:** Edo: the M4 layouts (items in list order, totems filling the gaps) were ugly; "always choose this type of layout". Contents and totem counts are unchanged, so the rule sets (D-06) still pass.
+
+## D-33 — Hands still during the countdown (Nov 16, 2026)
+
+**Decision:** during the 3-2-1 the drill's player can't place, use, hit or break anything; the arena is reset again at "go".
+
+**Why:** Edo found that placing blocks during the countdown broke the drill: obsidian placed on the spot before "go" stayed there, so the first step could never happen. Refusing on the client too means nothing flickers in and out; the reset at "go" is the safety net.

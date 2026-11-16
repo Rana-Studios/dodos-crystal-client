@@ -49,10 +49,29 @@ public final class BridgeClient {
     }
 
     private static void receive(byte[] data) {
-        if (Codec.decode(data).orElse(null) instanceof Message.Welcome w) {
-            welcome = w;
-            LOGGER.info("Crystal: CrystalCore {} on this server, features {}", w.coreVersion(), w.features());
+        switch (Codec.decode(data).orElse(null)) {
+            case Message.Welcome w -> {
+                welcome = w;
+                LOGGER.info("Crystal: CrystalCore {} on this server, features {}", w.coreVersion(), w.features());
+            }
+            case Message.KitResult r -> dev.ranastudios.crystal.kits.KitLoader.result(r);
+            case null, default -> {}
         }
+    }
+
+    /** False when there's no CrystalCore here, crystal mode is off or the message is too big. */
+    public static boolean send(Message message) {
+        if (!CrystalMode.on() || welcome == null || !ClientPlayNetworking.canSend(BridgePayload.TYPE)) {
+            return false;
+        }
+        byte[] bytes;
+        try {
+            bytes = Codec.encode(message);
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+        ClientPlayNetworking.send(new BridgePayload(bytes));
+        return true;
     }
 
     public static List<String> features() {

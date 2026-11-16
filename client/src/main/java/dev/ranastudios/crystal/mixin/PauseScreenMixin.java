@@ -3,6 +3,7 @@ package dev.ranastudios.crystal.mixin;
 import dev.ranastudios.crystal.mode.CrystalMode;
 import dev.ranastudios.crystal.practice.PracticeWorlds;
 import dev.ranastudios.crystal.ui.DrillScreen;
+import dev.ranastudios.crystal.ui.KitsScreen;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
@@ -40,8 +41,8 @@ abstract class PauseScreenMixin extends Screen {
                 continue;
             }
             switch (t.getKey()) {
-                case "menu.sendFeedback", "menu.feedback" -> crystal$swap(w, Component.translatable("crystal.pause.kits"), null,
-                    Component.translatable("crystal.soon.kits"));
+                case "menu.sendFeedback", "menu.feedback" -> crystal$swap(w, Component.translatable("crystal.pause.kits"),
+                    () -> minecraft.setScreen(new KitsScreen(this)), null);
                 case "menu.reportBugs" -> crystal$swap(w, Component.translatable("crystal.pause.drill"),
                     PracticeWorlds.playing() != null ? () -> minecraft.setScreen(new DrillScreen(this)) : null,
                     Component.translatable("crystal.pause.drill.none"));

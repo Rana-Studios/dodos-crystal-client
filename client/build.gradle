@@ -67,6 +67,17 @@ loom {
             property 'crystal.obiTest', 'true'
             programArgs '--width', '1280', '--height', '720'
         }
+        // Kit self test: default kits decode, world kit + Obi Cycle, load/refill, Delve kits, screenshots.
+        // With -PkitServer=host:port it also loads kits through CrystalCore (tools/kit_server_test.py runs that).
+        kitTest {
+            client()
+            runDir 'run'
+            property 'crystal.kitTest', 'true'
+            if (project.hasProperty('kitServer')) {
+                property 'crystal.kitServer', project.property('kitServer').toString()
+            }
+            programArgs '--width', '1280', '--height', '720', '--username', 'CrystalTest'
+        }
         // Fast restart prototype: restarts once in preLaunch, then plays normally
         relaunch {
             client()

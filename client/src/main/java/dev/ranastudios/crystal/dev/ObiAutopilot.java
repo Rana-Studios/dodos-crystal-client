@@ -23,6 +23,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -112,12 +113,12 @@ public final class ObiAutopilot {
         var level = p.level();
         switch (botAction % 3) {
             case 0 -> {
-                p.getInventory().setSelectedSlot(0);
+                p.getInventory().setSelectedSlot(hotbarSlot(p, Items.OBSIDIAN));
                 p.gameMode.useItemOn(p, level, p.getMainHandItem(), InteractionHand.MAIN_HAND,
                     new BlockHitResult(Vec3.atCenterOf(SPOT).add(0, 0.5, 0), Direction.UP, SPOT, false));
             }
             case 1 -> {
-                p.getInventory().setSelectedSlot(1);
+                p.getInventory().setSelectedSlot(hotbarSlot(p, Items.END_CRYSTAL));
                 BlockPos obsidian = SPOT.above();
                 p.gameMode.useItemOn(p, level, p.getMainHandItem(), InteractionHand.MAIN_HAND,
                     new BlockHitResult(Vec3.atCenterOf(obsidian).add(0, 0.5, 0), Direction.UP, obsidian, false));
@@ -134,6 +135,16 @@ public final class ObiAutopilot {
         }
         DrillClicks.click();
         botAction++;
+    }
+
+    /** Where the selected kit (or the drill) put this item in the hotbar: kits move things around. */
+    private static int hotbarSlot(ServerPlayer p, net.minecraft.world.item.Item item) {
+        for (int i = 0; i < 9; i++) {
+            if (p.getInventory().getItem(i).is(item)) {
+                return i;
+            }
+        }
+        return 0;
     }
 
     public static void onFrame() {
@@ -158,6 +169,16 @@ public final class ObiAutopilot {
                 if (mc.player != null && mc.screen == null && PracticeSession.hud().phase() == PracticeSession.Phase.COUNTDOWN
                         && PracticeSession.hud().countdownTicks() < 50) {
                     shot("obi_countdown");
+                    // Try to jump the gun: obsidian on the spot during the 3-2-1, through the real server path
+                    MinecraftServer s = mc.getSingleplayerServer();
+                    String placed = s.submit(() -> {
+                        ServerPlayer p = s.getPlayerList().getPlayers().getFirst();
+                        p.getInventory().setSelectedSlot(hotbarSlot(p, Items.OBSIDIAN));
+                        p.gameMode.useItemOn(p, p.level(), p.getMainHandItem(), InteractionHand.MAIN_HAND,
+                            new BlockHitResult(Vec3.atCenterOf(SPOT).add(0, 0.5, 0), Direction.UP, SPOT, false));
+                        return p.level().getBlockState(SPOT.above()).getBlock().toString();
+                    }).join();
+                    check("no obsidian can be placed during the countdown (" + placed + ")", placed.contains("air"));
                     next(now);
                 }
             }

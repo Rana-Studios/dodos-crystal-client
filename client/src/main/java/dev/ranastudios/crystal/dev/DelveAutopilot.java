@@ -59,13 +59,19 @@ public final class DelveAutopilot {
                     if (!CrystalMode.on()) {
                         CrystalMode.toggle();
                     }
+                    // The rules are tested on a bare player: the empty Delve kit, not the selected one (D-31)
+                    dev.ranastudios.crystal.kits.KitLoader.store().get("delve_custom")
+                        .ifPresent(dev.ranastudios.crystal.kits.KitLoader::select);
+                    dev.ranastudios.crystal.kits.KitLoader.store().get("custom")
+                        .ifPresent(dev.ranastudios.crystal.kits.KitLoader::select);
                     next(now);
                     PracticeWorlds.play(world("Autopilot Delve rules", WorldMeta.DELVE), TitleScreen::new);
                 }
             }
             case 1 -> {
-                // Countdown is 3 s; the drill resets the arena once at the start
-                if (mc.player != null && mc.screen == null && t > 6.0) {
+                // After the countdown: during it the player's hands are still (D-33)
+                if (mc.player != null && mc.screen == null && t > 1.0
+                        && dev.ranastudios.crystal.practice.PracticeSession.hud().phase() == dev.ranastudios.crystal.practice.PracticeSession.Phase.RUNNING) {
                     next(now);
                     mc.getSingleplayerServer().execute(() -> DelveSelfTest.startDelve(mc.getSingleplayerServer()));
                 }
@@ -95,7 +101,8 @@ public final class DelveAutopilot {
                 }
             }
             case 6 -> {
-                if (mc.player != null && mc.screen == null && t > 6.0) {
+                if (mc.player != null && mc.screen == null && t > 1.0
+                        && dev.ranastudios.crystal.practice.PracticeSession.hud().phase() == dev.ranastudios.crystal.practice.PracticeSession.Phase.RUNNING) {
                     next(now);
                     mc.getSingleplayerServer().execute(() -> DelveSelfTest.startVanilla(mc.getSingleplayerServer()));
                 }
@@ -104,6 +111,9 @@ public final class DelveAutopilot {
                 if (DelveSelfTest.done) {
                     LOGGER.info("Crystal delve check: run complete");
                     enabled = false;
+                    // Back to the default selection for whoever plays next
+                    dev.ranastudios.crystal.kits.KitLoader.store().get("delve").ifPresent(dev.ranastudios.crystal.kits.KitLoader::select);
+                    dev.ranastudios.crystal.kits.KitLoader.store().get("tt").ifPresent(dev.ranastudios.crystal.kits.KitLoader::select);
                     mc.stop();
                 }
             }

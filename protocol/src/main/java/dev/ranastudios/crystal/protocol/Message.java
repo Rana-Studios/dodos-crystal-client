@@ -16,10 +16,19 @@ public sealed interface Message {
     }
 
     /**
-     * Client to server: load a kit. Each item is one ItemStack in Paper's
-     * serializeAsBytes format (NBT + DataVersion), base64 encoded. Slot order:
-     * 0-8 hotbar, 9-35 inventory, 36-39 boots to helmet, 40 offhand; null = empty.
-     * The server validates every item against its own rules before giving it.
+     * Client to server: load a kit. Each item is one ItemStack in Minecraft's
+     * JSON form ({@code {"id": ..., "count": ..., "components": {...}}}), slot
+     * order 0-8 hotbar, 9-35 inventory, 36-39 boots to helmet, 40 offhand;
+     * null = empty. {@code refill}: top up instead of replacing. The server
+     * checks every item against its own rules before giving anything, and
+     * never deserialises item data it didn't check (D-27).
      */
-    record KitLoad(List<String> items) implements Message {}
+    record KitLoad(List<String> items, boolean refill) implements Message {
+        public KitLoad {
+            items = java.util.Collections.unmodifiableList(new java.util.ArrayList<>(items));
+        }
+    }
+
+    /** Server to client: the answer to kit.load. {@code reason} is plain English, empty when ok. */
+    record KitResult(boolean ok, String reason) implements Message {}
 }
