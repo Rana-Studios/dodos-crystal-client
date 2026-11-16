@@ -128,6 +128,36 @@ public final class KitStacks {
         comps.add(key, levels);
     }
 
+    /**
+     * An item's tooltip. Minecraft's own needs the world's tags (to colour
+     * curses), so on the title screen CC writes it itself: name, then each
+     * enchantment with its level.
+     */
+    public static java.util.List<net.minecraft.network.chat.Component> tooltip(ItemStack stack) {
+        Minecraft mc = Minecraft.getInstance();
+        try {
+            return net.minecraft.client.gui.screens.Screen.getTooltipFromItem(mc, stack);
+        } catch (IllegalStateException unboundTags) {
+            java.util.List<net.minecraft.network.chat.Component> lines = new java.util.ArrayList<>();
+            lines.add(stack.getHoverName());
+            for (ItemEnchantments e : new ItemEnchantments[] {
+                    stack.get(DataComponents.ENCHANTMENTS), stack.get(DataComponents.STORED_ENCHANTMENTS)}) {
+                if (e == null) {
+                    continue;
+                }
+                for (var entry : e.entrySet()) {
+                    int level = entry.getIntValue();
+                    var name = entry.getKey().value().description().copy();
+                    if (level != 1 || entry.getKey().value().getMaxLevel() != 1) {
+                        name.append(" ").append(net.minecraft.network.chat.Component.translatable("enchantment.level." + level));
+                    }
+                    lines.add(name.withStyle(net.minecraft.ChatFormatting.GRAY));
+                }
+            }
+            return lines;
+        }
+    }
+
     /** Slot → stack. In Delve worlds totems and anchors carry their 16-stack size. Items that don't decode are left out. */
     public static Map<Integer, ItemStack> stacks(Kit kit, HolderLookup.Provider registries, boolean delveWorld) {
         Map<Integer, ItemStack> out = new TreeMap<>();

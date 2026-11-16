@@ -467,7 +467,7 @@ public final class KitsScreen extends Screen {
             g.renderItem(s, x, y);
             g.renderItemDecorations(font, s, x, y);
             if (menu == null && mx >= x && mx < x + CELL - 1 && my >= y && my < y + CELL - 1 && my >= GRID_TOP && my < gridBottom) {
-                g.setTooltipForNextFrame(font, s, mx, my);
+                g.setComponentTooltipForNextFrame(font, KitStacks.tooltip(s), mx, my);
             }
         }
     }

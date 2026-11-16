@@ -193,6 +193,18 @@ public final class KitAutopilot {
         check("Delve palette: every live item exists in Minecraft (" + palette + " of " + DelveKitItems.candidates().size()
             + " candidates; live drops the 4 shapes that don't exist)", palette == DelveKitItems.candidates().size() - 4);
 
+        // Hovering an enchanted item on the title screen crashed the game once (tooltips need tags)
+        boolean tipOk;
+        String tip;
+        try {
+            tip = KitStacks.tooltip(sword).stream().map(c -> c.getString()).toList().toString();
+            tipOk = tip.contains("Sharpness V");
+        } catch (RuntimeException e) {
+            tip = e.toString();
+            tipOk = false;
+        }
+        check("title-screen tooltip of an enchanted item (" + tip + ")", tipOk);
+
         Kit fromCode = ShareCode.decode(ShareCode.encode(kit("tt").kit()));
         check("share code of TT decodes to the same items", fromCode.items.equals(kit("tt").kit().items));
     }

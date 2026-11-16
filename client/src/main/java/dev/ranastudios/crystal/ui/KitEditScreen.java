@@ -667,7 +667,7 @@ public final class KitEditScreen extends Screen {
             g.renderItem(held, mx - 8, my - 8);
             g.renderItemDecorations(font, held, mx - 8, my - 8);
         } else if (!tooltip.isEmpty()) {
-            g.setTooltipForNextFrame(font, tooltip, mx, my);
+            g.setComponentTooltipForNextFrame(font, KitStacks.tooltip(tooltip), mx, my);
         }
     }
 }
