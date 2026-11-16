@@ -34,7 +34,9 @@ import java.util.Set;
  * Both button sets live in the one vanilla title screen; the crystal-mode spring
  * slides one set out and the other in, so toggling never switches screens. The
  * bottom row (Options, Quit, Accessibility) and the copyright line belong to both
- * sets and stay put; the language button and the crystal toggle swap in place.
+ * sets and stay put. The crystal button replaces the language button in both
+ * modes (language stays reachable in Options); it is the one CC trace with
+ * crystal mode off.
  */
 @Mixin(TitleScreen.class)
 abstract class TitleScreenMixin extends Screen {
@@ -47,8 +49,6 @@ abstract class TitleScreenMixin extends Screen {
     @Unique private final List<AbstractWidget> crystal$vanilla = new ArrayList<>();
     @Unique private final List<AbstractWidget> crystal$crystal = new ArrayList<>();
     @Unique private final Map<AbstractWidget, Integer> crystal$baseY = new IdentityHashMap<>();
-    @Unique private AbstractWidget crystal$language;
-    @Unique private AbstractWidget crystal$toggle;
 
     private TitleScreenMixin() {
         super(Component.empty());
@@ -59,7 +59,7 @@ abstract class TitleScreenMixin extends Screen {
         crystal$vanilla.clear();
         crystal$crystal.clear();
         crystal$baseY.clear();
-        crystal$language = null;
+        AbstractWidget language = null;
 
         // Everything vanilla or other mods put on the title screen slides out,
         // except the shared bottom row and the copyright line
@@ -70,7 +70,7 @@ abstract class TitleScreenMixin extends Screen {
             }
             String key = crystal$key(w);
             if ("options.language".equals(key)) {
-                crystal$language = w;
+                language = w;
             } else if (!SHARED.contains(key)) {
                 crystal$vanilla.add(w);
                 topY = Math.min(topY, w.getY());
@@ -96,10 +96,11 @@ abstract class TitleScreenMixin extends Screen {
             .sprite(Identifier.fromNamespaceAndPath("crystal", "icon/crystal_mode"), 15, 15)
             .build();
         toggle.setTooltip(Tooltip.create(Component.translatable("crystal.menu.toggle")));
-        if (crystal$language != null) {
-            toggle.setPosition(crystal$language.getX(), crystal$language.getY());
+        if (language != null) {
+            toggle.setPosition(language.getX(), language.getY());
+            removeWidget(language);
         }
-        crystal$toggle = addRenderableWidget(toggle);
+        addRenderableWidget(toggle);
 
         for (AbstractWidget w : crystal$vanilla) {
             crystal$baseY.put(w, w.getY());
@@ -123,10 +124,6 @@ abstract class TitleScreenMixin extends Screen {
         for (AbstractWidget w : crystal$crystal) {
             crystal$place(w, crystal$baseY.get(w) + Math.round((1.0f - p) * SLIDE), p);
         }
-        if (crystal$language != null) {
-            crystal$place(crystal$language, crystal$language.getY(), 1.0f - p);
-        }
-        crystal$place(crystal$toggle, crystal$toggle.getY(), p);
     }
 
     @Unique
