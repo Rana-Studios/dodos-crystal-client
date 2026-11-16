@@ -1,6 +1,7 @@
 package dev.ranastudios.crystal.mixin;
 
 import dev.ranastudios.crystal.mode.CrystalMode;
+import dev.ranastudios.crystal.ui.PracticeScreen;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
@@ -81,14 +82,14 @@ abstract class TitleScreenMixin extends Screen {
         }
 
         int x = width / 2 - 100;
-        crystal$crystal.add(addRenderableWidget(Button.builder(Component.translatable("crystal.menu.practice"), b -> {})
-            .bounds(x, topY, 200, 20).tooltip(Tooltip.create(SOON)).build()));
+        crystal$crystal.add(addRenderableWidget(Button.builder(Component.translatable("crystal.menu.practice"),
+                b -> minecraft.setScreen(new PracticeScreen(this)))
+            .bounds(x, topY, 200, 20).build()));
         crystal$crystal.add(addRenderableWidget(Button.builder(Component.translatable("menu.multiplayer"), b ->
                 minecraft.setScreen(minecraft.options.skipMultiplayerWarning ? new JoinMultiplayerScreen(this) : new SafetyScreen(this)))
             .bounds(x, topY + 24, 200, 20).build()));
         crystal$crystal.add(addRenderableWidget(Button.builder(Component.translatable("crystal.menu.mods"), b -> {})
             .bounds(x, topY + 48, 200, 20).tooltip(Tooltip.create(SOON)).build()));
-        crystal$crystal.get(0).active = false;
         crystal$crystal.get(2).active = false;
 
         SpriteIconButton toggle = SpriteIconButton.builder(Component.translatable("crystal.menu.toggle"), b -> CrystalMode.toggle(), true)

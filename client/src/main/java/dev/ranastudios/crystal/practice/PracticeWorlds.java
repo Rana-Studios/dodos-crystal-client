@@ -1,0 +1,170 @@
+package dev.ranastudios.crystal.practice;
+
+import com.mojang.logging.LogUtils;
+import dev.ranastudios.crystal.mode.CrystalMode;
+import dev.ranastudios.crystal.ui.PracticeScreen;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.worldselection.WorldOpenFlows;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.flag.FeatureFlags;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.gamerules.GameRuleMap;
+import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.level.levelgen.FlatLevelSource;
+import net.minecraft.world.level.levelgen.WorldDimensions;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.flat.FlatLevelGeneratorPresets;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.level.storage.LevelStorageSource;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+
+import java.nio.file.Files;
+import java.util.function.Supplier;
+
+/**
+ * Client side of practice worlds: opening one, and bookkeeping while it's
+ * played (last played, unpaused playtime, finished runs into crystal.json).
+ */
+public final class PracticeWorlds {
+    private static final Logger LOGGER = LogUtils.getLogger();
+    /** A hitch longer than this (alt-tab, breakpoint) isn't counted as playtime. */
+    private static final long MAX_TICK_NANOS = 1_000_000_000L;
+
+    private static @Nullable WorldStore store;
+    private static WorldStore.@Nullable Entry playing;
+    private static long lastTick;
+    /** Set when a practice world is left: the next title screen hands over to the Practice list. */
+    private static @Nullable String returnTo;
+
+    private PracticeWorlds() {}
+
+    public static WorldStore store() {
+        if (store == null) {
+            store = new WorldStore(CrystalMode.dir().resolve("worlds"));
+        }
+        return store;
+    }
+
+    public static WorldStore.@Nullable Entry playing() {
+        return playing;
+    }
+
+    public static void init() {
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+            if (playing != null) {
+                playing.meta().lastPlayed = System.currentTimeMillis();
+                save();
+                var server = client.getSingleplayerServer();
+                LOGGER.info("Crystal: practice world {} open, sync chunk writes {}", playing.id(),
+                    server != null && server.forceSynchronousWrites() ? "ON" : "off");
+            }
+        });
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(PracticeWorlds::finish));
+        ClientTickEvents.END_CLIENT_TICK.register(PracticeWorlds::tick);
+    }
+
+    /**
+     * Opens the world: creates the save on first play (void world, no mobs, no
+     * day cycle), otherwise loads it. {@code back} is the screen to return to if
+     * loading is cancelled.
+     */
+    public static void play(WorldStore.Entry entry, Supplier<Screen> back) {
+        Minecraft mc = Minecraft.getInstance();
+        playing = entry;
+        lastTick = 0;
+        PracticeSession.begin(new PracticeSession.Snapshot(entry.id(), entry.meta().preset, entry.meta().settings, entry.meta().ruleset));
+        WorldOpenFlows flows = new WorldOpenFlows(mc, LevelStorageSource.createDefault(store().root()));
+        Runnable cancelled = () -> {
+            finish();
+            returnTo = null;
+            mc.setScreen(back.get());
+        };
+        if (Files.exists(entry.dir().resolve("level.dat"))) {
+            flows.openWorld(entry.id(), cancelled);
+        } else {
+            flows.createFreshLevel(entry.id(), levelSettings(entry.meta()), new WorldOptions(0L, false, false),
+                PracticeWorlds::voidWorld, back.get());
+        }
+    }
+
+    private static LevelSettings levelSettings(WorldMeta meta) {
+        GameRules rules = new GameRules(FeatureFlags.DEFAULT_FLAGS, new GameRuleMap.Builder()
+            .set(GameRules.ADVANCE_TIME, false)
+            .set(GameRules.ADVANCE_WEATHER, false)
+            .set(GameRules.SPAWN_MOBS, false)
+            .set(GameRules.SPAWN_MONSTERS, false)
+            .set(GameRules.SPAWN_PHANTOMS, false)
+            .set(GameRules.SPAWN_PATROLS, false)
+            .set(GameRules.SPAWN_WANDERING_TRADERS, false)
+            .set(GameRules.RESPAWN_RADIUS, 0)
+            .build());
+        // Commands on: it's the player's own practice world
+        return new LevelSettings(meta.name, GameType.SURVIVAL, false, Difficulty.NORMAL, true, rules, WorldDataConfiguration.DEFAULT);
+    }
+
+    /** Vanilla's "The Void" flat preset as the overworld; drills build their own arenas. */
+    private static WorldDimensions voidWorld(HolderLookup.Provider registries) {
+        var preset = registries.lookupOrThrow(Registries.FLAT_LEVEL_GENERATOR_PRESET).getOrThrow(FlatLevelGeneratorPresets.THE_VOID);
+        return WorldPresets.createFlatWorldDimensions(registries)
+            .replaceOverworldGenerator(registries, new FlatLevelSource(preset.value().settings()));
+    }
+
+    private static void tick(Minecraft mc) {
+        if (returnTo != null && mc.screen instanceof TitleScreen title) {
+            mc.setScreen(new PracticeScreen(title, returnTo));
+            returnTo = null;
+        }
+        if (playing == null) {
+            return;
+        }
+        for (PracticeSession.Event e; (e = PracticeSession.poll()) != null; ) {
+            if (e instanceof PracticeSession.Event.Finished f) {
+                playing.meta().recordRun(f.score());
+                save();
+            }
+        }
+        long now = System.nanoTime();
+        if (mc.level != null && !mc.isPaused() && lastTick != 0) {
+            long d = now - lastTick;
+            if (d < MAX_TICK_NANOS) {
+                playing.meta().playtimeMs += d / 1_000_000L;
+            }
+        }
+        lastTick = now;
+    }
+
+    /** Left the world (or never got in): save the bookkeeping and end the session. */
+    private static void finish() {
+        if (playing != null) {
+            save();
+            returnTo = playing.id();
+            playing = null;
+        }
+        PracticeSession.end();
+    }
+
+    /** The settings changed in the Drill menu: keep them for the next time the world opens. */
+    public static void saveSettings(com.google.gson.JsonObject settings) {
+        if (playing != null) {
+            playing.meta().settings = settings.deepCopy();
+            save();
+        }
+    }
+
+    private static void save() {
+        try {
+            store().save(playing);
+        } catch (RuntimeException e) {
+            LOGGER.warn("Crystal: could not save {}", playing.id(), e);
+        }
+    }
+}

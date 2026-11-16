@@ -45,6 +45,13 @@ loom {
             }
             programArgs '--width', '1920', '--height', '1080'
         }
+        // Practice worlds self test: create, play, restart, leave, reopen, file actions
+        practiceTest {
+            client()
+            runDir 'run'
+            property 'crystal.practiceTest', 'true'
+            programArgs '--width', '1280', '--height', '720'
+        }
         // Fast restart prototype: restarts once in preLaunch, then plays normally
         relaunch {
             client()

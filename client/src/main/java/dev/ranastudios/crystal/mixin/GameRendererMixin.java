@@ -1,6 +1,7 @@
 package dev.ranastudios.crystal.mixin;
 
 import dev.ranastudios.crystal.dev.Autopilot;
+import dev.ranastudios.crystal.dev.PracticeAutopilot;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.renderer.GameRenderer;
 import org.spongepowered.asm.mixin.Mixin;
@@ -15,5 +16,6 @@ abstract class GameRendererMixin {
     @Inject(method = "render", at = @At("TAIL"))
     private void crystal$frame(DeltaTracker deltaTracker, boolean renderLevel, CallbackInfo ci) {
         Autopilot.onFrame();
+        PracticeAutopilot.onFrame();
     }
 }

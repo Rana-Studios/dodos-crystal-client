@@ -12,7 +12,7 @@ Resolved decisions with their reasoning. Check here before re-opening anything.
 
 **Measured (M0):** +3.8–3.9 s per restart, equal to one Fabric startup; CC's overhead ~130 ms. Killing the wrapper closes the game (tested: gone within 3 s; it polls every second). That is the floor for this approach: "faster" would need either the installer (no restart) or deferring mod changes to the next launch (no restart, but the first session runs without the bundled mods).
 
-**Risk:** only tested in the Loom dev launcher so far. The vanilla launcher, Prism, Modrinth App and CurseForge must each be checked before M6 ships it.
+**Risk:** only tested in the Loom dev launcher so far. The vanilla launcher, Prism, Modrinth App and CurseForge must each be checked before M7 ships it.
 
 ## D-02 — Kit loading on remote servers: the server's rules decide (Nov 16, 2026)
 
@@ -52,7 +52,7 @@ Resolved decisions with their reasoning. Check here before re-opening anything.
 
 ## D-08 — Title screen layout (Nov 16, 2026)
 
-**Decided:** the bottom row (Options, Quit, Accessibility) and copyright stay still in both modes; only the three main buttons slide, and the language button cross-fades with the crystal button. Buttons other mods add to the title screen belong to the vanilla set and slide out in crystal mode. Practice and Mods are greyed with "Not built yet" until M1/M6.
+**Decided:** the bottom row (Options, Quit, Accessibility) and copyright stay still in both modes; only the three main buttons slide, and the language button cross-fades with the crystal button. Buttons other mods add to the title screen belong to the vanilla set and slide out in crystal mode. Practice and Mods were greyed with "Not built yet"; Practice works since M1, Mods comes in M7.
 
 **Why:** sliding Options out only to slide an identical Options back in reads as a glitch. Quit and Accessibility were missing from the v0.1 crystal menu; a menu without Quit is a dead end.
 
@@ -60,7 +60,7 @@ Resolved decisions with their reasoning. Check here before re-opening anything.
 
 **Why:** with crystal mode off the RShift hotkey was the only way in, and new players wouldn't find it. **Accepted cost:** the button is a visible trace of CC with crystal mode off, the one exception to "off = no trace".
 
-**Still open:** the yellow splash text stays in full colour on the grey crystal-mode panorama.
+**Splash text (Nov 16, Edo):** the yellow splash text stays in full colour on the grey crystal-mode panorama. Left as is.
 
 ## D-09 — Practice worlds save with sync chunk writes off (Nov 16, 2026)
 
@@ -69,3 +69,35 @@ Resolved decisions with their reasoning. Check here before re-opening anything.
 **Why:** on Windows Minecraft defaults to flushing every chunk to disk one by one. On Edo's hard drive, saving the 23 MB test world took 36 s for the overworld alone. Practice worlds are small arenas that reset anyway.
 
 **Accepted risk:** a power cut or OS crash right after a save can lose the last seconds of a practice world. A game crash can't (the data is already handed to Windows).
+
+## D-10 — The Delve ruleset is what runs on the live server (Nov 16, 2026)
+
+**Decision:** CC's Delve rules copy what players get on delvepvp today: the `crystal-combat` and `crystal-optimizer` plugins in `Edo1811/delve-pvp-mc`, their live config files in that repo's `server/plugins/`, and the plugins' built-in defaults for every setting a live file leaves out. DESIGN §Rulesets has the table.
+
+**Why:** Edo chose the live config over the plugin's own default config. The two differ (anchor damage-multiplier 1.0 live vs 0.7 default; the live file still has a totem grace window that the plugin ignores). delve-pvp-mc deploys from its `server/` folder, so "live" is a file CC's tests can read.
+
+**Known:** `totem-grace-ticks: 20` is ignored by the plugin since 1.2.1, and anchor `damage-multiplier` may not be read any more since the plugin deals anchor damage itself. M2 checks both in the code.
+
+## D-11 — Drill arenas are built from code (Nov 16, 2026)
+
+**Decision:** each drill builds its arena with code (block lists), reset in one tick by clearing the arena's box and placing every block again.
+
+**Why:** no structure files to keep in sync, any size, instant reset; the arenas these drills need are simple (an obsidian floor, a dummy spot). Edo's choice over hand-built structure files.
+
+## D-12 — Practice screens in the final CC style (Nov 16, 2026)
+
+**Decision:** the Practice, Create/Edit, Drill and confirm screens are built in CC's final style now: panels `#141419`, cards `#1C1C24`, accent `#9B5CFF`, red `#E5484D` for destructive actions only, white text. The Esc menu stays vanilla-styled: it's a vanilla screen with three buttons swapped.
+
+**Why:** building them vanilla-looking now would mean building them twice when the dark GUIs arrive in M5.
+
+## D-13 — Delete moves practice worlds to the Recycle Bin (Nov 16, 2026)
+
+**Decision:** Delete asks once, then moves the world folder to the Recycle Bin / Trash. Nothing in CC deletes a world for good.
+
+**Why:** a deleted world can always be restored from the Recycle Bin. Minecraft runs headless (no java.awt.Desktop), so CC calls the OS shell; the path goes through an environment variable, never into the command text, so a world name can't inject a command.
+
+## D-14 — Delve rules get their own milestone, right after M1 (Nov 16, 2026)
+
+**Decision:** M2 is "Delve rules": the client's copy of the live Delve combat on the integrated server, plus a test that reads delve-pvp-mc's live config and fails if CC's numbers differ. The old M2–M6 become M3–M7.
+
+**Why:** v0.1 gave every world a ruleset but no milestone ever built one. Doing it before the first real drill means every drill from M3 on is tested under both rulesets from the start. Edo's choice over doing it late in M7.
