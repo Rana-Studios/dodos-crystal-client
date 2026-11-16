@@ -3,6 +3,7 @@ package dev.ranastudios.crystal.practice;
 import com.mojang.logging.LogUtils;
 import dev.ranastudios.crystal.mode.CrystalMode;
 import dev.ranastudios.crystal.ui.PracticeScreen;
+import dev.ranastudios.crystal.ui.ResultsScreen;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.Minecraft;
@@ -28,6 +29,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 import java.nio.file.Files;
+import java.util.List;
 import java.util.function.Supplier;
 
 /**
@@ -128,8 +130,10 @@ public final class PracticeWorlds {
         }
         for (PracticeSession.Event e; (e = PracticeSession.poll()) != null; ) {
             if (e instanceof PracticeSession.Event.Finished f) {
+                int previousBest = playing.meta().bestScore;
                 playing.meta().recordRun(f.score());
                 save();
+                mc.setScreen(new ResultsScreen(f.drill(), f.score(), f.stats(), previousBest, List.copyOf(playing.meta().recentScores)));
             }
         }
         long now = System.nanoTime();

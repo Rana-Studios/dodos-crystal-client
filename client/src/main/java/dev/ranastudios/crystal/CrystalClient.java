@@ -9,6 +9,7 @@ import dev.ranastudios.crystal.render.DelveAnchorRenderer;
 import dev.ranastudios.crystal.render.PanoramaPass;
 import dev.ranastudios.crystal.rules.DelveAnchors;
 import dev.ranastudios.crystal.rules.DelveWorld;
+import dev.ranastudios.crystal.ui.DrillHud;
 import net.fabricmc.api.ClientModInitializer;
 
 public final class CrystalClient implements ClientModInitializer {
@@ -22,6 +23,7 @@ public final class CrystalClient implements ClientModInitializer {
         DelveAnchors.init();
         DelveWorld.init();
         DelveAnchorRenderer.init();
+        DrillHud.init();
         Autopilot.initIfRequested();
     }
 }

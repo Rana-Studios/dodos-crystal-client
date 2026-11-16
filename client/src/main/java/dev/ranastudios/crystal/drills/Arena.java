@@ -27,6 +27,7 @@ public final class Arena {
     /** Spawn point relative to the origin, standing on the block below it. */
     private Vec3 spawn = new Vec3(0.5, 1.0, 0.5);
     private float spawnYaw;
+    private float spawnPitch;
     private int minX, minY, minZ, maxX, maxY, maxZ;
 
     public Arena set(int x, int y, int z, BlockState state) {
@@ -57,9 +58,18 @@ public final class Arena {
     }
 
     public Arena spawn(double x, double y, double z, float yaw) {
+        return spawn(x, y, z, yaw, 0.0f);
+    }
+
+    public Arena spawn(double x, double y, double z, float yaw, float pitch) {
         spawn = new Vec3(x, y, z);
         spawnYaw = yaw;
+        spawnPitch = pitch;
         return this;
+    }
+
+    public float spawnPitch() {
+        return spawnPitch;
     }
 
     public Vec3 spawn() {

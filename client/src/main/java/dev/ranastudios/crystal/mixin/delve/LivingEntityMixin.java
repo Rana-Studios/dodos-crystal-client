@@ -2,6 +2,7 @@ package dev.ranastudios.crystal.mixin.delve;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import dev.ranastudios.crystal.drills.DrillManager;
 import dev.ranastudios.crystal.rules.DelveCombat;
 import dev.ranastudios.crystal.rules.DelveWorld;
 import net.minecraft.server.level.ServerLevel;
@@ -24,6 +25,10 @@ abstract class LivingEntityMixin {
 
     @WrapMethod(method = "hurtServer")
     private boolean crystal$delveHurt(ServerLevel level, DamageSource source, float amount, Operation<Boolean> original) {
+        // Drills like Obi Cycle train hands, not survival: no damage at all, in any ruleset
+        if (DrillManager.protects(crystal$self())) {
+            return false;
+        }
         if (!DelveWorld.on(level)) {
             return original.call(level, source, amount);
         }
@@ -62,7 +67,8 @@ abstract class LivingEntityMixin {
     /** A Delve blast pushes once, itself; the hurt knockback of each blow is dropped. */
     @Inject(method = "knockback", at = @At("HEAD"), cancellable = true)
     private void crystal$blastPushesOnce(double strength, double x, double z, CallbackInfo ci) {
-        if (crystal$self() instanceof Player p && DelveCombat.dealing() && DelveWorld.on(p.level())) {
+        if (DrillManager.protects(crystal$self())
+                || (crystal$self() instanceof Player p && DelveCombat.dealing() && DelveWorld.on(p.level()))) {
             ci.cancel();
         }
     }

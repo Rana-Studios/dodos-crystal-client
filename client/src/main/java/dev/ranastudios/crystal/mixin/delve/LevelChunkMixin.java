@@ -1,5 +1,6 @@
 package dev.ranastudios.crystal.mixin.delve;
 
+import dev.ranastudios.crystal.drills.DrillManager;
 import dev.ranastudios.crystal.render.DelveAnchorRenderer;
 import dev.ranastudios.crystal.rules.DelveAnchors;
 import dev.ranastudios.crystal.rules.DelveWorld;
@@ -14,7 +15,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Every anchor appearing or vanishing, however it happens (placed, mined,
+ * Every block change goes to the running drill (server side). Every anchor
+ * appearing or vanishing, however it happens (placed, mined,
  * exploded, pushed): the server drops its charges, the client tracks where to
  * draw the Delve texture.
  */
@@ -27,12 +29,15 @@ abstract class LevelChunkMixin {
         if (old == null) {
             return;
         }
+        var level = ((LevelChunk) (Object) this).getLevel();
+        if (!level.isClientSide()) {
+            DrillManager.blockChanged(level, pos, state);
+        }
         boolean was = old.is(Blocks.RESPAWN_ANCHOR);
         boolean is = state.is(Blocks.RESPAWN_ANCHOR);
         if (was == is) {
             return;
         }
-        var level = ((LevelChunk) (Object) this).getLevel();
         if (level instanceof ServerLevel server) {
             if (was && DelveWorld.on(server)) {
                 DelveAnchors.clear(server, pos);

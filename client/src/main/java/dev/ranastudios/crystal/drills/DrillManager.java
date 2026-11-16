@@ -7,16 +7,20 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Relative;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -29,17 +33,17 @@ public final class DrillManager {
     private static final Logger LOGGER = LogUtils.getLogger();
     /** Arenas sit well above the void preset's stone platform at y 64. */
     public static final BlockPos ORIGIN = new BlockPos(0, 100, 0);
-    private static final int COUNTDOWN_TICKS = 60;
+    public static final int COUNTDOWN_TICKS = 60;
+    /** The HUD updates at 10 Hz. */
+    private static final int HUD_INTERVAL = 2;
 
-    public enum State { WAITING, COUNTDOWN, RUNNING, RESULTS }
-
-    private static @Nullable DrillManager instance;
+    private static volatile @Nullable DrillManager instance;
 
     private final MinecraftServer server;
     private final Drill drill;
     private JsonObject settings;
     private @Nullable DrillRun run;
-    private State state = State.WAITING;
+    private PracticeSession.Phase state = PracticeSession.Phase.WAITING;
     private int tick;
     private int lastScore = -1;
 
@@ -59,15 +63,20 @@ public final class DrillManager {
                 d -> instance = new DrillManager(server, d, Drills.clean(d, s.settings())),
                 () -> LOGGER.warn("Crystal: practice world {} has no built drill '{}'", s.worldId(), s.preset()));
         });
-        ServerLifecycleEvents.SERVER_STOPPING.register(server -> instance = null);
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            instance = null;
+            DrillClicks.stop();
+        });
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
-            if (instance != null && instance.server == server) {
-                instance.state = State.WAITING;
+            DrillManager m = instance;
+            if (m != null && m.server == server) {
+                m.state = PracticeSession.Phase.WAITING;
             }
         });
         ServerTickEvents.END_SERVER_TICK.register(server -> {
-            if (instance != null && instance.server == server) {
-                instance.tick();
+            DrillManager m = instance;
+            if (m != null && m.server == server) {
+                m.tick();
             }
         });
     }
@@ -77,7 +86,7 @@ public final class DrillManager {
         return instance;
     }
 
-    public State state() {
+    public PracticeSession.Phase state() {
         return state;
     }
 
@@ -90,14 +99,53 @@ public final class DrillManager {
         return players.isEmpty() ? null : players.getFirst();
     }
 
+    // ------------------------------------------------------------------ hooks from mixins
+
+    /** The drill's player takes no damage or knockback, for drills that ask for it. */
+    public static boolean protects(Entity entity) {
+        DrillManager m = instance;
+        return m != null && m.run != null && m.run.protectsPlayer() && entity instanceof ServerPlayer p
+            && p.level().getServer() == m.server && p == m.player();
+    }
+
+    private static @Nullable DrillRun running(Level level) {
+        DrillManager m = instance;
+        return m != null && m.state == PracticeSession.Phase.RUNNING && level instanceof ServerLevel s
+            && s.getServer() == m.server ? m.run : null;
+    }
+
+    public static void blockChanged(Level level, BlockPos pos, BlockState state) {
+        DrillRun r = running(level);
+        if (r != null) {
+            r.blockChanged((ServerLevel) level, pos.immutable(), state);
+        }
+    }
+
+    public static void crystalPlaced(Level level, EndCrystal crystal) {
+        DrillRun r = running(level);
+        if (r != null) {
+            r.crystalPlaced((ServerLevel) level, crystal);
+        }
+    }
+
+    public static void crystalBroken(Level level, EndCrystal crystal, Entity breaker) {
+        DrillRun r = running(level);
+        if (r != null) {
+            r.crystalBroken((ServerLevel) level, crystal, breaker);
+        }
+    }
+
+    // ------------------------------------------------------------------ lifecycle
+
     /** New run from the top. {@code newSettings} = changed in the Drill menu; null keeps the current ones. */
     public void restart(@Nullable JsonObject newSettings) {
         if (newSettings != null) {
             settings = Drills.clean(drill, newSettings);
         }
+        DrillClicks.stop();
         ServerPlayer player = player();
         if (player == null) {
-            state = State.WAITING;
+            state = PracticeSession.Phase.WAITING;
             return;
         }
         ServerLevel level = server.overworld();
@@ -111,9 +159,11 @@ public final class DrillManager {
         player.setDeltaMovement(Vec3.ZERO);
         player.fallDistance = 0;
         Vec3 spawn = run.arena().spawn().add(Vec3.atLowerCornerOf(ORIGIN));
-        player.teleportTo(level, spawn.x, spawn.y, spawn.z, Set.<Relative>of(), run.arena().spawnYaw(), 0.0f, true);
-        state = State.COUNTDOWN;
+        player.teleportTo(level, spawn.x, spawn.y, spawn.z, Set.<Relative>of(), run.arena().spawnYaw(), run.arena().spawnPitch(), true);
+        run.setup(level, player, ORIGIN);
+        state = PracticeSession.Phase.COUNTDOWN;
         tick = 0;
+        publish();
         LOGGER.info("Crystal drill {}: reset, countdown", drill.id());
     }
 
@@ -123,38 +173,42 @@ public final class DrillManager {
             return;
         }
         // Fabric's JOIN fires before the player is in the player list: start on the first tick they are
-        if (state == State.WAITING || run == null) {
+        if (state == PracticeSession.Phase.WAITING || run == null) {
             restart(null);
             return;
         }
         switch (state) {
             case WAITING, RESULTS -> {}
             case COUNTDOWN -> {
-                int left = (COUNTDOWN_TICKS - tick + 19) / 20;
-                if (tick % 20 == 0) {
-                    player.displayClientMessage(Component.literal(Integer.toString(left)), true);
-                }
                 if (++tick >= COUNTDOWN_TICKS) {
-                    state = State.RUNNING;
+                    state = PracticeSession.Phase.RUNNING;
                     tick = 0;
+                    DrillClicks.start();
                     run.start(server.overworld(), player, ORIGIN);
                     LOGGER.info("Crystal drill {}: running", drill.id());
                 }
+                publish();
             }
             case RUNNING -> {
                 boolean over = run.tick(server.overworld(), player, ORIGIN, tick);
-                if (tick % 2 == 0) {
-                    player.displayClientMessage(run.status(tick), true);
-                }
                 tick++;
                 if (over) {
+                    DrillClicks.stop();
                     lastScore = Math.clamp(run.score(), 0, 100);
-                    state = State.RESULTS;
-                    player.displayClientMessage(Component.translatable("crystal.drill.finished", lastScore), true);
-                    PracticeSession.post(new PracticeSession.Event.Finished(lastScore));
+                    state = PracticeSession.Phase.RESULTS;
+                    PracticeSession.post(new PracticeSession.Event.Finished(drill.id(), lastScore, run.results()));
                     LOGGER.info("Crystal drill {}: finished, score {}", drill.id(), lastScore);
+                    publish();
+                } else if (tick % HUD_INTERVAL == 0) {
+                    publish();
                 }
             }
         }
+    }
+
+    private void publish() {
+        List<DrillRun.Field> fields = run == null || state == PracticeSession.Phase.WAITING ? List.of() : run.hud(tick);
+        int countdown = state == PracticeSession.Phase.COUNTDOWN ? COUNTDOWN_TICKS - tick : 0;
+        PracticeSession.publish(new PracticeSession.Hud(state, countdown, fields));
     }
 }

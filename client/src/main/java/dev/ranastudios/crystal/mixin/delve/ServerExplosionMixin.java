@@ -3,7 +3,9 @@ package dev.ranastudios.crystal.mixin.delve;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import dev.ranastudios.crystal.drills.DrillManager;
 import dev.ranastudios.crystal.rules.DelveExplosions;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
@@ -17,6 +19,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 
 import java.util.List;
+import java.util.Map;
 
 /** Delve anchor craters: shaped block list, no drops. Other explosions pass through unchanged. */
 @Mixin(ServerExplosion.class)
@@ -28,6 +31,21 @@ abstract class ServerExplosionMixin {
         target = "Lnet/minecraft/world/level/ServerExplosion;calculateExplodedPositions()Ljava/util/List;"))
     private List<BlockPos> crystal$crater(List<BlockPos> blocks) {
         return DelveExplosions.shape(level, center, blocks);
+    }
+
+    /** A drill-protected player isn't pushed by explosions (and the client isn't told to push them). */
+    @WrapOperation(method = "hurtEntities", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/entity/Entity;push(Lnet/minecraft/world/phys/Vec3;)V"))
+    private void crystal$noPush(Entity entity, Vec3 push, Operation<Void> original) {
+        if (!DrillManager.protects(entity)) {
+            original.call(entity, push);
+        }
+    }
+
+    @WrapOperation(method = "hurtEntities", at = @At(value = "INVOKE",
+        target = "Ljava/util/Map;put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;"))
+    private Object crystal$noClientPush(Map<Object, Object> map, Object player, Object push, Operation<Object> original) {
+        return DrillManager.protects((Entity) player) ? null : original.call(map, player, push);
     }
 
     @WrapOperation(method = "interactWithBlocks", at = @At(value = "INVOKE",

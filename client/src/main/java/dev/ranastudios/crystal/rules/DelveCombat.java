@@ -1,5 +1,6 @@
 package dev.ranastudios.crystal.rules;
 
+import dev.ranastudios.crystal.drills.DrillManager;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -161,7 +162,7 @@ public final class DelveCombat {
         double knockback = DelveRules.get().knockback;
         AABB box = new AABB(origin, origin).inflate(range + 2.0);
         for (Player p : level.getEntitiesOfClass(Player.class, box)) {
-            if (p.isDeadOrDying() || p.isCreative() || p.isSpectator()) {
+            if (p.isDeadOrDying() || p.isCreative() || p.isSpectator() || DrillManager.protects(p)) {
                 continue;
             }
             double d = p.position().distanceTo(origin);

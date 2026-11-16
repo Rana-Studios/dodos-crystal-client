@@ -60,6 +60,13 @@ loom {
             property 'crystal.delveTest', 'true'
             programArgs '--width', '1280', '--height', '720'
         }
+        // Obi Cycle self test: perfect and sloppy runs, both rulesets, HUD and results screenshots
+        obiTest {
+            client()
+            runDir 'run'
+            property 'crystal.obiTest', 'true'
+            programArgs '--width', '1280', '--height', '720'
+        }
         // Fast restart prototype: restarts once in preLaunch, then plays normally
         relaunch {
             client()
