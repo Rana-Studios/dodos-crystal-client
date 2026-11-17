@@ -230,6 +230,7 @@ public final class Autopilot {
      * (Essential, Mod Menu) are checked even when a box covers the screenshot.
      */
     private static void logTitleWidgets(Minecraft mc, String mode) {
+        LOGGER.info("Crystal autopilot: {} title {}", mode, dev.ranastudios.crystal.ui.EssentialTitle.describe());
         for (var child : mc.screen.children()) {
             if (child instanceof net.minecraft.client.gui.components.AbstractWidget w) {
                 LOGGER.info("Crystal autopilot: {} title widget {} '{}' at {},{} {}", mode, w.getClass().getSimpleName(),

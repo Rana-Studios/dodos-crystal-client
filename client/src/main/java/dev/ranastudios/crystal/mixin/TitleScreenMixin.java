@@ -1,6 +1,7 @@
 package dev.ranastudios.crystal.mixin;
 
 import dev.ranastudios.crystal.mode.CrystalMode;
+import dev.ranastudios.crystal.ui.EssentialTitle;
 import dev.ranastudios.crystal.ui.PracticeScreen;
 import dev.ranastudios.crystal.ui.TitleArrange;
 import net.minecraft.client.gui.GuiGraphics;
@@ -145,6 +146,13 @@ abstract class TitleScreenMixin extends Screen implements TitleArrange.Target {
         for (AbstractWidget w : crystal$crystal) {
             crystal$place(w, crystal$baseY.get(w) + Math.round((1.0f - p) * SLIDE), p);
         }
+        // Essential draws its title UI itself, badges included: off with the vanilla set
+        EssentialTitle.update(1.0f - p <= 0.01f);
+    }
+
+    @Inject(method = "removed", at = @At("HEAD"))
+    private void crystal$restoreEssential(CallbackInfo ci) {
+        EssentialTitle.update(false);
     }
 
     @Unique
