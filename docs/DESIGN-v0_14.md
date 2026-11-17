@@ -170,21 +170,22 @@ Scores (0–100 with a rank) only for drills with a clear good run: Obi Cycle, A
 Freeplay, Refill, D-Tap, Hit-Crystal and AI Combat share one dummy (D-49):
 
 - A fake player on the integrated server (D-16), so both rulesets hurt it exactly like a player. Shown to the client like another player, out of the player list (no tab entry) and never saved.
-- **Still:** it never walks. Knockback moves it as it would a player; once it lands it is back on its spot. Its head follows the player; the body only turns when the head would twist past 75°.
-- **Look:** CC's skin (dark obsidian with purple crystal veins, a crystal on the chest, glowing purple eyes), named Dummy.
+- **Still:** it never walks. Hits and blasts knock it back like a player, and it stays where it lands; Restart puts it back on its spot, and so does being knocked more than 16 blocks away. Its head follows the player; the body only turns when the head would twist past 75°.
+- **Knockback:** Minecraft doesn't move a hit player on the server: it sends the push to the player's own game and resets the server's motion. The dummy has no game, so its stand-in connection catches those pushes (hits, Delve's blast push, vanilla explosions) and applies them on its next tick, as a game would.
+- **Look:** CC's skin (dark obsidian with purple crystal veins, a crystal on the chest, glowing purple eyes). No name tag.
 - **Kit:** the predefined Tier Test kit's armour and sword, enchanted as the kit is (enchantments do nothing in Delve worlds anyway), and a totem in its off-hand, topped up after each pop from its own totem count.
 - **Death:** no chat line and no drops; the death animation, then it is back on its spot 2 seconds after dying, with its totems.
 - It regenerates from food like any player, and is hittable from its first tick (no spawn protection).
 
 ### Freeplay (M7 stage 1)
 
-- **Arena:** a 15×15 obsidian floor; the dummy stands 3 blocks in front of the player and faces them.
+- **World:** Freeplay worlds are endless flat mushroom fields (D-50): mycelium on 3 dirt on stone, surface at y 100, no decoration, no structures, no animals. The dummy stands 3 blocks in front of the player and faces them. Restart repairs a 41×41 patch around the spot (down to 10 blocks deep) and never touches the ground further out. Freeplay worlds made before v0.14's world change keep their empty world and get the 41×41 patch floating.
 - **No countdown, no score, no end** (D-48). Esc → Drill restarts (a fresh dummy) or changes settings.
-- **Protection:** the player takes no damage and no knockback, like Obi Cycle.
+- **Take damage** (setting, off by default): off, the player takes no damage and no knockback, like Obi Cycle. On, they do; a death without a totem left restarts the drill instead (no death screen, no drops), with a fresh dummy and the kit.
 - **Items:** the selected kit, as in every drill.
-- **Settings:** infinite totems (on by default); dummy totems 0–64 (default 14, Tier Test's count), used when infinite is off.
+- **Settings:** infinite totems (on by default); dummy totems 0–64 (default 14, Tier Test's count), used when infinite is off; take damage (off by default).
 - **HUD:** damage per second (this life, from its first hit; a pop counts what the dummy had left), pops (the whole run), kill time (first hit to death, the last kill), dummy health.
-- **Self test** `./gradlew :client:runFreeplayTest`, both rulesets: the dummy appears in CC's skin, out of the player list, in the Tier Test kit on its spot; its head follows the player; a sword hit hurts it; a lethal hit pops a totem and it re-totems; knocked away, it returns; with one totem it pops, then dies, stays down and is back 2 s later; no countdown; in Delve a pop leaves it at 6 health, then food heals it like any player.
+- **Self test** `./gradlew :client:runFreeplayTest` (52 checks), both rulesets: mycelium, mushroom fields, ground 60 blocks out; the dummy appears in CC's skin, without a name tag, out of the player list, in the Tier Test kit on its spot; its head follows the player; a sword hit hurts it and knocks it back about 2 blocks, and it stays there; knocked 20 blocks away it is put back; a crystal blast pushes it; a lethal hit pops a totem and it re-totems; with one totem it pops, then dies, stays down and is back 2 s later; Restart repairs a hole near the dummy and leaves one 30 blocks out; no countdown; Take damage off protects the player, on hurts them, and a death restarts the drill with no death screen; in Delve a pop leaves it at 6 health, then food heals it like any player.
 
 ### AI Combat
 
@@ -663,7 +664,8 @@ Kit items are Minecraft's ItemStack JSON, one string per slot (D-27); a full def
 
 - M7 split into M7 (drills, AI Combat v1, four stages), M8 (Custom worlds, Invite Friends) and M9 (bundled mods, Mods screen, polish); "Arrives in M7" labels for those move to M8 (D-47).
 - Scores only for drills with a clear good run; Freeplay has live numbers, no score, no end and no countdown (D-48).
-- The dummy: still, head follows the player, CC skin, Tier Test kit, back 2 s after dying (D-49).
+- The dummy: never walks, stays where knockback leaves it, head follows the player, CC skin, no name tag, Tier Test kit, back 2 s after dying (D-49).
+- Freeplay: endless flat mushroom fields; Take damage setting, a death restarts the drill (D-50).
 - M7 stage 1 as built: the dummy and Freeplay.
 
 **v0.13 (Nov 17, 2026)**

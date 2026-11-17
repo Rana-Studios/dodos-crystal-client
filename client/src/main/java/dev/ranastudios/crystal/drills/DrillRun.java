@@ -33,6 +33,14 @@ public interface DrillRun {
         return true;
     }
 
+    /**
+     * The drill's player was about to die (no totem left): instead of dying, the
+     * drill restarts (Freeplay with Take damage on). False = they die normally.
+     */
+    default boolean restartsOnDeath() {
+        return false;
+    }
+
     /** The run is replaced (restart) or the world closes: remove what it added outside the arena (dummies). */
     default void stop(ServerLevel level) {}
 

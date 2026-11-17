@@ -34,7 +34,7 @@ import java.util.UUID;
 /**
  * The practice dummy (D-16, D-49): a fake player on the integrated server, so
  * both rulesets treat it exactly like a player (Delve's rules apply to players
- * only). It stands still on its spot, its head follows the drill's player, it
+ * only). It never walks (knockback leaves it where it lands), its head follows the drill's player, it
  * wears the predefined Tier Test kit's armour and sword and holds a totem in
  * its off-hand, topped up from its own totem count after each pop. Shown to the
  * client like another player but kept out of the player list (no tab entry, no
@@ -44,8 +44,8 @@ import java.util.UUID;
 public final class Dummy extends ServerPlayer {
     public static final UUID ID = UUID.nameUUIDFromBytes("crystal-dummy".getBytes(StandardCharsets.UTF_8));
     public static final String NAME = "Dummy";
-    /** How far knockback may carry it before it's put back once it lands. */
-    private static final double HOME_SLACK = 0.05;
+    /** Knocked further than this from its spot (horizontally), it's put back once it lands (D-49). */
+    public static final double FAR = 16.0;
 
     private final Vec3 home;
     /** Totems left after the one in its off-hand; -1 = infinite. */
@@ -54,6 +54,9 @@ public final class Dummy extends ServerPlayer {
     /** Damage taken in this life (a pop counts what it had left), and the tick of the first hit; -1 = untouched. */
     private float damage;
     private int firstHit = -1;
+    /** Knockback its "game" received (see Silent), applied at the start of its next tick. */
+    private @Nullable Vec3 knockbackSet;
+    private Vec3 knockbackAdd = Vec3.ZERO;
 
     private Dummy(ServerLevel level, Vec3 home, float yaw, int totems) {
         super(level.getServer(), level, new GameProfile(ID, NAME), ClientInformation.createDefault());
@@ -112,7 +115,7 @@ public final class Dummy extends ServerPlayer {
         return pops;
     }
 
-    /** Each tick: looks at {@code target}, re-totems, goes back to its spot once it has landed. */
+    /** Each tick: looks at {@code target}, re-totems, goes back to its spot only when knocked far away. */
     public void follow(@Nullable ServerPlayer target) {
         if (isDeadOrDying()) {
             return;
@@ -137,8 +140,10 @@ public final class Dummy extends ServerPlayer {
                 totemsLeft--;
             }
         }
-        // Still means still: knocked away, it's back on its spot as soon as it lands
-        if (onGround() && hurtTime == 0 && position().distanceToSqr(home) > HOME_SLACK * HOME_SLACK) {
+        // Still means it never walks: knockback leaves it where it lands, like a player standing still.
+        // Only when it's been knocked far away is it put back on its spot
+        double dx = getX() - home.x, dz = getZ() - home.z;
+        if (onGround() && dx * dx + dz * dz > FAR * FAR) {
             snapTo(home.x, home.y, home.z, getYRot(), getXRot());
             setDeltaMovement(Vec3.ZERO);
         }
@@ -148,6 +153,16 @@ public final class Dummy extends ServerPlayer {
 
     @Override
     public void tick() {
+        // After a hit Minecraft puts a player's server-side motion back and leaves the push
+        // to their game; here is where the dummy's "game" applies it
+        if (knockbackSet != null) {
+            setDeltaMovement(knockbackSet);
+            knockbackSet = null;
+        }
+        if (knockbackAdd != Vec3.ZERO) {
+            addDeltaMovement(knockbackAdd);
+            knockbackAdd = Vec3.ZERO;
+        }
         super.tick();
         // A real player's connection runs this; the dummy has no real connection
         doTick();
@@ -220,7 +235,21 @@ public final class Dummy extends ServerPlayer {
         }
 
         @Override
-        public void send(Packet<?> packet, @Nullable ChannelFutureListener listener) {}
+        public void send(Packet<?> packet, @Nullable ChannelFutureListener listener) {
+            // A player's knockback isn't applied on the server: it's sent to the player's own
+            // game, which moves them. The dummy has no game, so it does what one would
+            if (packet instanceof net.minecraft.network.protocol.game.ClientboundBundlePacket bundle) {
+                for (Packet<?> p : bundle.subPackets()) {
+                    send(p, null);
+                }
+            } else if (packet instanceof net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket motion
+                    && motion.getId() == player.getId() && player instanceof Dummy d) {
+                d.knockbackSet = motion.getMovement();
+            } else if (packet instanceof net.minecraft.network.protocol.game.ClientboundExplodePacket explosion
+                    && player instanceof Dummy d) {
+                explosion.playerKnockback().ifPresent(v -> d.knockbackAdd = d.knockbackAdd.add(v));
+            }
+        }
 
         /** There is no game to finish loading: without this the dummy can't be hurt for its first 3 seconds. */
         @Override

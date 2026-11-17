@@ -367,6 +367,12 @@ Crystal optimizer is new as its own switch: before, "fast crystal" was the only 
 
 ## D-49 — The dummy: still, head follows, CC skin, Tier Test kit (Nov 17, 2026)
 
-**Decision:** the dummy never walks; knockback moves it, and it is back on its spot once it lands. Its head follows the player. It wears CC's own skin and the predefined Tier Test kit (netherite, enchanted as the kit is). Dummy totems: infinite by default, or 0–64. It comes back 2 seconds after dying.
+**Decision:** the dummy never walks. Hits and blasts knock it back like a player, and it stays where it lands; Restart puts it back, and so does being knocked more than 16 blocks away. Its head follows the player. It wears CC's own skin, shows no name tag, and wears the predefined Tier Test kit (netherite, enchanted as the kit is). Dummy totems: infinite by default, or 0–64. It comes back 2 seconds after dying.
 
-**Why:** Edo: "the dummy should stay still", "head follows", "cc skin", "use the predefined tt kit", and yes to infinite-or-a-number totems. A skin of its own reads as a target at once and fits crystal mode. Putting it back after knockback keeps it still without making hits look wrong (D-Tap later needs the knock-up).
+**Why:** Edo: "the dummy should stay still", "head follows", "cc skin", "use the predefined tt kit", yes to infinite-or-a-number totems, and after playing: hide the name tag, and where it ends up "depends on the knockback". The first build put it back on its spot as soon as it landed and, worse, took no knockback at all: Minecraft sends a hit player's push to that player's game and resets the server's motion, and the dummy has no game. Its stand-in connection now applies those pushes itself.
+
+## D-50 — Freeplay is endless flat mushroom fields; Take damage restarts on death (Nov 18, 2026)
+
+**Decision:** Freeplay worlds are generated as endless flat mushroom fields (mycelium on dirt on stone, surface at y 100, no decoration, structures or animals). Restart repairs a 41×41 patch around the dummy's spot and never touches the ground further out. A Take damage setting (off by default) lets the player be hurt; a death with no totem left restarts the drill instead of showing the death screen.
+
+**Why:** Edo, after playing stage 1: "the arena is far too small", "make the arena a plain mushroom biome", endless rather than a bigger floating platform, and yes to an option to take damage. Endless ground has no edge to fall off and costs nothing more to generate (flat worlds are uniform). Repairing only a patch keeps a restart instant; craters far away are rare and harmless. Restarting on death avoids the death screen, dropped items and a respawn somewhere else.

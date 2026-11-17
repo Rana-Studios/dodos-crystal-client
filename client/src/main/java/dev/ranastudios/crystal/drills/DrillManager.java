@@ -110,6 +110,18 @@ public final class DrillManager {
                 m.tick();
             }
         });
+        // A drill that restarts on death: no death screen, no drops, the run starts again
+        net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
+            DrillManager m = instance;
+            if (m == null || m.run == null || !m.run.restartsOnDeath() || !(entity instanceof ServerPlayer p)
+                    || p.level().getServer() != m.server || p != m.player()) {
+                return true;
+            }
+            p.setHealth(p.getMaxHealth());
+            m.server.execute(() -> m.restart(null));
+            LOGGER.info("Crystal drill {}: the player died, restarting", m.drill.id());
+            return false;
+        });
         // Hands still during the 3-2-1: nothing placed, used, hit or broken. Before this, obsidian placed
         // on the spot during the countdown stayed there and the drill could never count a cycle.
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> frozen(player) ? InteractionResult.FAIL : InteractionResult.PASS);

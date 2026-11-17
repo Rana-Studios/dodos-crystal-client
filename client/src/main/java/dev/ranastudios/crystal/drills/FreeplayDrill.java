@@ -15,7 +15,7 @@ import java.util.Locale;
 
 /**
  * Freeplay (M7, D-48, D-49): a still dummy in the Tier Test kit, three blocks
- * in front of the player on a 15 by 15 obsidian floor. No score and no end, so
+ * in front of the player, in an endless flat mushroom fields world (D-50). No score and no end, so
  * no countdown either: live numbers only, restart or leave from the Esc menu.
  * Dead, the dummy comes back on its spot two seconds later with its totems.
  */
@@ -24,6 +24,11 @@ public final class FreeplayDrill implements Drill {
         new Setting.BoolSetting("infinite_totems", "crystal.drill.freeplay.infinite_totems", true);
     static final Setting.IntSetting TOTEMS =
         new Setting.IntSetting("totems", "crystal.drill.freeplay.totems", 14, 0, 64, 1, "");
+    static final Setting.BoolSetting TAKE_DAMAGE =
+        new Setting.BoolSetting("take_damage", "crystal.drill.freeplay.take_damage", false);
+
+    /** The repaired patch around the spot: 41 by 41, mycelium on dirt on stone, like the world around it. */
+    static final int REPAIR = 20;
 
     /** Where the dummy stands, relative to the origin: three blocks in front of the player. */
     static final Vec3 DUMMY = new Vec3(0.5, 1.0, 2.5);
@@ -44,12 +49,12 @@ public final class FreeplayDrill implements Drill {
 
     @Override
     public List<Setting<?>> settings() {
-        return List.of(INFINITE, TOTEMS);
+        return List.of(INFINITE, TOTEMS, TAKE_DAMAGE);
     }
 
     @Override
     public DrillRun newRun(JsonObject settings) {
-        return new Run(INFINITE.read(settings) ? -1 : TOTEMS.read(settings));
+        return new Run(INFINITE.read(settings) ? -1 : TOTEMS.read(settings), TAKE_DAMAGE.read(settings));
     }
 
     /** The running Freeplay's dummy, for the self test; server thread. */
@@ -64,18 +69,31 @@ public final class FreeplayDrill implements Drill {
         return r == null ? -1.0f : r.lastKill;
     }
 
+    /** The ground Freeplay worlds are made of, and the patch the drill repairs: matches PracticeWorlds.freeplayWorld. */
+    static Arena ground() {
+        Arena a = new Arena().ground();
+        a.floor(-REPAIR, REPAIR, 0, -REPAIR, REPAIR, Blocks.MYCELIUM.defaultBlockState());
+        for (int y = -3; y <= -1; y++) {
+            a.floor(-REPAIR, REPAIR, y, -REPAIR, REPAIR, Blocks.DIRT.defaultBlockState());
+        }
+        for (int y = -10; y <= -4; y++) {
+            a.floor(-REPAIR, REPAIR, y, -REPAIR, REPAIR, Blocks.STONE.defaultBlockState());
+        }
+        return a.spawn(0.5, 1.0, -0.5, 0.0f);
+    }
+
     static final class Run implements DrillRun {
         private final int totems;
-        private final Arena arena = new Arena()
-            .floor(-7, 7, 0, -7, 7, Blocks.OBSIDIAN.defaultBlockState())
-            .spawn(0.5, 1.0, -0.5, 0.0f);
+        private final boolean takeDamage;
+        private final Arena arena = ground();
         private @Nullable Dummy dummy;
         private int deadTicks;
         private int pops;
         private float lastKill = -1.0f;
 
-        Run(int totems) {
+        Run(int totems, boolean takeDamage) {
             this.totems = totems;
+            this.takeDamage = takeDamage;
         }
 
         @Override
@@ -90,6 +108,11 @@ public final class FreeplayDrill implements Drill {
 
         @Override
         public boolean protectsPlayer() {
+            return !takeDamage;
+        }
+
+        @Override
+        public boolean restartsOnDeath() {
             return true;
         }
 

@@ -174,6 +174,8 @@ public final class FreeplayAutopilot {
             }
             case 6 -> {
                 if (t > 0.4) {
+                    double moved = server(p -> FreeplayDrill.dummy().position().distanceTo(home()));
+                    check(String.format("a sword hit knocks it back (%.2f blocks)", moved), moved > 0.3);
                     checkPop("vanilla");
                     next(now);
                 }
@@ -187,10 +189,12 @@ public final class FreeplayAutopilot {
                     String[] v = back.split(" ");
                     check("re-totemed after the pop (off-hand totem " + v[1] + ")", "true".equals(v[1]));
                     check("the HUD counts the pop (" + v[2] + ")", "1".equals(v[2]));
-                    // Knockback: shove it, it lands and is back on its spot
+                    double off = Double.parseDouble(v[0]);
+                    check(String.format("it stays where the knockback left it (%.2f blocks from its spot)", off), off > 0.3);
+                    // Knocked far away (more than 16 blocks), it's put back on its spot
                     server(p -> {
-                        FreeplayDrill.dummy().setDeltaMovement(0.9, 0.45, 0.6);
-                        FreeplayDrill.dummy().hurtMarked = true;
+                        Dummy d = FreeplayDrill.dummy();
+                        d.snapTo(home().x + 20.0, home().y, home().z, d.getYRot(), d.getXRot());
                         return null;
                     });
                     next(now);
@@ -199,7 +203,14 @@ public final class FreeplayAutopilot {
             case 8 -> {
                 if (t > 2.0) {
                     double off = server(p -> FreeplayDrill.dummy().position().distanceTo(home()));
-                    check(String.format("knocked away, it's back on its spot once it lands (%.2f blocks off)", off), off < 0.06);
+                    check(String.format("knocked more than 16 blocks away, it's back on its spot (%.2f blocks off)", off), off < 0.06);
+                    // Holes inside the repaired patch and outside it
+                    server(p -> {
+                        p.level().setBlockAndUpdate(DrillManager.ORIGIN.offset(2, 0, 2), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                        p.level().setBlockAndUpdate(DrillManager.ORIGIN.offset(2, -1, 2), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                        p.level().setBlockAndUpdate(DrillManager.ORIGIN.offset(30, 0, 0), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                        return null;
+                    });
                     // One totem only: pop it, then kill it
                     JsonObject settings = new JsonObject();
                     settings.addProperty("infinite_totems", false);
@@ -222,6 +233,12 @@ public final class FreeplayAutopilot {
                     });
                     String[] v = r.split(" ");
                     check("a restart leaves exactly one dummy (" + v[0] + ")", "1".equals(v[0]));
+                    String ground = server(p -> p.level().getBlockState(DrillManager.ORIGIN.offset(2, 0, 2)).getBlock() + " "
+                        + p.level().getBlockState(DrillManager.ORIGIN.offset(2, -1, 2)).getBlock() + " "
+                        + p.level().getBlockState(DrillManager.ORIGIN.offset(30, 0, 0)).getBlock());
+                    String[] g = ground.split(" ");
+                    check("a restart repairs the ground near the dummy (" + g[0] + ", " + g[1] + ")", g[0].contains("mycelium") && g[1].contains("dirt"));
+                    check("and never touches the ground further out (" + g[2] + ")", g[2].contains("air"));
                     check("one totem: the first lethal hit pops it (" + v[1] + ")", "1".equals(v[1]));
                     next(now);
                 }
@@ -264,45 +281,104 @@ public final class FreeplayAutopilot {
                     check("back two seconds after dying, alive (" + v[0] + "), with its totem (" + v[1] + ")", "true".equals(v[0]) && "true".equals(v[1]));
                     check("still one dummy (" + v[2] + ") on its spot (" + v[3] + ")", "1".equals(v[2]) && Double.parseDouble(v[3]) < 0.06);
                     check("Freeplay never counted down", !sawCountdown);
+                    float h = server(p -> {
+                        p.hurtServer(p.level(), p.damageSources().generic(), 5.0f);
+                        return p.getHealth();
+                    });
+                    check(String.format("Take damage off: the player takes none (%.1f)", h), h >= 20.0f);
+                    JsonObject settings = new JsonObject();
+                    settings.addProperty("take_damage", true);
+                    PracticeWorlds.saveSettings(settings);
+                    server(p -> {
+                        DrillManager.get().restart(settings);
+                        return null;
+                    });
+                    next(now);
+                }
+            }
+            case 13 -> {
+                if (t > 1.0) {
+                    float h = server(p -> {
+                        p.hurtServer(p.level(), p.damageSources().generic(), 5.0f);
+                        return p.getHealth();
+                    });
+                    check(String.format("Take damage on: the player is hurt (%.1f)", h), h < 20.0f);
+                    String r = server(p -> {
+                        // No totems anywhere, then a lethal hit
+                        p.getInventory().clearContent();
+                        p.hurtServer(p.level(), p.damageSources().generic(), 1000.0f);
+                        return p.isAlive() + " " + p.getHealth();
+                    });
+                    String[] v = r.split(" ");
+                    check("dying restarts the drill instead: no death (alive " + v[0] + ", health " + v[1] + ")",
+                        "true".equals(v[0]) && Float.parseFloat(v[1]) >= 20.0f);
+                    next(now);
+                }
+            }
+            case 14 -> {
+                if (t > 1.0) {
+                    String r = server(p -> {
+                        long dummies = p.level().players().stream().filter(x -> x.getUUID().equals(Dummy.ID)).count();
+                        boolean kit = !p.getInventory().isEmpty();
+                        return dummies + " " + kit + " " + (mc.screen == null);
+                    });
+                    String[] v = r.split(" ");
+                    check("after the restart: one fresh dummy (" + v[0] + "), the kit back (" + v[1] + "), no death screen (" + v[2] + ")",
+                        "1".equals(v[0]) && "true".equals(v[1]) && "true".equals(v[2]));
+                    shot("freeplay_ground");
+                    startBlast();
+                    next(now);
+                }
+            }
+            case 15 -> {
+                if (t > 0.5) {
+                    checkBlast("vanilla");
                     next(now);
                     mc.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE);
                 }
             }
             // ---- Delve
-            case 13 -> {
+            case 16 -> {
                 if (mc.screen instanceof PracticeScreen && mc.level == null) {
                     next(now);
                     PracticeWorlds.play(world("Autopilot Freeplay delve", WorldMeta.DELVE), TitleScreen::new);
                 }
             }
-            case 14 -> {
+            case 17 -> {
                 if (mc.player != null && mc.screen == null && PracticeSession.hud().phase() == PracticeSession.Phase.RUNNING && t > 0.1) {
                     next(now);
                 }
             }
-            case 15 -> {
+            case 18 -> {
                 if (t > 1.5) {
                     checkSpawn(mc, "delve");
                     checkHit("delve");
                     next(now);
                 }
             }
-            case 16 -> {
+            case 19 -> {
                 if (t > 0.4) {
                     checkPop("delve");
                     next(now);
                 }
             }
-            case 17 -> {
+            case 20 -> {
                 if (t > 0.5) {
                     float h = server(p -> FreeplayDrill.dummy().getHealth());
                     // Set to 6 a tick after the pop, then food heals it like any player (about 1 every 10 ticks)
                     check(String.format("delve: a pop leaves it at 6 health, like live, then food heals it (%.1f half a second later)", h), h >= 6.0f && h < 7.6f);
                     shot("freeplay_delve");
+                    startBlast();
                     next(now);
                 }
             }
-            case 18 -> {
+            case 21 -> {
+                if (t > 0.5) {
+                    checkBlast("delve");
+                    next(now);
+                }
+            }
+            case 22 -> {
                 results.forEach(LOGGER::info);
                 LOGGER.info("Crystal freeplay check: {} of {} passed", results.stream().filter(r -> r.contains("PASS")).count(), results.size());
                 enabled = false;
@@ -327,12 +403,16 @@ public final class FreeplayAutopilot {
     }
 
     private static void checkSpawn(Minecraft mc, String ruleset) {
+        checkGround(ruleset);
         int id = clientDummyId(mc);
         Entity e = id < 0 ? null : mc.level.getEntity(id);
         check(ruleset + ": the client sees the dummy", e instanceof AbstractClientPlayer);
         if (e instanceof AbstractClientPlayer c) {
             String skin = c.getSkin().body().texturePath().toString();
             check(ruleset + ": it wears CC's skin (" + skin + ")", skin.equals("crystal:textures/entity/dummy.png"));
+        }
+        if (e != null) {
+            check(ruleset + ": no name tag over it", !nameShown(mc, e));
         }
         boolean listed = mc.getConnection().getListedOnlinePlayers().stream().anyMatch(i -> i.getProfile().id().equals(Dummy.ID));
         check(ruleset + ": it isn't in the player list", !listed);
@@ -354,6 +434,57 @@ public final class FreeplayAutopilot {
         check(ruleset + ": its helmet has Protection IV like the kit (" + (v.length == 8 ? v[6] : "?") + ")", v.length == 8 && "4".equals(v[6]));
         check(ruleset + ": it stands on its spot, three blocks in front (" + (v.length == 8 ? v[7] : "?") + ")",
             v.length == 8 && Double.parseDouble(v[7]) < 0.06);
+    }
+
+    /** Asks the dummy's renderer whether it would draw the name tag. */
+    private static boolean nameShown(Minecraft mc, Entity e) {
+        try {
+            var renderer = mc.getEntityRenderDispatcher().getRenderer(e);
+            for (Class<?> c = renderer.getClass(); c != null; c = c.getSuperclass()) {
+                for (var m : c.getDeclaredMethods()) {
+                    if (m.getName().equals("shouldShowName") && m.getParameterCount() == 2) {
+                        m.setAccessible(true);
+                        return (Boolean) m.invoke(renderer, e, 9.0);
+                    }
+                }
+            }
+        } catch (ReflectiveOperationException ex) {
+            LOGGER.warn("name tag check", ex);
+        }
+        return true;
+    }
+
+    private static void checkGround(String ruleset) {
+        String g = server(p -> {
+            var level = p.level();
+            return level.getBlockState(DrillManager.ORIGIN.offset(0, 0, 2)).getBlock() + " "
+                + level.getBlockState(DrillManager.ORIGIN.offset(60, 0, -45)).getBlock() + " "
+                + level.getBiome(DrillManager.ORIGIN.above()).unwrapKey().map(k -> k.identifier().getPath()).orElse("?");
+        });
+        String[] v = g.split(" ");
+        check(ruleset + ": it stands on mycelium (" + v[0] + ")", v[0].contains("mycelium"));
+        check(ruleset + ": the ground goes on far past the patch (" + v[1] + " 60 blocks out)", v[1].contains("mycelium"));
+        check(ruleset + ": mushroom fields (" + v[2] + ")", v[2].equals("mushroom_fields"));
+    }
+
+    private static Vec3 blastFrom = Vec3.ZERO;
+
+    /** A crystal a block and a half to the dummy's side, broken by the player. */
+    private static void startBlast() {
+        blastFrom = server(p -> {
+            Dummy d = FreeplayDrill.dummy();
+            var crystal = new net.minecraft.world.entity.boss.enderdragon.EndCrystal(p.level(), d.getX() - 1.5, d.getY(), d.getZ());
+            crystal.setShowBottom(false);
+            p.level().addFreshEntity(crystal);
+            Vec3 from = d.position();
+            p.attack(crystal);
+            return from;
+        });
+    }
+
+    private static void checkBlast(String ruleset) {
+        double moved = server(p -> FreeplayDrill.dummy().position().distanceTo(blastFrom));
+        check(String.format("%s: a crystal blast pushes it (%.2f blocks)", ruleset, moved), moved > 0.3);
     }
 
     private static void checkHit(String ruleset) {

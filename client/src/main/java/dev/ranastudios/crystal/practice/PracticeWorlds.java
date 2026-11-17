@@ -95,7 +95,7 @@ public final class PracticeWorlds {
             flows.openWorld(entry.id(), cancelled);
         } else {
             flows.createFreshLevel(entry.id(), levelSettings(entry.meta()), new WorldOptions(0L, false, false),
-                PracticeWorlds::voidWorld, back.get());
+                "freeplay".equals(entry.meta().preset) ? PracticeWorlds::freeplayWorld : PracticeWorlds::voidWorld, back.get());
         }
     }
 
@@ -120,6 +120,26 @@ public final class PracticeWorlds {
         var preset = registries.lookupOrThrow(Registries.FLAT_LEVEL_GENERATOR_PRESET).getOrThrow(FlatLevelGeneratorPresets.THE_VOID);
         return WorldPresets.createFlatWorldDimensions(registries)
             .replaceOverworldGenerator(registries, new FlatLevelSource(preset.value().settings()));
+    }
+
+    /**
+     * Freeplay (D-50): endless flat mushroom fields, mycelium on dirt on stone, its
+     * surface at y 100 where the drills' origin is. No decoration (no huge mushrooms),
+     * no structures, and flat worlds never spawn animals while generating.
+     */
+    private static WorldDimensions freeplayWorld(HolderLookup.Provider registries) {
+        var biome = registries.lookupOrThrow(Registries.BIOME).getOrThrow(net.minecraft.world.level.biome.Biomes.MUSHROOM_FIELDS);
+        var settings = new net.minecraft.world.level.levelgen.flat.FlatLevelGeneratorSettings(
+            java.util.Optional.of(net.minecraft.core.HolderSet.direct()), biome, List.of());
+        var layers = settings.getLayersInfo();
+        // From the bottom of the world (y -64) up to the surface at y 100: 165 blocks
+        layers.add(new net.minecraft.world.level.levelgen.flat.FlatLayerInfo(1, net.minecraft.world.level.block.Blocks.BEDROCK));
+        layers.add(new net.minecraft.world.level.levelgen.flat.FlatLayerInfo(160, net.minecraft.world.level.block.Blocks.STONE));
+        layers.add(new net.minecraft.world.level.levelgen.flat.FlatLayerInfo(3, net.minecraft.world.level.block.Blocks.DIRT));
+        layers.add(new net.minecraft.world.level.levelgen.flat.FlatLayerInfo(1, net.minecraft.world.level.block.Blocks.MYCELIUM));
+        settings.updateLayers();
+        return WorldPresets.createFlatWorldDimensions(registries)
+            .replaceOverworldGenerator(registries, new FlatLevelSource(settings));
     }
 
     private static void tick(Minecraft mc) {
