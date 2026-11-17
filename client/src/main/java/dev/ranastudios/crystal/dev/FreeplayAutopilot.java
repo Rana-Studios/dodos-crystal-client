@@ -191,7 +191,7 @@ public final class FreeplayAutopilot {
                     check("the HUD counts the pop (" + v[2] + ")", "1".equals(v[2]));
                     double off = Double.parseDouble(v[0]);
                     check(String.format("it stays where the knockback left it (%.2f blocks from its spot)", off), off > 0.3);
-                    // Knocked far away (more than 16 blocks), it's put back on its spot
+                    // Knocked far away, it stays there: only Restart puts it back
                     server(p -> {
                         Dummy d = FreeplayDrill.dummy();
                         d.snapTo(home().x + 20.0, home().y, home().z, d.getYRot(), d.getXRot());
@@ -203,7 +203,7 @@ public final class FreeplayAutopilot {
             case 8 -> {
                 if (t > 2.0) {
                     double off = server(p -> FreeplayDrill.dummy().position().distanceTo(home()));
-                    check(String.format("knocked more than 16 blocks away, it's back on its spot (%.2f blocks off)", off), off < 0.06);
+                    check(String.format("knocked 20 blocks away, it stays there (%.2f blocks from its spot)", off), Math.abs(off - 20.0) < 0.5);
                     // Holes inside the repaired patch and outside it
                     server(p -> {
                         p.level().setBlockAndUpdate(DrillManager.ORIGIN.offset(2, 0, 2), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());

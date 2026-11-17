@@ -44,8 +44,6 @@ import java.util.UUID;
 public final class Dummy extends ServerPlayer {
     public static final UUID ID = UUID.nameUUIDFromBytes("crystal-dummy".getBytes(StandardCharsets.UTF_8));
     public static final String NAME = "Dummy";
-    /** Knocked further than this from its spot (horizontally), it's put back once it lands (D-49). */
-    public static final double FAR = 16.0;
 
     private final Vec3 home;
     /** Totems left after the one in its off-hand; -1 = infinite. */
@@ -138,7 +136,7 @@ public final class Dummy extends ServerPlayer {
         return pops;
     }
 
-    /** Each tick: looks at {@code target}, re-totems, goes back to its spot only when knocked far away. */
+    /** Each tick: looks at {@code target} and re-totems. */
     public void follow(@Nullable ServerPlayer target) {
         if (isDeadOrDying()) {
             return;
@@ -158,13 +156,8 @@ public final class Dummy extends ServerPlayer {
             setYBodyRot(getYRot());
         }
         retotem();
-        // Still means it never walks: knockback leaves it where it lands, like a player standing still.
-        // Only when it's been knocked far away is it put back on its spot
-        double dx = getX() - home.x, dz = getZ() - home.z;
-        if (onGround() && dx * dx + dz * dz > FAR * FAR) {
-            snapTo(home.x, home.y, home.z, getYRot(), getXRot());
-            setDeltaMovement(Vec3.ZERO);
-        }
+        // Still means it never walks: knockback leaves it wherever it lands, like a player
+        // standing still, however far; only Restart puts it back on its spot (D-49)
     }
 
     // ------------------------------------------------------------------ a player that ticks itself

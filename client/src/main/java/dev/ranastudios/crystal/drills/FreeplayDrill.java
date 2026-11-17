@@ -35,6 +35,8 @@ public final class FreeplayDrill implements Drill {
     /** Death animation, then gone: back two seconds after dying. */
     static final int RESPAWN_TICKS = 40;
 
+    private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
+
     private static volatile @Nullable Run current;
 
     @Override
@@ -146,6 +148,7 @@ public final class FreeplayDrill implements Drill {
             Dummy d = dummy;
             if (d == null || d.isRemoved() && !d.isDeadOrDying()) {
                 // Gone some other way (fell out of the world): a fresh one
+                LOGGER.info("Crystal freeplay: the dummy was gone, a new one on its spot");
                 spawnDummy(level, origin);
                 return false;
             }
@@ -155,12 +158,14 @@ public final class FreeplayDrill implements Drill {
                 }
                 if (deadTicks >= RESPAWN_TICKS) {
                     pops += d.pops();
+                    LOGGER.info("Crystal freeplay: the dummy died, back on its spot");
                     spawnDummy(level, origin);
                 }
                 return false;
             }
             if (d.getY() < origin.getY() - 20) {
                 pops += d.pops();
+                LOGGER.info("Crystal freeplay: the dummy fell 20 blocks below the ground, back on its spot");
                 spawnDummy(level, origin);
                 return false;
             }
