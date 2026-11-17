@@ -282,9 +282,19 @@ public final class VisualAutopilot {
             }
             case 109 -> {
                 if (t > 0.6) {
-                    // Moving a crystal slider makes the crystal Custom: no preset button stays lit
-                    CrystalModel.preset("prism").toCustom();
-                    CrystalConfig.set(Settings.CRYSTAL_SIZE, 120);
+                    // Click Orb with the mouse, as a player does
+                    CrystalOptionsScreen screen = (CrystalOptionsScreen) mc.screen;
+                    int[] c = screen.presetButtonCentre("orb");
+                    screen.clickForTest(c[0], c[1]);
+                    check("clicking Orb picks it, lights only Orb and leaves no focus border (" + screen.litPresets() + " lit, focus "
+                        + (screen.getFocused() == null ? "none" : "kept") + ")",
+                        "orb".equals(CrystalConfig.s(Settings.CRYSTAL_MODEL)) && screen.litPresets() == 1 && screen.getFocused() == null);
+                    check("while Orb is picked the rows show Orb's values (roundness " + CrystalOptionsScreen.shownValue(Settings.CRYSTAL_RADIUS) + ", glow "
+                        + CrystalOptionsScreen.shownValue(Settings.CRYSTAL_GLOW) + ")",
+                        Integer.valueOf(100).equals(CrystalOptionsScreen.shownValue(Settings.CRYSTAL_RADIUS))
+                            && Integer.valueOf(100).equals(CrystalOptionsScreen.shownValue(Settings.CRYSTAL_GLOW)));
+                    // Then move one slider the way the screen does
+                    screen.changeForTest(Settings.CRYSTAL_SIZE, 120);
                     next(now);
                 }
             }
@@ -293,6 +303,8 @@ public final class VisualAutopilot {
                     CrystalOptionsScreen screen = (CrystalOptionsScreen) mc.screen;
                     check("a changed crystal is Custom and no preset button is lit (" + screen.litPresets() + " lit)",
                         "custom".equals(CrystalConfig.s(Settings.CRYSTAL_MODEL)) && screen.litPresets() == 0);
+                    check("...and it starts from Orb: roundness stays " + CrystalOptionsScreen.shownValue(Settings.CRYSTAL_RADIUS) + ", size is 120",
+                        Integer.valueOf(100).equals(CrystalOptionsScreen.shownValue(Settings.CRYSTAL_RADIUS)) && CrystalConfig.i(Settings.CRYSTAL_SIZE) == 120);
                     shot("models_custom");
                     set(Settings.CRYSTAL_MODEL, "pebble");
                     CrystalOptionsScreen.showTab(Opt.Tab.COMBAT, "crystal");

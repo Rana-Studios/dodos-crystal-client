@@ -369,6 +369,10 @@ public final class CrystalOptionsScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mx = event.x(), my = event.y();
         if (super.mouseClicked(event, doubleClick)) {
+            // A clicked button lets go of the focus: its focus border looked like "selected"
+            if (getFocused() instanceof CButton) {
+                setFocused(null);
+            }
             return true;
         }
         if (capturing != null) {
@@ -401,13 +405,13 @@ public final class CrystalOptionsScreen extends Screen {
         }
         int top = rowTop(r);
         // Reset arrow
-        if (mx >= rowsX + rowsW - 13 && !CrystalConfig.isDefault(o) && my < top + (stacked() && !(o instanceof Opt.Bool) ? 12 : ROW)) {
+        if (mx >= rowsX + rowsW - 13 && shownPreset(o) == null && !CrystalConfig.isDefault(o) && my < top + (stacked() && !(o instanceof Opt.Bool) ? 12 : ROW)) {
             resetOne(o);
             return true;
         }
         int x = controlX(), w = controlW();
         switch (o) {
-            case Opt.Bool b -> change(b, !CrystalConfig.on(b));
+            case Opt.Bool b -> change(b, !shown(b));
             case Opt.Int i -> {
                 if (mx >= x && mx <= x + w - 40) {
                     dragging = i;
@@ -450,11 +454,11 @@ public final class CrystalOptionsScreen extends Screen {
                 change(c, opts.get(i));
             }
         } else if (mx >= x && mx < x + 16) {
-            change(c, c.next(CrystalConfig.s(c), -1));
+            change(c, c.next(shown(c), -1));
         } else if (mx >= x + w - 16 && mx < x + w) {
-            change(c, c.next(CrystalConfig.s(c), 1));
+            change(c, c.next(shown(c), 1));
         } else if (mx >= x && mx < x + w) {
-            change(c, c.next(CrystalConfig.s(c), 1));
+            change(c, c.next(shown(c), 1));
         }
     }
 
@@ -646,6 +650,27 @@ public final class CrystalOptionsScreen extends Screen {
         tooltip(g, mx, my);
     }
 
+    /** The preset whose values the crystal rows show, or null when the crystal is Custom. */
+    private static @Nullable CrystalModel shownPreset(Opt<?> o) {
+        if (!"crystal".equals(o.group()) || o == Settings.CRYSTAL_MODEL) {
+            return null;
+        }
+        String model = CrystalConfig.s(Settings.CRYSTAL_MODEL);
+        if ("custom".equals(model)) {
+            return null;
+        }
+        // Vanilla has no sliders of its own: a slider moved from Vanilla starts from Pebble, so show Pebble's
+        CrystalModel p = CrystalModel.preset(model);
+        return p != null ? p : CrystalModel.preset("pebble");
+    }
+
+    /** The value a row shows: the setting, or the picked preset's value for crystal settings. */
+    @SuppressWarnings("unchecked")
+    private static <T> T shown(Opt<T> o) {
+        CrystalModel p = shownPreset(o);
+        return p == null ? CrystalConfig.get(o) : (T) p.valueOf(o);
+    }
+
     /** Colour and items of the refill highlight only matter while it is on. */
     private static boolean blocked(Opt<?> o) {
         return (o == Settings.REFILL_COLOUR || o == Settings.REFILL_ITEMS) && !CrystalConfig.on(Settings.REFILL_ON);
@@ -654,7 +679,8 @@ public final class CrystalOptionsScreen extends Screen {
     private void renderRow(GuiGraphics g, Row r, int top, int mx, int my) {
         Opt<?> o = r.opt();
         boolean later = o.later() != null;
-        boolean changed = !later && !CrystalConfig.isDefault(o);
+        // A picked preset's values are the preset's, not changes of yours: no dot or reset arrow for them
+        boolean changed = !later && shownPreset(o) == null && !CrystalConfig.isDefault(o);
         boolean over = mx >= rowsX && mx < rowsX + rowsW && my >= top && my < top + r.h();
         if (over) {
             g.fill(rowsX - 2, top, rowsX + rowsW + 2, top + r.h(), 0x0FFFFFFF);
@@ -687,7 +713,7 @@ public final class CrystalOptionsScreen extends Screen {
         }
         int x = controlX(), w = controlW(), ct = controlTop(o, top);
         switch (o) {
-            case Opt.Bool b -> toggle(g, rowsX + rowsW - 16 - 28, top + 4, CrystalConfig.on(b));
+            case Opt.Bool b -> toggle(g, rowsX + rowsW - 16 - 28, top + 4, shown(b));
             case Opt.Int i -> slider(g, i, x, ct, w);
             case Opt.Choice c -> choice(g, c, x, ct, w, mx, my);
             case Opt.Key k -> key(g, k, stacked() ? x : x + w - 80, ct + 3, stacked() ? w : 80);
@@ -726,7 +752,7 @@ public final class CrystalOptionsScreen extends Screen {
     }
 
     private void slider(GuiGraphics g, Opt.Int i, int x, int top, int w) {
-        int v = CrystalConfig.i(i);
+        int v = shown(i);
         int sw = w - 40;
         float t = (v - i.min()) / (float) Math.max(1, i.max() - i.min());
         int y = top + 10;
@@ -743,7 +769,7 @@ public final class CrystalOptionsScreen extends Screen {
     }
 
     private void choice(GuiGraphics g, Opt.Choice c, int x, int top, int w, int mx, int my) {
-        String cur = CrystalConfig.s(c);
+        String cur = shown(c);
         if (segmented(c, w)) {
             int n = c.options().size();
             int sw = w / n;
@@ -939,6 +965,28 @@ public final class CrystalOptionsScreen extends Screen {
     public int[] previewRect() {
         int sceneH = tab == Opt.Tab.AESTHETIC ? previewH - STRIP : previewH;
         return new int[]{previewX + 1, previewY + 1, previewW - 2, sceneH - 2};
+    }
+
+    /** A real left click at (x, y) in GUI units (self test). */
+    public void clickForTest(double x, double y) {
+        mouseClicked(new net.minecraft.client.input.MouseButtonEvent(x, y, new net.minecraft.client.input.MouseButtonInfo(0, 0)), false);
+        mouseReleased(new net.minecraft.client.input.MouseButtonEvent(x, y, new net.minecraft.client.input.MouseButtonInfo(0, 0)));
+    }
+
+    /** The centre of a crystal preset button (self test). */
+    public int[] presetButtonCentre(String preset) {
+        CButton b = presetButtons.get(CRYSTAL_PRESETS.indexOf(preset));
+        return new int[]{b.getX() + b.getWidth() / 2, b.getY() + b.getHeight() / 2};
+    }
+
+    /** Changes a setting the way a control on this screen does (self test). */
+    public <T> void changeForTest(Opt<T> opt, T value) {
+        change(opt, value);
+    }
+
+    /** What a crystal row shows (self test). */
+    public static Object shownValue(Opt<?> o) {
+        return shown(o);
     }
 
     /** How many crystal preset buttons are lit (self test). */

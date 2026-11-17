@@ -66,6 +66,26 @@ public record CrystalModel(
             CrystalConfig.on(Settings.CRYSTAL_RING));
     }
 
+    /** This model's value for one of the custom crystal settings (what the Models tab shows while a preset is picked). */
+    public Object valueOf(dev.ranastudios.crystal.config.Opt<?> o) {
+        return switch (o.id()) {
+            case "crystal_shape" -> shape;
+            case "crystal_radius" -> Math.round(radius * 100);
+            case "crystal_size" -> Math.round(size * 100);
+            case "crystal_layers" -> layers;
+            case "crystal_shell" -> shell;
+            case "crystal_colour" -> colour;
+            case "crystal_colour2" -> colour2;
+            case "crystal_glow" -> Math.round(glow * 100);
+            case "crystal_pulse" -> Math.round(pulse * 100);
+            case "crystal_spin" -> Math.round(spin * 100);
+            case "crystal_axis" -> axis;
+            case "crystal_bob" -> Math.round(bob * 100);
+            case "crystal_ring" -> ring;
+            default -> CrystalConfig.get(o);
+        };
+    }
+
     /** Writes this model into the custom settings (the first slider moved after picking a preset). */
     public void toCustom() {
         CrystalConfig.set(Settings.CRYSTAL_SHAPE, shape);
