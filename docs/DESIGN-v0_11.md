@@ -499,6 +499,7 @@ End Crystal, default Pebble: a rounded cube with a smaller rounded cube inside, 
 - Colour: single colour or a two-colour gradient
 - Glow: core intensity, pulse speed
 - Motion: spin speed, spin axis, bob height
+- Height: how high it floats above its block (−0.5 to +1 block, default 0); Custom only, like every other slider (D-40). The hitbox never moves
 
 | Preset | Look |
 | --- | --- |

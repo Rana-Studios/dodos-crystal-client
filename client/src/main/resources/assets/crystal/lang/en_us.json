@@ -426,5 +426,8 @@
   "crystal.options.refill_items.glowstone": "Glowstone",
   "crystal.options.refill_items.gapple": "Golden apple",
   "crystal.options.refill_items.xp": "XP bottle",
-  "crystal.options.fast_crystal.warning": "Many servers ban this. Using it can get you banned."
+  "crystal.options.fast_crystal.warning": "Many servers ban this. Using it can get you banned.",
+  "crystal.options.crystal_height": "Height",
+  "crystal.options.crystal_height.tip": "How high the crystal floats above its block. 0 is the default; the hitbox never moves.",
+  "crystal.options.crystal_height.value": "%s blocks"
 }

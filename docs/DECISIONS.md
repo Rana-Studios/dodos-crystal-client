@@ -297,5 +297,6 @@ Crystal optimizer is new as its own switch: before, "fast crystal" was the only 
 - Refill highlight now means: in any inventory screen, watched items get a soft coloured background wherever they are. Three settings: on/off, colour, and items to watch (totem by default; few is better, since with every item on nothing stands out).
 - Crystal preset buttons always show the crystal in use; a changed crystal is Custom and lights none; a clicked button no longer keeps a focus border that looked like "selected". While a preset is picked, the sliders show its values. The Vanilla crystal and pearl previews are Minecraft's own models.
 - Fast crystal shows "Many servers ban this. Using it can get you banned." under it, always.
+- The crystal gets a Height setting (−0.5 to +1 block above where it floats now), Custom only like the other sliders; presets keep the default height.
 
 **Why:** Edo, after playing M5: the preview "isn't really representing", there should be "one thing for every setting"; "everything on that list should be fully saturated without exception"; the refill highlight should be "a background on the item so that it's easier on the eye and you can move your mouse to it quicker, not where it's missing"; the preset buttons were "a bit weird" and Vanilla "isn't true vanilla".

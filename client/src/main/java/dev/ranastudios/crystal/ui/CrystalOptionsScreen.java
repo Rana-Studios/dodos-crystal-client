@@ -764,7 +764,8 @@ public final class CrystalOptionsScreen extends Screen {
         g.fill(nx, y - 3, nx + 1, y + 5, Style.TEXT_FAINT);
         int kx = x + Math.round(sw * t);
         g.fill(kx - 3, y - 4, kx + 3, y + 6, dragging == i ? Style.ACCENT_HOVER : Style.TEXT);
-        String val = v + (i.unit().isEmpty() ? "" : " " + i.unit());
+        String val = i == Settings.CRYSTAL_HEIGHT ? Component.translatable("crystal.options.crystal_height.value", String.format(java.util.Locale.ROOT, "%+.1f", v / 10f)).getString()
+            : v + (i.unit().isEmpty() ? "" : " " + i.unit());
         g.drawString(font, val, x + w - font.width(val), top + 7, Style.TEXT_DIM, false);
     }
 

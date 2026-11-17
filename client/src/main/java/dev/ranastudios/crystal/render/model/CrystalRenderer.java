@@ -81,7 +81,7 @@ public final class CrystalRenderer {
         float pulse = m.pulse() <= 0 ? 1f : 0.82f + 0.18f * (float) Math.sin(age * 0.05f * (1f + 6f * m.pulse()) * Math.PI);
 
         pose.pushPose();
-        pose.translate(0f, 1.05f + bob, 0f);
+        pose.translate(0f, 1.05f + m.height() + bob, 0f);
 
         // Core: always emissive, grows with glow
         float coreSize = h * (0.26f + 0.1f * m.glow()) * (0.94f + 0.06f * pulse);

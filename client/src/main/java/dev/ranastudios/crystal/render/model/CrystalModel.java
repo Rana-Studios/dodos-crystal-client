@@ -25,18 +25,19 @@ public record CrystalModel(
     float spin,        // 0 .. 3, 1 = vanilla speed
     String axis,       // upright | tilted | tumble
     float bob,         // 0 .. 2, 1 = vanilla height
-    boolean ring) {
+    boolean ring,
+    float height) {    // blocks above the default float height, -0.5 .. 1
 
     public static final List<String> PRESETS = List.of("pebble", "orb", "prism", "shard", "halo");
 
     /** A built-in preset; null for "vanilla" and "custom". */
     public static CrystalModel preset(String id) {
         return switch (id) {
-            case "pebble" -> new CrystalModel("cube", 0.35f, 1f, 2, "frosted", "accent", "none", 0.6f, 0.3f, 1f, "upright", 1f, false);
-            case "orb" -> new CrystalModel("cube", 1f, 0.95f, 1, "frosted", "accent", "none", 1f, 0.45f, 0.6f, "upright", 1f, false);
-            case "prism" -> new CrystalModel("cube", 0f, 1f, 2, "frosted", "accent", "white", 0.5f, 0.2f, 0.4f, "tilted", 0.8f, false);
-            case "shard" -> new CrystalModel("octahedron", 0f, 1.1f, 2, "edges", "accent", "none", 0.7f, 0.35f, 1.2f, "upright", 1f, false);
-            case "halo" -> new CrystalModel("cube", 0.35f, 1f, 2, "frosted", "accent", "none", 0.6f, 0.3f, 1f, "upright", 1f, true);
+            case "pebble" -> new CrystalModel("cube", 0.35f, 1f, 2, "frosted", "accent", "none", 0.6f, 0.3f, 1f, "upright", 1f, false, 0f);
+            case "orb" -> new CrystalModel("cube", 1f, 0.95f, 1, "frosted", "accent", "none", 1f, 0.45f, 0.6f, "upright", 1f, false, 0f);
+            case "prism" -> new CrystalModel("cube", 0f, 1f, 2, "frosted", "accent", "white", 0.5f, 0.2f, 0.4f, "tilted", 0.8f, false, 0f);
+            case "shard" -> new CrystalModel("octahedron", 0f, 1.1f, 2, "edges", "accent", "none", 0.7f, 0.35f, 1.2f, "upright", 1f, false, 0f);
+            case "halo" -> new CrystalModel("cube", 0.35f, 1f, 2, "frosted", "accent", "none", 0.6f, 0.3f, 1f, "upright", 1f, true, 0f);
             default -> null;
         };
     }
@@ -63,7 +64,8 @@ public record CrystalModel(
             CrystalConfig.i(Settings.CRYSTAL_SPIN) / 100f,
             CrystalConfig.s(Settings.CRYSTAL_AXIS),
             CrystalConfig.i(Settings.CRYSTAL_BOB) / 100f,
-            CrystalConfig.on(Settings.CRYSTAL_RING));
+            CrystalConfig.on(Settings.CRYSTAL_RING),
+            CrystalConfig.i(Settings.CRYSTAL_HEIGHT) / 10f);
     }
 
     /** This model's value for one of the custom crystal settings (what the Models tab shows while a preset is picked). */
@@ -82,6 +84,7 @@ public record CrystalModel(
             case "crystal_axis" -> axis;
             case "crystal_bob" -> Math.round(bob * 100);
             case "crystal_ring" -> ring;
+            case "crystal_height" -> Math.round(height * 10);
             default -> CrystalConfig.get(o);
         };
     }
@@ -101,6 +104,7 @@ public record CrystalModel(
         CrystalConfig.set(Settings.CRYSTAL_AXIS, axis);
         CrystalConfig.set(Settings.CRYSTAL_BOB, Math.round(bob * 100));
         CrystalConfig.set(Settings.CRYSTAL_RING, ring);
+        CrystalConfig.set(Settings.CRYSTAL_HEIGHT, Math.round(height * 10));
         CrystalConfig.set(Settings.CRYSTAL_MODEL, "custom");
     }
 
