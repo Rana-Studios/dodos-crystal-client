@@ -142,6 +142,23 @@ class CrystalConfigTest {
     }
 
     @Test
+    void crystalHeightIsCustomOnlyAndPresetsFloatWhereTheyDid() {
+        for (String p : dev.ranastudios.crystal.render.model.CrystalModel.PRESETS) {
+            assertEquals(0f, dev.ranastudios.crystal.render.model.CrystalModel.preset(p).height(), p);
+        }
+        dev.ranastudios.crystal.render.model.CrystalModel.preset("orb").toCustom();
+        CrystalConfig.set(Settings.CRYSTAL_HEIGHT, 7);
+        var m = dev.ranastudios.crystal.render.model.CrystalModel.current();
+        assertEquals("custom", CrystalConfig.s(Settings.CRYSTAL_MODEL));
+        assertEquals(0.7f, m.height(), 1e-6);
+        assertEquals(1f, m.radius(), 1e-6, "still Orb's roundness");
+        CrystalConfig.set(Settings.CRYSTAL_HEIGHT, 50);
+        assertEquals(10, CrystalConfig.i(Settings.CRYSTAL_HEIGHT), "at most 1 block higher");
+        CrystalConfig.set(Settings.CRYSTAL_HEIGHT, -50);
+        assertEquals(-5, CrystalConfig.i(Settings.CRYSTAL_HEIGHT), "at most half a block lower");
+    }
+
+    @Test
     void listenersHearEveryRealChangeOnce() {
         List<String> heard = new ArrayList<>();
         CrystalConfig.listen(o -> heard.add(o == null ? "all" : o.id()));

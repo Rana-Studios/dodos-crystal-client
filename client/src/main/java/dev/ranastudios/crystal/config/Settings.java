@@ -68,6 +68,8 @@ public final class Settings {
     public static final Opt.Choice CRYSTAL_AXIS = add(new Opt.Choice("crystal_axis", Tab.MODELS, "crystal", "upright", "upright",
         List.of("upright", "tilted", "tumble"), null));
     public static final Opt.Int CRYSTAL_BOB = add(new Opt.Int("crystal_bob", Tab.MODELS, "crystal", 100, 100, 0, 200, 10, "%", null));
+    /** How high the crystal floats, in tenths of a block (0 = where it floats by default); the hitbox never moves. */
+    public static final Opt.Int CRYSTAL_HEIGHT = add(new Opt.Int("crystal_height", Tab.MODELS, "crystal", 0, 0, -5, 10, 1, "", null));
     public static final Opt.Bool CRYSTAL_RING = add(new Opt.Bool("crystal_ring", Tab.MODELS, "crystal", false, null));
 
     public static final Opt.Choice ANCHOR_MODEL = add(new Opt.Choice("anchor_model", Tab.MODELS, "anchor", "pips", "vanilla",

@@ -306,6 +306,9 @@ public final class VisualAutopilot {
                     check("...and it starts from Orb: roundness stays " + CrystalOptionsScreen.shownValue(Settings.CRYSTAL_RADIUS) + ", size is 120",
                         Integer.valueOf(100).equals(CrystalOptionsScreen.shownValue(Settings.CRYSTAL_RADIUS)) && CrystalConfig.i(Settings.CRYSTAL_SIZE) == 120);
                     shot("models_custom");
+                    screen.changeForTest(Settings.CRYSTAL_HEIGHT, 10);
+                    check("Height moves the crystal 1 block up and keeps it Custom (" + CrystalModel.current().height() + ")",
+                        CrystalModel.current().height() == 1f && screen.litPresets() == 0);
                     set(Settings.CRYSTAL_MODEL, "pebble");
                     CrystalOptionsScreen.showTab(Opt.Tab.COMBAT, "crystal");
                     mc.setScreen(new CrystalOptionsScreen(new TitleScreen()));
