@@ -117,6 +117,11 @@ public final class DrillManager {
                     || p.level().getServer() != m.server || p != m.player()) {
                 return true;
             }
+            // This fires before Minecraft looks for a totem: with one in hand it's a pop, not a death
+            if (p.getMainHandItem().is(net.minecraft.world.item.Items.TOTEM_OF_UNDYING)
+                    || p.getOffhandItem().is(net.minecraft.world.item.Items.TOTEM_OF_UNDYING)) {
+                return true;
+            }
             p.setHealth(p.getMaxHealth());
             m.server.execute(() -> m.restart(null));
             LOGGER.info("Crystal drill {}: the player died, restarting", m.drill.id());

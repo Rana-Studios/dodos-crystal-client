@@ -97,7 +97,11 @@ public final class Dummy extends ServerPlayer {
         }
     }
 
-    /** The predefined Tier Test kit's armour and sword, and a totem in the off-hand when it has any. */
+    /**
+     * The predefined Tier Test kit's armour and sword, and a totem in the off-hand when it
+     * has any. Always "single blast" (D-49): Blast Protection on the leggings only, so
+     * the boots get Protection IV in place of the kit's Blast Protection IV.
+     */
     private void dress(ServerLevel level, boolean totem) {
         Map<Integer, ItemStack> kit = KitStacks.stacks(DefaultKits.get("tt"), level.registryAccess(), false);
         EquipmentSlot[] armour = {EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD};
@@ -106,9 +110,28 @@ public final class Dummy extends ServerPlayer {
             ItemStack worn = kit.get(36 + i);
             setItemSlot(armour[i], worn == null ? ItemStack.EMPTY : worn.copy());
         }
+        var enchantments = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+        var protection = enchantments.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.PROTECTION);
+        ItemStack boots = getItemBySlot(EquipmentSlot.FEET);
+        if (!boots.isEmpty()) {
+            net.minecraft.world.item.enchantment.EnchantmentHelper.updateEnchantments(boots, e -> {
+                e.removeIf(h -> h.is(net.minecraft.world.item.enchantment.Enchantments.BLAST_PROTECTION));
+                e.set(protection, 4);
+            });
+        }
         ItemStack sword = kit.get(0);
         setItemSlot(EquipmentSlot.MAINHAND, sword == null ? ItemStack.EMPTY : sword.copy());
         setItemSlot(EquipmentSlot.OFFHAND, totem ? new ItemStack(Items.TOTEM_OF_UNDYING) : ItemStack.EMPTY);
+    }
+
+    /** An empty off-hand gets the next totem, if it has any left. */
+    private void retotem() {
+        if (getOffhandItem().isEmpty() && totemsLeft != 0) {
+            setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.TOTEM_OF_UNDYING));
+            if (totemsLeft > 0) {
+                totemsLeft--;
+            }
+        }
     }
 
     public int pops() {
@@ -134,12 +157,7 @@ public final class Dummy extends ServerPlayer {
             }
             setYBodyRot(getYRot());
         }
-        if (getOffhandItem().isEmpty() && totemsLeft != 0) {
-            setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.TOTEM_OF_UNDYING));
-            if (totemsLeft > 0) {
-                totemsLeft--;
-            }
-        }
+        retotem();
         // Still means it never walks: knockback leaves it where it lands, like a player standing still.
         // Only when it's been knocked far away is it put back on its spot
         double dx = getX() - home.x, dz = getZ() - home.z;
@@ -176,6 +194,9 @@ public final class Dummy extends ServerPlayer {
         boolean popped = hadTotem && !getOffhandItem().is(Items.TOTEM_OF_UNDYING) && !isDeadOrDying();
         if (popped) {
             pops++;
+            // The next totem goes in at once: a second blow in the same tick (two crystals, a
+            // multi-hit blast) would otherwise find the off-hand empty and kill it
+            retotem();
         }
         // A pop or a death took everything it had; otherwise what it lost
         float dealt = popped || isDeadOrDying() ? before : Math.max(0.0f, before - getHealth() - getAbsorptionAmount());

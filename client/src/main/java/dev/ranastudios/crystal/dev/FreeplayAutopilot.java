@@ -303,6 +303,20 @@ public final class FreeplayAutopilot {
                         return p.getHealth();
                     });
                     check(String.format("Take damage on: the player is hurt (%.1f)", h), h < 20.0f);
+                    String pop = server(p -> {
+                        Dummy before = FreeplayDrill.dummy();
+                        p.setItemSlot(EquipmentSlot.OFFHAND, new net.minecraft.world.item.ItemStack(Items.TOTEM_OF_UNDYING));
+                        p.hurtServer(p.level(), p.damageSources().generic(), 1000.0f);
+                        return (FreeplayDrill.dummy() == before) + " " + p.getOffhandItem().isEmpty() + " " + p.isAlive();
+                    });
+                    String[] q = pop.split(" ");
+                    check("Take damage on: a lethal hit with a totem pops it and the drill keeps running (same dummy "
+                        + q[0] + ", totem used " + q[1] + ", alive " + q[2] + ")", "true".equals(q[0]) && "true".equals(q[1]) && "true".equals(q[2]));
+                    next(now);
+                }
+            }
+            case 14 -> {
+                if (t > 0.6) {
                     String r = server(p -> {
                         // No totems anywhere, then a lethal hit
                         p.getInventory().clearContent();
@@ -315,7 +329,7 @@ public final class FreeplayAutopilot {
                     next(now);
                 }
             }
-            case 14 -> {
+            case 15 -> {
                 if (t > 1.0) {
                     String r = server(p -> {
                         long dummies = p.level().players().stream().filter(x -> x.getUUID().equals(Dummy.ID)).count();
@@ -330,7 +344,7 @@ public final class FreeplayAutopilot {
                     next(now);
                 }
             }
-            case 15 -> {
+            case 16 -> {
                 if (t > 0.5) {
                     checkBlast("vanilla");
                     next(now);
@@ -338,47 +352,59 @@ public final class FreeplayAutopilot {
                 }
             }
             // ---- Delve
-            case 16 -> {
+            case 17 -> {
                 if (mc.screen instanceof PracticeScreen && mc.level == null) {
                     next(now);
                     PracticeWorlds.play(world("Autopilot Freeplay delve", WorldMeta.DELVE), TitleScreen::new);
                 }
             }
-            case 17 -> {
+            case 18 -> {
                 if (mc.player != null && mc.screen == null && PracticeSession.hud().phase() == PracticeSession.Phase.RUNNING && t > 0.1) {
                     next(now);
                 }
             }
-            case 18 -> {
+            case 19 -> {
                 if (t > 1.5) {
                     checkSpawn(mc, "delve");
                     checkHit("delve");
                     next(now);
                 }
             }
-            case 19 -> {
+            case 20 -> {
                 if (t > 0.4) {
                     checkPop("delve");
                     next(now);
                 }
             }
-            case 20 -> {
+            case 21 -> {
                 if (t > 0.5) {
                     float h = server(p -> FreeplayDrill.dummy().getHealth());
                     // Set to 6 a tick after the pop, then food heals it like any player (about 1 every 10 ticks)
                     check(String.format("delve: a pop leaves it at 6 health, like live, then food heals it (%.1f half a second later)", h), h >= 6.0f && h < 7.6f);
                     shot("freeplay_delve");
+                    // Delve has no hit protection, so several blows can land in one tick
+                    String r = server(p -> {
+                        Dummy d = FreeplayDrill.dummy();
+                        int before = d.pops();
+                        // A Delve blast that strikes three times in one tick (like a charged anchor), at 1 health
+                        d.setHealth(1.0f);
+                        dev.ranastudios.crystal.rules.DelveCombat.blast(p.level(), d.position(), p, 13.0, 0.5, 6.0, 3);
+                        return d.isAlive() + " " + (d.pops() - before);
+                    });
+                    String[] v = r.split(" ");
+                    check("infinite totems: delve: three lethal blows in the same tick pop three totems and never kill it (alive "
+                        + v[0] + ", pops " + v[1] + ")", "true".equals(v[0]) && "3".equals(v[1]));
                     startBlast();
                     next(now);
                 }
             }
-            case 21 -> {
+            case 22 -> {
                 if (t > 0.5) {
                     checkBlast("delve");
                     next(now);
                 }
             }
-            case 22 -> {
+            case 23 -> {
                 results.forEach(LOGGER::info);
                 LOGGER.info("Crystal freeplay check: {} of {} passed", results.stream().filter(r -> r.contains("PASS")).count(), results.size());
                 enabled = false;
@@ -423,6 +449,17 @@ public final class FreeplayAutopilot {
             }
             var reg = p.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
             int prot = d.getItemBySlot(EquipmentSlot.HEAD).getEnchantments().getLevel(reg.getOrThrow(Enchantments.PROTECTION));
+            var blast = reg.getOrThrow(Enchantments.BLAST_PROTECTION);
+            var protection = reg.getOrThrow(Enchantments.PROTECTION);
+            int blasts = 0;
+            for (EquipmentSlot s : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
+                if (d.getItemBySlot(s).getEnchantments().getLevel(blast) > 0) {
+                    blasts++;
+                }
+            }
+            String single = blasts + "/" + d.getItemBySlot(EquipmentSlot.LEGS).getEnchantments().getLevel(blast)
+                + "/" + d.getItemBySlot(EquipmentSlot.FEET).getEnchantments().getLevel(protection);
+            singleBlast = single;
             return d.getItemBySlot(EquipmentSlot.HEAD).is(Items.NETHERITE_HELMET) + " " + d.getItemBySlot(EquipmentSlot.CHEST).is(Items.NETHERITE_CHESTPLATE)
                 + " " + d.getItemBySlot(EquipmentSlot.LEGS).is(Items.NETHERITE_LEGGINGS) + " " + d.getItemBySlot(EquipmentSlot.FEET).is(Items.NETHERITE_BOOTS)
                 + " " + d.getMainHandItem().is(Items.NETHERITE_SWORD) + " " + d.getOffhandItem().is(Items.TOTEM_OF_UNDYING) + " " + prot
@@ -432,6 +469,8 @@ public final class FreeplayAutopilot {
         check(ruleset + ": Tier Test armour, sword and an off-hand totem (" + kit + ")",
             v.length == 8 && "true".equals(v[0]) && "true".equals(v[1]) && "true".equals(v[2]) && "true".equals(v[3]) && "true".equals(v[4]) && "true".equals(v[5]));
         check(ruleset + ": its helmet has Protection IV like the kit (" + (v.length == 8 ? v[6] : "?") + ")", v.length == 8 && "4".equals(v[6]));
+        check(ruleset + ": single blast: one piece with Blast Protection, the leggings at IV, the boots Protection IV ("
+            + singleBlast + ")", "1/4/4".equals(singleBlast));
         check(ruleset + ": it stands on its spot, three blocks in front (" + (v.length == 8 ? v[7] : "?") + ")",
             v.length == 8 && Double.parseDouble(v[7]) < 0.06);
     }
@@ -468,6 +507,7 @@ public final class FreeplayAutopilot {
     }
 
     private static Vec3 blastFrom = Vec3.ZERO;
+    private static volatile String singleBlast = "?";
 
     /** A crystal a block and a half to the dummy's side, broken by the player. */
     private static void startBlast() {
