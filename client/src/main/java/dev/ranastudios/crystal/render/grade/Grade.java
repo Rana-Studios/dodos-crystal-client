@@ -29,7 +29,6 @@ import org.joml.Vector4f;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 
 /**
  * Desaturation (DESIGN §Visuals and models, D-05, D-34). Each pixel is greyed
@@ -127,6 +126,10 @@ public final class Grade {
         if (!CrystalMode.on()) {
             return 0f;
         }
+        return rimValue();
+    }
+
+    private static float rimValue() {
         return switch (CrystalConfig.s(Settings.RIM_LIGHT)) {
             case "subtle" -> 0.10f;
             case "strong" -> 0.26f;
@@ -198,6 +201,50 @@ public final class Grade {
         Std140Builder.intoBuffer(b).putVec4(0f, 0f, rim, 0f);
     }
 
+    private static MappableRingBuffer previewRing;
+
+    /**
+     * Fog buffers for the Crystal Options preview: [grey, keep, rim]. No fog
+     * distance, so nothing fades; the grade is what the world would get. The
+     * preview is drawn with the world's own shaders through these, so it can't
+     * drift from what the world shows.
+     */
+    public static GpuBufferSlice[] previewFogs() {
+        if (previewRing == null) {
+            previewRing = new MappableRingBuffer(() -> "Crystal preview fog", GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_MAP_WRITE, SLOT * 3);
+        }
+        previewRing.rotate();
+        boolean on = wanted();
+        float[][] grades = {{on ? amount() : 0f, on ? tint() : 0f, 0f}, {0f, 0f, 0f}, {0f, 0f, CrystalMode.on() ? rimValue() : 0f}};
+        try (GpuBuffer.MappedView view = RenderSystem.getDevice().createCommandEncoder().mapBuffer(previewRing.currentBuffer(), false, true)) {
+            ByteBuffer b = view.data();
+            for (int i = 0; i < 3; i++) {
+                b.position(i * SLOT);
+                float far = Float.MAX_VALUE;
+                Std140Builder.intoBuffer(b).putVec4(0f, 0f, 0f, 0f).putFloat(far).putFloat(far).putFloat(far).putFloat(far).putFloat(far).putFloat(far);
+                b.position(i * SLOT + OFFSET);
+                Std140Builder.intoBuffer(b).putVec4(grades[i][0], grades[i][1], grades[i][2], 0f);
+            }
+        }
+        return new GpuBufferSlice[]{previewRing.currentBuffer().slice(0L, FOG_SIZE),
+            previewRing.currentBuffer().slice(SLOT, FOG_SIZE), previewRing.currentBuffer().slice(SLOT * 2L, FOG_SIZE)};
+    }
+
+    /** A colour as the world would grade it (for 2D parts of the preview, like the sky). */
+    public static int previewColour(int argb) {
+        if (!wanted()) {
+            return argb;
+        }
+        Vector4f c = new Vector4f(((argb >> 16) & 255) / 255f, ((argb >> 8) & 255) / 255f, (argb & 255) / 255f, 1f);
+        float a = amount(), t = tint();
+        float l = 0.2126f * c.x + 0.7152f * c.y + 0.0722f * c.z;
+        c.x += (l * (1f + 0.06f * t) - c.x) * a;
+        c.y += (l - c.y) * a;
+        c.z += (l * (1f - 0.08f * t) - c.z) * a;
+        return (argb & 0xFF000000) | Math.clamp(Math.round(c.x * 255), 0, 255) << 16 | Math.clamp(Math.round(c.y * 255), 0, 255) << 8
+            | Math.clamp(Math.round(c.z * 255), 0, 255);
+    }
+
     public static void endFrame() {
         if (keepRing != null) {
             keepRing.rotate();
@@ -218,7 +265,7 @@ public final class Grade {
             return true;
         }
         if (t == EntityType.ENDER_PEARL) {
-            return CrystalConfig.get(Settings.HIGHLIGHTED).contains("pearl");
+            return true;
         }
         return Boolean.TRUE.equals(s.getData(KEEP));
     }
@@ -281,31 +328,37 @@ public final class Grade {
 
     // ------------------------------------------------------------------ highlighted items
 
+    /**
+     * Items that always keep their colour when dropped in the world (D-40):
+     * the crystal PvP kit. Not a setting: these are never greyed.
+     */
     public static boolean highlighted(ItemStack stack) {
         if (stack.isEmpty()) {
             return false;
         }
-        Set<String> on = CrystalConfig.get(Settings.HIGHLIGHTED);
         Item item = stack.getItem();
-        return (on.contains("totem") && item == Items.TOTEM_OF_UNDYING)
-            || (on.contains("crystal") && item == Items.END_CRYSTAL)
-            || (on.contains("obsidian") && item == Items.OBSIDIAN)
-            || (on.contains("anchor") && item == Items.RESPAWN_ANCHOR)
-            || (on.contains("glowstone") && item == Items.GLOWSTONE)
-            || (on.contains("pearl") && item == Items.ENDER_PEARL)
-            || (on.contains("gapple") && (item == Items.GOLDEN_APPLE || item == Items.ENCHANTED_GOLDEN_APPLE))
-            || (on.contains("sword") && swordLike(stack))
-            || (on.contains("mace") && item == Items.MACE)
-            || (on.contains("elytra") && item == Items.ELYTRA)
-            || (on.contains("potion") && (item == Items.POTION || item == Items.SPLASH_POTION || item == Items.LINGERING_POTION))
-            || (on.contains("xp") && item == Items.EXPERIENCE_BOTTLE);
+        return item == Items.TOTEM_OF_UNDYING || item == Items.END_CRYSTAL || item == Items.OBSIDIAN
+            || item == Items.RESPAWN_ANCHOR || item == Items.GLOWSTONE || item == Items.ENDER_PEARL
+            || item == Items.GOLDEN_APPLE || item == Items.ENCHANTED_GOLDEN_APPLE
+            || item == Items.MACE || item == Items.ELYTRA || item == Items.SHIELD || item == Items.FIREWORK_ROCKET
+            || item == Items.POTION || item == Items.SPLASH_POTION || item == Items.LINGERING_POTION
+            || item == Items.EXPERIENCE_BOTTLE
+            || armour(item)
+            || tagged(stack, ItemTags.SWORDS, "_sword") || tagged(stack, ItemTags.AXES, "_axe")
+            || tagged(stack, ItemTags.PICKAXES, "_pickaxe");
     }
 
-    private static boolean swordLike(ItemStack stack) {
+    /** Every armour piece of any material (not mob heads or pumpkins, which can also be worn). */
+    private static boolean armour(Item item) {
+        String path = BuiltInRegistries.ITEM.getKey(item).getPath();
+        return path.endsWith("_helmet") || path.endsWith("_chestplate") || path.endsWith("_leggings") || path.endsWith("_boots");
+    }
+
+    private static boolean tagged(ItemStack stack, net.minecraft.tags.TagKey<Item> tag, String suffix) {
         try {
-            return stack.is(ItemTags.SWORDS);
+            return stack.is(tag);
         } catch (IllegalStateException unbound) {
-            return BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath().endsWith("_sword");
+            return BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath().endsWith(suffix);
         }
     }
 }

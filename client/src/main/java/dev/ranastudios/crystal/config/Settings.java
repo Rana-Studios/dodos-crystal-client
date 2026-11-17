@@ -37,14 +37,15 @@ public final class Settings {
         List.of("cool", "neutral", "warm"), null));
     public static final Opt.Choice ACCENT_CRYSTAL = add(new Opt.Choice("accent_crystal", Tab.AESTHETIC, "accents", "purple", "vanilla", COLOURS, null));
     public static final Opt.Choice ACCENT_ANCHOR = add(new Opt.Choice("accent_anchor", Tab.AESTHETIC, "accents", "orange", "vanilla", COLOURS, null));
-    public static final Opt.Multi HIGHLIGHTED = add(new Opt.Multi("highlighted", Tab.AESTHETIC, "accents",
-        Set.of("totem", "crystal", "obsidian", "anchor", "glowstone", "pearl", "gapple"),
-        List.of("totem", "crystal", "obsidian", "anchor", "glowstone", "pearl", "gapple", "sword", "mace", "elytra", "potion", "xp"), null));
     public static final Opt.Choice RIM_LIGHT = add(new Opt.Choice("rim_light", Tab.AESTHETIC, "players", "subtle", "off",
         List.of("off", "subtle", "strong"), null));
     public static final Opt.Bool DARK_GUIS = add(new Opt.Bool("dark_guis", Tab.AESTHETIC, "screens", true, null));
-    public static final Opt.Choice REFILL_HIGHLIGHT = add(new Opt.Choice("refill_highlight", Tab.AESTHETIC, "screens", "red", "off",
-        List.of("off", "red", "orange", "purple", "white"), null));
+    // Refill highlight (D-40): a soft coloured background behind watched items in inventory screens
+    public static final Opt.Bool REFILL_ON = add(new Opt.Bool("refill_highlight", Tab.AESTHETIC, "refill", true, null));
+    public static final Opt.Choice REFILL_COLOUR = add(new Opt.Choice("refill_colour", Tab.AESTHETIC, "refill", "red", "red",
+        List.of("red", "orange", "purple", "white"), null));
+    public static final Opt.Multi REFILL_ITEMS = add(new Opt.Multi("refill_items", Tab.AESTHETIC, "refill", Set.of("totem"),
+        List.of("totem", "pearl", "crystal", "obsidian", "anchor", "glowstone", "gapple", "xp"), null));
 
     // ------------------------------------------------------------------ Models
     public static final Opt.Choice CRYSTAL_MODEL = add(new Opt.Choice("crystal_model", Tab.MODELS, "crystal", "pebble", "vanilla",

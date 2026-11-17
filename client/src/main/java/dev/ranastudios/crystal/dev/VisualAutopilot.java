@@ -12,6 +12,7 @@ import dev.ranastudios.crystal.practice.PracticeWorlds;
 import dev.ranastudios.crystal.practice.WorldMeta;
 import dev.ranastudios.crystal.practice.WorldStore;
 import dev.ranastudios.crystal.practice.WorldZip;
+import dev.ranastudios.crystal.render.model.CrystalModel;
 import dev.ranastudios.crystal.ui.CrystalOptionsScreen;
 import dev.ranastudios.crystal.ui.ResultsScreen;
 import net.minecraft.client.CameraType;
@@ -223,8 +224,88 @@ public final class VisualAutopilot {
                     boolean back = CrystalConfig.importCode(code) && CrystalConfig.i(Settings.SATURATION) == 25;
                     check("a settings code exported and imported gives the same settings back", back);
                     check("a bad code is refused and changes nothing", !CrystalConfig.importCode("CO1.nope") && CrystalConfig.i(Settings.SATURATION) == 25);
-                    mc.setScreen(new TitleScreen());
+                    // The Aesthetic preview must react to every setting: measured on its pixels
+                    CrystalOptionsScreen.showTab(Opt.Tab.AESTHETIC, "crystal");
+                    mc.setScreen(new CrystalOptionsScreen(new TitleScreen()));
+                    set(Settings.SATURATION, 100);
+                    step = 100;
+                    stepStart = now;
+                }
+            }
+            case 100 -> { if (t > 0.8) { capture(); next(now); } }
+            case 101 -> {
+                chromaA = previewChroma(mc);
+                shot("preview_sat100");
+                set(Settings.SATURATION, 0);
+                next(now);
+            }
+            case 102 -> { if (t > 0.5) { capture(); next(now); } }
+            case 103 -> {
+                chromaB = previewChroma(mc);
+                shot("preview_sat0");
+                check(String.format("the Aesthetic preview greys with the saturation setting (colour %.1f at 100%%, %.1f at 0%%)", chromaA, chromaB),
+                    chromaB < chromaA * 0.6);
+                set(Settings.SATURATION, 25);
+                set(Settings.ACCENT_CRYSTAL, "cyan");
+                set(Settings.RIM_LIGHT, "strong");
+                set(Settings.REFILL_ITEMS, java.util.Set.of("totem", "pearl", "crystal"));
+                set(Settings.DARK_GUIS, false);
+                next(now);
+            }
+            case 104 -> { if (t > 0.8) { shot("preview_changed"); next(now); } }
+            case 105 -> {
+                set(Settings.ACCENT_CRYSTAL, "purple");
+                set(Settings.RIM_LIGHT, "subtle");
+                set(Settings.REFILL_ITEMS, java.util.Set.of("totem"));
+                set(Settings.DARK_GUIS, true);
+                set(Settings.CRYSTAL_MODEL, "vanilla");
+                set(Settings.PEARL_MODEL, "vanilla");
+                set(Settings.BLOCK_FACE, "grid");
+                CrystalOptionsScreen.showTab(Opt.Tab.MODELS, "crystal");
+                mc.setScreen(new CrystalOptionsScreen(new TitleScreen()));
+                next(now);
+            }
+            case 106 -> { if (t > 0.8) { shot("models_vanilla_crystal"); CrystalOptionsScreen.showTab(Opt.Tab.MODELS, "pearl");
+                mc.setScreen(new CrystalOptionsScreen(new TitleScreen())); next(now); } }
+            case 107 -> { if (t > 0.8) { shot("models_vanilla_pearl"); CrystalOptionsScreen.showTab(Opt.Tab.MODELS, "blocks");
+                mc.setScreen(new CrystalOptionsScreen(new TitleScreen())); next(now); } }
+            case 108 -> {
+                if (t > 0.8) {
+                    shot("models_grid");
+                    set(Settings.CRYSTAL_MODEL, "pebble");
+                    set(Settings.PEARL_MODEL, "sphere");
+                    set(Settings.BLOCK_FACE, "bevel");
+                    CrystalOptionsScreen.showTab(Opt.Tab.MODELS, "crystal");
+                    mc.setScreen(new CrystalOptionsScreen(new TitleScreen()));
                     next(now);
+                }
+            }
+            case 109 -> {
+                if (t > 0.6) {
+                    // Moving a crystal slider makes the crystal Custom: no preset button stays lit
+                    CrystalModel.preset("prism").toCustom();
+                    CrystalConfig.set(Settings.CRYSTAL_SIZE, 120);
+                    next(now);
+                }
+            }
+            case 110 -> {
+                if (t > 0.5) {
+                    CrystalOptionsScreen screen = (CrystalOptionsScreen) mc.screen;
+                    check("a changed crystal is Custom and no preset button is lit (" + screen.litPresets() + " lit)",
+                        "custom".equals(CrystalConfig.s(Settings.CRYSTAL_MODEL)) && screen.litPresets() == 0);
+                    shot("models_custom");
+                    set(Settings.CRYSTAL_MODEL, "pebble");
+                    CrystalOptionsScreen.showTab(Opt.Tab.COMBAT, "crystal");
+                    mc.setScreen(new CrystalOptionsScreen(new TitleScreen()));
+                    next(now);
+                }
+            }
+            case 111 -> {
+                if (t > 0.8) {
+                    shot("combat_warning");
+                    mc.setScreen(new TitleScreen());
+                    step = 11;
+                    stepStart = now;
                     PracticeWorlds.play(world(), TitleScreen::new);
                 }
             }
@@ -565,9 +646,12 @@ public final class VisualAutopilot {
                 int panel = pixel((int) ((left + 90) * scale), (int) ((top + 4) * scale));
                 int luma = (ARGB.red(panel) + ARGB.green(panel) + ARGB.blue(panel)) / 3;
                 check("dark GUIs: the inventory panel is dark (" + luma + ")", luma < 60);
-                int edge = pixel((int) ((left + 8 - 1) * scale), (int) ((top + 142 - 1) * scale));
-                check(String.format("refill highlight: the empty kit slot is outlined red (%d, %d, %d)", ARGB.red(edge), ARGB.green(edge), ARGB.blue(edge)),
-                    ARGB.red(edge) > 180 && ARGB.green(edge) < 120);
+                // Hotbar slot 8 holds a totem in the Tier Test kit: its corner, behind the item, is tinted red
+                int bg = pixel((int) ((left + 8 + 8 * 18) * scale) + 1, (int) ((top + 142) * scale) + 1);
+                int plain = pixel((int) ((left + 8 + 2 * 18) * scale) + 1, (int) ((top + 142) * scale) + 1);
+                check(String.format("refill highlight: a totem's slot has a red background (%d, %d, %d; an unwatched slot %d, %d, %d)",
+                    ARGB.red(bg), ARGB.green(bg), ARGB.blue(bg), ARGB.red(plain), ARGB.green(plain), ARGB.blue(plain)),
+                    ARGB.red(bg) > ARGB.green(bg) + 25 && Math.abs(ARGB.red(plain) - ARGB.green(plain)) < 12);
                 shot("inventory_dark");
                 set(Settings.DARK_GUIS, false);
                 sampleA = luma;
@@ -629,6 +713,22 @@ public final class VisualAutopilot {
             }
             default -> finish(mc);
         }
+    }
+
+    /** Mean chroma over the Options preview, on the captured frame. */
+    private static double previewChroma(Minecraft mc) {
+        int[] r = ((CrystalOptionsScreen) mc.screen).previewRect();
+        double scale = mc.getWindow().getGuiScale();
+        double sum = 0;
+        int n = 0;
+        for (int y = r[1] + 2; y < r[1] + r[3] - 2; y += 2) {
+            for (int x = r[0] + 2; x < r[0] + r[2] - 2; x += 2) {
+                int c = pixel((int) (x * scale), (int) (y * scale));
+                sum += Math.max(ARGB.red(c), Math.max(ARGB.green(c), ARGB.blue(c))) - Math.min(ARGB.red(c), Math.min(ARGB.green(c), ARGB.blue(c)));
+                n++;
+            }
+        }
+        return sum / Math.max(1, n);
     }
 
     private static int particles(Minecraft mc) {

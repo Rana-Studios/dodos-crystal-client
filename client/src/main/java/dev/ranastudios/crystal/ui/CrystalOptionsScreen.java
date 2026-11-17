@@ -68,6 +68,8 @@ public final class CrystalOptionsScreen extends Screen {
     }
 
     private final List<Row> rows = new ArrayList<>();
+    /** The crystal preset bar; which one is lit is worked out every frame (none when Custom). */
+    private final List<CButton> presetButtons = new ArrayList<>();
     private int contentH;
     private double scroll;
     // Where rows and the preview go inside the content area
@@ -106,6 +108,7 @@ public final class CrystalOptionsScreen extends Screen {
         cw = px + pw - PAD - cx;
         ch = py + ph - PAD - cy;
 
+        presetButtons.clear();
         String keep = search == null ? "" : search.getValue();
         // Header: search, then the code and reset buttons at the right
         Component resetLabel = Component.translatable("crystal.options.reset_tab");
@@ -149,8 +152,8 @@ public final class CrystalOptionsScreen extends Screen {
                 for (int i = 0; i < CRYSTAL_PRESETS.size(); i++) {
                     String preset = CRYSTAL_PRESETS.get(i);
                     int bx = cx + 74 + (i % cols) * (bw + 3), byy = cy + (i / cols) * 19;
-                    addRenderableWidget(new CButton(bx, byy, bw, 16, Component.translatable("crystal.options.crystal_model." + preset),
-                        b -> CrystalConfig.set(Settings.CRYSTAL_MODEL, preset)).selected(preset.equals(CrystalConfig.s(Settings.CRYSTAL_MODEL))));
+                    presetButtons.add(addRenderableWidget(new CButton(bx, byy, bw, 16, Component.translatable("crystal.options.crystal_model." + preset),
+                        b -> CrystalConfig.set(Settings.CRYSTAL_MODEL, preset))));
                 }
             }
         }
@@ -206,8 +209,9 @@ public final class CrystalOptionsScreen extends Screen {
             rowsX = previewX + previewW + 8;
             rowsW = cx + cw - rowsX;
         } else if (preview) {
-            previewW = Math.min(200, cw / 2 - 8);
-            previewH = Math.min(previewW, ch);
+            // As big as fits while the settings column keeps room for whole labels
+            previewW = Math.clamp(cw - 150, 120, 220);
+            previewH = Math.min(previewW + (tab == Opt.Tab.AESTHETIC ? STRIP : 0), ch);
             previewX = cx + cw - previewW;
             previewY = cy;
             rowsW = cw - previewW - 12;
@@ -252,6 +256,9 @@ public final class CrystalOptionsScreen extends Screen {
                 }
             }
             int h = o instanceof Opt.Multi m ? multiHeight(m, rowsW) : stacked() && !(o instanceof Opt.Bool) ? STACKED : ROW;
+            if (o == Settings.FAST_CRYSTAL) {
+                h += 11;
+            }
             rows.add(new Row(o, null, y, h));
             y += h;
         }
@@ -389,7 +396,7 @@ public final class CrystalOptionsScreen extends Screen {
             return false;
         }
         Opt<?> o = r.opt();
-        if (o.later() != null) {
+        if (o.later() != null || blocked(o)) {
             return true;
         }
         int top = rowTop(r);
@@ -588,6 +595,10 @@ public final class CrystalOptionsScreen extends Screen {
         float p = (float) open.position();
         int lift = Math.round((1f - p) * 30f);
 
+        String model = CrystalConfig.s(Settings.CRYSTAL_MODEL);
+        for (int i = 0; i < presetButtons.size(); i++) {
+            presetButtons.get(i).selected(CRYSTAL_PRESETS.get(i).equals(model));
+        }
         var pose = g.pose();
         pose.pushMatrix();
         pose.translate(0, lift);
@@ -635,6 +646,11 @@ public final class CrystalOptionsScreen extends Screen {
         tooltip(g, mx, my);
     }
 
+    /** Colour and items of the refill highlight only matter while it is on. */
+    private static boolean blocked(Opt<?> o) {
+        return (o == Settings.REFILL_COLOUR || o == Settings.REFILL_ITEMS) && !CrystalConfig.on(Settings.REFILL_ON);
+    }
+
     private void renderRow(GuiGraphics g, Row r, int top, int mx, int my) {
         Opt<?> o = r.opt();
         boolean later = o.later() != null;
@@ -676,6 +692,14 @@ public final class CrystalOptionsScreen extends Screen {
             case Opt.Choice c -> choice(g, c, x, ct, w, mx, my);
             case Opt.Key k -> key(g, k, stacked() ? x : x + w - 80, ct + 3, stacked() ? w : 80);
             case Opt.Multi m -> chips(g, m, top);
+        }
+        if (o == Settings.FAST_CRYSTAL) {
+            g.drawString(font, font.plainSubstrByWidth(Component.translatable("crystal.options.fast_crystal.warning").getString(), rowsW - 16),
+                lx, top + ROW - 2, Style.DANGER, false);
+        }
+        if (blocked(o)) {
+            // Dimmed: the panel colour laid over the row
+            g.fill(rowsX - 2, top, rowsX + rowsW + 2, top + r.h(), 0xB0141419);
         }
     }
 
@@ -730,7 +754,7 @@ public final class CrystalOptionsScreen extends Screen {
                 Style.box(g, bx, top + 3, sw - 2, 16, sel ? Style.ACCENT_SOFT : Style.CARD, sel ? Style.ACCENT : Style.BORDER);
                 String t = Component.translatable(c.label() + "." + o).getString();
                 g.drawString(font, t, bx + (sw - 2 - font.width(t)) / 2, top + 7, sel ? Style.TEXT : Style.TEXT_DIM, false);
-                if (c.options() == Settings.COLOURS || c == Settings.REFILL_HIGHLIGHT) {
+                if (c.options() == Settings.COLOURS || c == Settings.REFILL_COLOUR) {
                     swatch(g, bx + 3, top + 7, o);
                 }
             }
@@ -804,6 +828,15 @@ public final class CrystalOptionsScreen extends Screen {
             g.drawString(font, hint, previewX + (previewW - font.width(hint)) / 2, previewY + previewH / 2 - 4, Style.TEXT_FAINT, false);
             return;
         }
+        boolean aesthetic = tab == Opt.Tab.AESTHETIC;
+        // Aesthetic: the 3D scene over a sky, and an inventory strip under it for Dark GUIs and Refill highlight
+        int sceneH = aesthetic ? previewH - STRIP : previewH;
+        if (aesthetic) {
+            g.fillGradient(previewX + 1, previewY + 1, previewX + previewW - 1, previewY + sceneH,
+                Grade.previewColour(0xFF6F9EF5), Grade.previewColour(0xFFC4DAFF));
+            int slots = Math.min(STRIP_ITEMS.size(), (previewW - 6) / 18);
+            inventoryStrip(g, previewX + (previewW - slots * 18) / 2, previewY + sceneH + 5, slots);
+        }
         PreviewRenderer.Scene scene = switch (tab) {
             case MODELS -> switch (modelItem) {
                 case "anchor" -> PreviewRenderer.Scene.ANCHOR;
@@ -816,14 +849,41 @@ public final class CrystalOptionsScreen extends Screen {
         if (!rotating) {
             yaw += 0.25f;
         }
-        float scale = previewW / (scene == PreviewRenderer.Scene.AESTHETIC ? 4.2f : 3.2f);
+        float scale = previewW / (scene == PreviewRenderer.Scene.AESTHETIC ? 3.4f : 3.2f);
         g.guiRenderState.submitPicturesInPictureState(new PreviewRenderer.State(scene, yaw, pitch,
-            previewX + 1, previewY + 1, previewX + previewW - 1, previewY + previewH - 1, scale, g.scissorStack.peek()));
+            previewX + 1, previewY + 1, previewX + previewW - 1, previewY + sceneH - 1, scale, g.scissorStack.peek()));
         String hint = Component.translatable("crystal.options.preview_drag").getString();
-        g.drawString(font, hint, previewX + 4, previewY + previewH - 11, Style.TEXT_FAINT, false);
+        g.drawString(font, hint, previewX + 4, aesthetic ? previewY + 4 : previewY + sceneH - 11, aesthetic ? 0xAA20242C : Style.TEXT_FAINT, false);
         if (!Grade.wanted() && tab == Opt.Tab.AESTHETIC) {
             String off = Component.translatable("crystal.options.desaturation_off").getString();
             g.drawString(font, off, previewX + 4, previewY + 4, Style.TEXT_FAINT, false);
+        }
+    }
+
+    /** Height of the inventory strip under the Aesthetic scene. */
+    private static final int STRIP = 30;
+    private static final net.minecraft.resources.Identifier INVENTORY = net.minecraft.resources.Identifier.withDefaultNamespace("textures/gui/container/inventory.png");
+    private static final List<net.minecraft.world.item.ItemStack> STRIP_ITEMS = List.of(
+        new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.NETHERITE_SWORD),
+        new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ENDER_PEARL, 16),
+        new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OBSIDIAN, 64),
+        new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.END_CRYSTAL, 64),
+        new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLDEN_APPLE, 64),
+        new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.RESPAWN_ANCHOR, 64),
+        new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GLOWSTONE, 64),
+        new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TOTEM_OF_UNDYING),
+        new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.EXPERIENCE_BOTTLE, 64));
+
+    /** A row of vanilla's inventory, drawn exactly as inventory screens are: dark or not, with the refill backgrounds. */
+    private void inventoryStrip(GuiGraphics g, int x, int y, int slots) {
+        g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, INVENTORY, x - 1, y - 1, 7f, 141f, slots * 18 + 1, 20, 256, 256);
+        // Vanilla's right edge, so a shortened strip still has its border
+        g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, INVENTORY, x + slots * 18, y - 1, 169f, 141f, 1, 20, 256, 256);
+        for (int i = 0; i < slots; i++) {
+            int sx = x + 1 + i * 18;
+            RefillHighlight.slot(g, sx, y + 1, STRIP_ITEMS.get(i));
+            g.renderItem(STRIP_ITEMS.get(i), sx, y + 1);
+            g.renderItemDecorations(font, STRIP_ITEMS.get(i), sx, y + 1);
         }
     }
 
@@ -874,6 +934,17 @@ public final class CrystalOptionsScreen extends Screen {
     }
 
     // ------------------------------------------------------------------ for the self test
+
+    /** The 3D scene's rectangle {x, y, w, h} in GUI units (self test). */
+    public int[] previewRect() {
+        int sceneH = tab == Opt.Tab.AESTHETIC ? previewH - STRIP : previewH;
+        return new int[]{previewX + 1, previewY + 1, previewW - 2, sceneH - 2};
+    }
+
+    /** How many crystal preset buttons are lit (self test). */
+    public int litPresets() {
+        return (int) presetButtons.stream().filter(CButton::isSelected).count();
+    }
 
     public static void showTab(Opt.Tab t, String item) {
         tab = t;

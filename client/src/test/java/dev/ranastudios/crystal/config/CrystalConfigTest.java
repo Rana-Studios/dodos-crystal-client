@@ -51,7 +51,9 @@ class CrystalConfigTest {
         assertEquals("purple", CrystalConfig.s(Settings.ACCENT_CRYSTAL));
         assertEquals("orange", CrystalConfig.s(Settings.ACCENT_ANCHOR));
         assertEquals("pebble", CrystalConfig.s(Settings.CRYSTAL_MODEL));
-        assertEquals(Set.of("totem", "crystal", "obsidian", "anchor", "glowstone", "pearl", "gapple"), CrystalConfig.get(Settings.HIGHLIGHTED));
+        assertTrue(CrystalConfig.on(Settings.REFILL_ON));
+        assertEquals("red", CrystalConfig.s(Settings.REFILL_COLOUR));
+        assertEquals(Set.of("totem"), CrystalConfig.get(Settings.REFILL_ITEMS), "only totems by default, so the highlight stands out (D-40)");
         assertEquals("off", CrystalConfig.s(Settings.OWN_EXPLOSION_FLASH));
         for (Opt.Bool b : List.of(Settings.CRYSTAL_OPT, Settings.ANCHOR_OPT, Settings.TOTEM_OPT, Settings.PEARL_OPT, Settings.FOOD_OPT)) {
             assertTrue(CrystalConfig.on(b), b.id() + " on by default (D-03)");
@@ -91,11 +93,11 @@ class CrystalConfigTest {
         JsonObject values = JsonParser.parseString(Files.readString(file)).getAsJsonObject().getAsJsonObject("values");
         assertEquals(Set.of("saturation"), values.keySet(), "a setting back at its default is not stored");
 
-        Files.writeString(file, "{\"version\":1,\"values\":{\"saturation\":250,\"nope\":true,\"tint\":7,\"highlighted\":[\"totem\",\"banana\"]}}");
+        Files.writeString(file, "{\"version\":1,\"values\":{\"saturation\":250,\"nope\":true,\"tint\":7,\"refill_items\":[\"pearl\",\"banana\"],\"highlighted\":[\"totem\"]}}");
         CrystalConfig.load(file, v -> {});
         assertEquals(100, CrystalConfig.i(Settings.SATURATION));
         assertEquals("neutral", CrystalConfig.s(Settings.TINT));
-        assertEquals(Set.of("totem"), CrystalConfig.get(Settings.HIGHLIGHTED));
+        assertEquals(Set.of("pearl"), CrystalConfig.get(Settings.REFILL_ITEMS), "unknown items dropped");
     }
 
     @Test

@@ -1,0 +1,710 @@
+# Crystal Client — Design Doc v0.11
+
+Nov 17, 2026 · Edoardo Buccilli
+
+v0.11 = v0.10 after Edo played M5: the Aesthetic preview shows every
+setting, the crystal PvP items always keep their colour (no setting), Refill
+highlight colours the items you refill instead of marking missing ones, and
+the Models previews show true vanilla (Nov 17). Every change is listed in the
+changelog at the end and reasoned in `DECISIONS.md`.
+
+## Overview
+
+Crystal Client (CC) is a Fabric client for crystal PvP that looks like plain vanilla until crystal mode is switched on. With crystal mode on it becomes a full practice platform: drill worlds that run as normal singleplayer worlds, native kits, an upgraded server list and a low-saturation look where everything crystal-related stands out.
+
+- **Target:** Minecraft 1.21.11, Fabric, Java 21, Mojang mappings
+- **Two modes:** crystal mode off = no trace of CC; crystal mode on = the full CC experience
+- **Main pieces:** Practice, Kits, drill HUD + results, Multiplayer, Crystal Options, visuals/models, bundled optimization mods
+- **Server side:** drills run inside the client on the singleplayer server. Only Custom worlds run as a local Paper server with CrystalCore, which also handles kit loading on remote servers
+- **Install:** one jar in `mods/`. Mod set changes use a fast restart before the window opens (see Bundled mods)
+
+## Crystal mode toggle
+
+Crystal mode is switched with the crystal button or the RShift hotkey (rebindable). The crystal button replaces the language button on the title screen in both modes; language settings stay reachable in Options → Language. Both only work on the title screen.
+
+**Animation**
+
+- Off to on: the vanilla buttons slide up and fade out, the Crystal menu (Practice / Multiplayer / Mods) slides in from below; the panorama blurs slightly and fades to grayscale.
+- The bottom row (Options, Quit, Accessibility) and the copyright line are in both modes and stay still.
+- On to off: the exact reverse.
+- Spring: stiffness 300, damping 35 (just past critical): no bounce, settles in ~490 ms. Damping 30 overshot by 0.4%.
+- Driven by frame delta time, not ticks; a frame hitch longer than 100 ms counts as 100 ms. Interruptible: the hotkey mid-animation reverses from the current position. Buttons ignore clicks while moving.
+- Both button sets render in the vanilla title screen with a y offset, so there is no screen switch and no flicker. Any button another mod adds to the title screen belongs to the vanilla set.
+- Panorama: CC's own panorama shader does the blur (16-tap disk on the cube map, ~4 px at 1080p) and the grayscale in one pass, both following the spring. With crystal mode fully off the vanilla panorama shader is used untouched.
+- Toggling is instant with no resource reload, because all visual changes happen at render level.
+
+**Off = no trace of CC.** CC only hides; turning it back on restores everything. Crystal mode never touches vanilla files. With crystal mode off, CC does not register the `crystal:bridge` channel, so servers can't see it either. The one exception is the crystal button on the title screen (D-08): without it, new players have no visible way in.
+
+| Area | On | Off |
+| --- | --- | --- |
+| Title screen | Practice / Multiplayer / Mods + shared bottom row, crystal button | vanilla, crystal button instead of the language button |
+| Worlds | .crystal/worlds | vanilla saves/ |
+| Server list | .crystal/servers.json | vanilla servers.dat |
+| Esc menu | Kits / Drill / Invite Friends | Feedback / Bugs / LAN |
+| Options | + Crystal Options | vanilla |
+| Aesthetic, dark GUIs | on | off |
+| Crystal keybinds | active | removed from the Controls list |
+| `crystal:bridge` channel | registered, hello sent to CrystalCore servers | not registered |
+
+The toggle hotkey is not a vanilla keybind: it lives in CC's own config and is rebound in Crystal Options, so it never appears in Controls.
+
+**Startup:** CC remembers the last state in `.crystal/mode.json`. New installs start with crystal mode off.
+
+## Practice
+
+Every practice world is a normal singleplayer world; the drills run inside the client on Minecraft's integrated server. Only Custom worlds run as a local Paper server, so they can take any Paper plugin.
+
+### Architecture
+
+1. **Crystal Client (Fabric):** UI, world manager and the drills. Drill logic runs server-side on the integrated server: drill lifecycle (setup, countdown, running, results, reset), kits, arena reset, dummies, stats.
+2. **Drills:** one class per preset inside the client, each with a settings schema that the Create world screen is generated from.
+
+### Drill framework (M1)
+
+- **Lifecycle** (DrillManager, integrated server thread): waiting → 3-2-1 countdown (60 ticks) → running → results. Restart (Esc → Drill) resets the arena and counts down again. During the countdown the player can't place, use, hit or break anything (refused on the client before anything is sent, and again on the server), and the arena is reset once more at "go" (D-33). A drill starts on the first server tick that has a player: Fabric's join event fires before the player is in the player list.
+- **Only the drill ends a run:** a run's `tick` returns true when it is over, then reports a 0–100 score.
+- **Arenas are built from code** (D-11), at origin (0, 100, 0), well above the void preset's stone platform at y 64. Reset clears the arena's box plus headroom (blocks and every non-player entity) and places every block again in one tick, without neighbour updates or drops.
+- **Settings** are a schema per drill: whole numbers with min/max/step, on/off, choices. Values read from crystal.json are always clamped to the schema, so a hand-edited file can't break a drill.
+- **Threads:** the client and the integrated server only talk through PracticeSession: an immutable snapshot of the world's drill and settings one way, a queue of events (a finished run's score) the other. Commands from screens (restart) are posted with `server.execute`.
+- **HUD and results:** the server publishes the HUD fields 10 times a second and posts the finished run (score and stats) as an event; the client draws the HUD and opens the results screen. Drills can ask for the player to be protected: no damage and no knockback, from any source, for the whole drill.
+- **Clicks:** fresh attack and use presses are counted on the client while a drill runs (held-down repeats and hotbar keys don't count) and read by the drill on the integrated server.
+- **Dev test drill** "Stand Still" (stand on the centre block; score = share of time there) exists only in development builds.
+3. **CrystalCore (Paper plugin):** only for Custom worlds and remote servers: kit loading (with server-side validation) and the Bridge. No drill logic.
+
+### World on disk
+
+```
+.crystal/
+  mode.json                      crystal mode on/off, toggle key
+  worlds/<worldId>/
+    crystal.json                 name, ruleset, preset, settings, created, lastPlayed, playtimeMs,
+                                 bestScore, recentScores (last 10), pinned, order, friendsAllowed
+    level.dat, region/, ...      normal singleplayer save
+  custom/<worldId>/              Custom worlds only
+    crystal.json
+    server.properties
+    plugins/                     CrystalCore + SimpleWarps + user plugins
+    world/
+  runtime/paper-1.21.11.jar      shared, only used by Custom worlds
+  tmp/                           fast-restart argfiles, deleted within a second
+```
+
+A world is just a folder, so it can be exported as a .zip and shared.
+
+### Loading
+
+- **Normal worlds:** load like vanilla singleplayer: vanilla's The Void flat preset, survival, normal difficulty, commands on, no mob spawning, no day or weather cycle, respawn radius 0. Spawn chunks no longer exist in 1.21.11. No ports, no extra process.
+- **Leaving** a practice world returns to the Practice list, not the title screen.
+- **Pause:** opening the Esc menu pauses the game and freezes the drill timer.
+- **Simulated ping:** client-side slider (0 to 150 ms) so practice feels like a real server.
+- **Saving:** practice worlds turn Minecraft's sync chunk writes off (on by default on Windows: every chunk is flushed to disk one by one, which takes tens of seconds on a hard drive). Risk: a power cut or OS crash right after a save can lose the last seconds of that world; a game crash can't. Vanilla worlds keep the user's setting (D-09).
+
+### Custom worlds (Paper)
+
+- **Pre-warm:** start booting when a Custom world is selected in the list, not when Play is clicked (Paper takes 5 to 15 s to boot).
+- **Fast boot:** void world, spawn chunks off, low view distance, about 1.5 GB -Xmx.
+- **Ready:** the client polls the server list ping until it answers, then joins automatically.
+- **Ports:** pick a free port, bind to 127.0.0.1 by default. Invite Friends rebinds to the LAN (see Invite Friends).
+- **Shutdown:** on disconnect, save and stop via stdin; kill after a 10 s timeout. PID lock file per world cleans up orphaned servers on next launch; JVM shutdown hook as backup.
+
+### Invite Friends
+
+LAN only (same network). No tunnel or relay in v1.
+
+- Normal worlds: vanilla Open to LAN.
+- Custom worlds: the Paper server restarts bound to the LAN address instead of 127.0.0.1.
+- Windows asks once to allow Java through the firewall the first time. The Invite Friends dialog says so before it happens, so the prompt isn't a surprise.
+
+### Rulesets
+
+The ruleset (Vanilla / Delve) is a property of the world, applied by the client's rules module; Custom worlds get the matching rules plugin (CrystalRules-Vanilla / CrystalRules-Delve). The Minecraft CPVP and Delve CPVP tabs filter the world list and set the default ruleset when creating a world. Drills do not care which ruleset is loaded.
+
+M1 stores the ruleset; M2 builds the Delve rules (D-14).
+
+**Vanilla** changes nothing.
+
+**Delve** is Delve: Aetherium's combat (GDD §12) on Minecraft's 20 health: every Delve number divided by 5. Its source of truth is what runs on the live delvepvp server (D-10): the `crystal-combat` and `crystal-optimizer` plugins in `Edo1811/delve-pvp-mc`, with the live config files in that repo's `server/plugins/`, and the plugins' built-in defaults for every setting a live file leaves out.
+
+| Area | Delve rule (live, checked against the plugin code in M2) |
+| --- | --- |
+| Crystal damage | Dealt by the rules, not the explosion: 13 at ≤ 0.5 blocks from the player's feet, linear to 0 at 6 blocks, × cover (share of 45 points on the body with a clear line to the crystal). Then one push of 0.45 blocks/tick × falloff × cover, away from the blast. The explosion (power 6, no fire) only breaks blocks and hits non-player entities, so crystals still chain. |
+| Anchor damage | One blow per charge: 16.8 each at ≤ 1 block, linear to 0 at 8, × cover; one push. With no invulnerability, every lethal blow pops a totem. |
+| Anchor charges | Up to 16, one glowstone per right-click. A right-click with anything else, or with glowstone on a full anchor, detonates it. Sneaking with an item in hand does the vanilla thing (places the item). Detonates in the Nether too. The block itself always shows charge 0; the charge is drawn with the live server's texture for its count (anchor_00 to anchor_16), on all six faces. |
+| Anchor blocks | Up to 6 of the explosions break blocks (power 5). The crater keeps only blocks within 0.7 × the furthest block the explosion reached; obsidian and crying obsidian also break in a 3×3×3 cube one layer below the anchor. Nothing drops. |
+| Armour | Each piece gives its set's share times its slot: netherite 68%, diamond 56%, iron 40%, copper 24%, leather 12%; chestplate 40%, leggings 30%, helmet 15%, boots 15%; capped at 95%. Applies to all damage, fall and lava included. **Enchantments, Resistance, Absorption and shield blocking do nothing**: Protection IV, Blast Protection IV and an enchanted gapple's Resistance give no protection in Delve. |
+| Melee | Swords: damage × the charge the swing started at; nothing at all below 20% charge. Wood 0.8 / 0.70 s, stone 1.0 / 0.68 s, copper 1.3 / 0.62 s, iron 1.6 / 0.58 s, diamond 1.8 / 0.55 s, netherite 2.2 / 0.50 s (damage / cooldown). Every other item (axe, mace) hits for 0.4 × charge. Sharpness and crits add nothing. Sweep hits keep vanilla's sweep damage, then armour. |
+| Invulnerability | None, for every living entity: melee, sweep, projectile and explosion hits always land. Environmental damage (lava, fire, fall…) has its own 10-tick window between hits. |
+| Totems | Totems and anchors stack to 16. A pop gives no Absorption; a tick later Regeneration and Fire Resistance are removed and the player is left at 6 health with 3 s of Fire Resistance (Delve's Ward Stone). A pop therefore also wipes a gapple's effects. |
+| Crystals | 3-tick (0.15 s) placement cooldown. |
+| Gapples | Replace vanilla's eating: Absorption removed, food and saturation to at least 20, exhaustion 0. Golden: Regeneration II 5 s. Enchanted: Regeneration II 20 s, Fire Resistance 5 min, Resistance I 5 min (the Resistance does nothing, see Armour). |
+| Air knockback | A melee or sweep hit on a player in the air: next tick the player rises at least 0.4 (max 0.8) and is pushed away at least 0.3 (max 0.6). Not on explosions. |
+
+**Dead live settings.** Three things in the live config do nothing, confirmed in the code: `totem-grace-ticks` (read, then ignored with a warning), the anchor `damage-multiplier` (only touches Minecraft's own anchor damage, which Delve never lets through) and the whole `anchor.display` block (the floating number was replaced by the textures). A separate PR in delve-pvp-mc removes them.
+
+**How CC applies it.** Only in Delve practice worlds, on the integrated server; Minecraft CPVP worlds, vanilla worlds and remote servers are untouched (the self test checks a Minecraft CPVP world too). Bukkit's damage causes map to Minecraft's: melee = player and mob attacks, stings and mace smashes; projectile = the projectile damage tag; explosion = the explosion tag; everything else is environmental. Anchor charges are saved with the level (a Fabric attachment), since the block only stores 4. One deliberate difference from live: live only handles main-hand clicks on anchors, so off-hand glowstone falls through to vanilla's 4-charge anchor; CC treats both hands the same.
+
+**Delve rules apply to players only** (armour, melee, blasts), exactly as live. Drill dummies must therefore be fake players, not mobs, or they would take vanilla damage in Delve worlds (D-16).
+
+**One set of numbers.** Every Delve number lives in `client/src/main/resources/crystal/delve-rules.json`. `tools/sync_delve_rules.py` downloads the live configs, the plugins' default configs, `DelveCombat.java` and `CrystalCombatPlugin.java` (some numbers only exist in code) and the 17 anchor textures from delve-pvp-mc. `DelveRulesMatchTest` fails if any CC number differs. It catches a change only after the script has run: run it at the start of every milestone (D-15). A build that downloads from GitHub every time would break whenever there is no network.
+
+**Kits under Delve** follow the live server's kit rules, not shrunk vanilla kits: see Kits § Delve kits (D-25).
+
+### Presets
+
+| Drill | What you do | Metrics |
+| --- | --- | --- |
+| Obi Cycle | obsidian, crystal, break, on a loop (built in M3, see below) | cycles/s, misses, consistency |
+| Freeplay | dummy with configurable armor, totems, movement | DPS, pops, time to kill |
+| Anchor Drill | place, charge, detonate | time per anchor, misfires |
+| Safe Anchor | anchor with glowstone cover | success %, self-damage |
+| Refill | get popped twice, put a totem back in offhand and hotbar | refill time, wrong slots |
+| D-Tap | hit a dummy up, place obsidian below it, double crystal | taps/s, misses |
+| Hit-Crystal | like D-Tap with a free crystal count; combos over several obsidians while the dummy is airborne (T-Tap) | combo time, crystals per combo, success % |
+| AI Combat | full fight against a bot | win/loss, pops, duration |
+| Custom | Paper server world, no drill | none |
+
+### AI Combat
+
+- Custom-built fake player on the integrated server, so totems, armor, crystal damage and knockback behave like vanilla. The bot gets a kit like the player.
+- **v1: Dummy+ only.** Moves, re-totems, places crystals at a fixed rate.
+- **v2:** difficulty presets LT5 to HT1, each defining reaction time, CPS, crystal speed, aim smoothing, re-totem delay and pearl/anchor use; Custom opens the sliders. Behavior tree: approach, crystal/anchor in range, retreat and re-totem when low, pearl when in danger.
+
+### UI
+
+Practice screens use CC's final style (D-12): dark panels (`#141419`), cards `#1C1C24`, purple accent `#9B5CFF` for selection, pins, best-score bars and the primary button, red `#E5484D` only for destructive actions, white text.
+
+- **World list:** one tab per ruleset (Minecraft CPVP, Delve CPVP). Cards in two columns (one on narrow windows): pinned worlds first in their own order, then by last played, never-played last. Each card: preset icon, name, preset, then best score · playtime · last played, a purple bar along the bottom as long as the best score, and a pin marker in its top-right corner. Pinned cards can be dragged into any order; unpinned ones follow last played.
+- **Card actions:** Play (also double-click or Enter), Edit, Duplicate, Export, Folder, Kits (opens the Kits screen; no world has to be selected), Delete (also the Delete key). Plus Create and Import.
+- **Delete** moves the world folder to the Recycle Bin / Trash after a confirm (D-13). Minecraft runs headless, so CC asks the OS shell (PowerShell, Finder, `gio trash`), passing the path through an environment variable, never in the command text.
+- **Duplicate** copies the folder as "name (copy)", unpinned and with no scores.
+- **Export / Import:** a .zip of the world folder through the system file dialog; Import also accepts a .zip dropped onto the list. An imported world keeps its name and settings but not someone else's scores or playtime. Every zip entry is checked before anything is written: no `..`, absolute, drive-letter or backslash paths, at most 20 000 files and 512 MB actually unpacked, exactly one crystal.json at the root or inside one top folder. A failed import leaves nothing behind.
+- **Create world:** Name, Ruleset, Preset (card grid; presets not built yet are greyed), settings (generated from the drill's schema), Advanced (friends allowed; RAM, port and SimpleWarps toggle on Custom worlds only, M7). Create opens the new world straight away, like vanilla.
+- **Edit:** the same screen; an existing world keeps its preset.
+
+## Kits
+
+Kits are a native CC feature, stored on the client. Built in M4.
+
+**Where they show up**
+
+- Esc menu (crystal mode): Give Feedback becomes **Kits**, Report Bugs becomes **Drill**, Open to LAN becomes **Invite Friends** (greyed until M7). Drill opens a panel with the drill's settings and Restart; changed settings are saved to the world and the run restarts with them. Outside practice worlds Drill is greyed.
+- The practice world list: **Kits**, always enabled, opens on the tab of the list.
+- Hotkey: load selected kit (unbound by default, under Crystal Client in Controls).
+
+**Kits screen**
+
+- Two tabs like the world list: Minecraft CPVP kits and Delve CPVP kits. In a world it opens on the tab that loads there.
+- Grid of cards. Each card: name, a "default" tag on default kits, the armour row and the offhand, the totem count, the hotbar. Hovering an item shows its tooltip.
+- **The selected kit** of the tab has a purple **SELECTED** tag, a purple-tinted card and border, and a purple bar (D-31).
+- Hovering a card shows **Edit** and **⋯** (the same menu as right click) in its top-right corner.
+- Left click selects the kit; in a world where it can load, it also loads. The screen stays open; the status line says what happened ("Selected Tier Test: it loads on every drill reset", "Loaded Tier Test", "Kit refused: ..."). With nothing to report, that line explains how the screen works.
+- Right click: Edit, Rename, Duplicate, Copy code, Reset (default kits only, with a confirm), Delete (to the Recycle Bin, with a confirm).
+- A + card creates a new kit in the open tab.
+- Bottom row: Replace / Refill, Paste code, Done. Restore default kits is in Crystal Options, General (D-37).
+- Status line: "Loaded Tier Test", "Kit refused: ..." with the server's reason; hovering a kit that can't load here says why.
+
+**Editing**
+
+- Left: the kit as an inventory (armour and offhand, three rows, the hotbar). Right: a creative-style item picker with search. Below the inventory: the selected item's count, its enchantments (click to raise, right-click to lower, shift-click to go past vanilla's maximum) and its potion.
+- Click an item, then a slot; shift-click puts it in the first free slot. Click a filled slot to select it, drag it to move it, right-click to clear it, scroll over it for the count (shift: 16 at a time). Ctrl+S saves.
+- Capture: the current inventory becomes the kit (in a world).
+- **Minecraft CPVP kits take anything** (D-26): any item, any enchantment at any level up to 255, counts up to 99 (Minecraft's own limit for a stack in a file).
+- **Delve kits** must pass the live rules before they save; the picker only offers Delve items and the panel has no enchantments or potions.
+- On the title screen (no world loaded) Minecraft has no item tags: the picker lists every item in registry order instead of creative order, and every enchantment counts as fitting. Items are written by hand there (id, count, enchantments, potion, damage); any other item data a kit already had is kept.
+
+**Share codes**
+
+`CK1.` + base64url(deflated kit JSON): one line; a full kit is about 1 to 2 KB. Copy code puts it on the clipboard; Paste code adds the kit to its own tab. Pasting checks size only (at most 48 000 characters, 256 KB unpacked, 8 KB per item), so a code can't hold a kit big enough to hurt the game; a pasted Delve kit must also pass the Delve rules. Whether the items are legal on a server is the server's call when the kit is loaded.
+
+**Loading**
+
+- **Replace** (default): inventory, armour and offhand fully replaced.
+- **Refill**: a slot is only touched when it's empty (the kit item goes in) or holds the same item (topped up to the kit's count). Nothing you put there is overwritten.
+- **Where** (D-29): any world on this computer (practice worlds and any singleplayer world, survival included), straight onto the integrated server. On a server only through CrystalCore. Minecraft CPVP kits load in Minecraft worlds, Delve kits in Delve worlds; on a server, Delve kits only where CrystalCore allows the delve rule set.
+- **Selected kit** (D-31): each ruleset has one, Tier Test for Minecraft CPVP and the Delve kit for Delve until the player picks another. It loads (Replace) on every drill reset in every practice world of that ruleset, and with the hotkey. Loading a kit selects it. Obi Cycle refills obsidian and crystals in the kit's own slots (a kit without them still gets them, in the first free hotbar slot).
+- **Mid-drill:** loading a kit doesn't restart the drill (Edo). The drill follows the new kit: Obi Cycle refills the new kit's obsidian and crystal slots, and the next reset loads it.
+- In practice worlds advancement and recipe pop-ups are hidden and advancement chat messages are off: kits hand out netherite and elytras, and the pop-ups would cover the drill HUD (D-30).
+
+**Under the hood**
+
+- Kits live in .crystal/kits/\*.json (one file per kit, written through a temp file), shared by all worlds; .crystal/kits/state.json remembers the last kit and Replace/Refill. Default kits are written on first run.
+- Each item is stored in Minecraft's own ItemStack JSON (`{"id", "count", "components"}`), so CC reads it with Minecraft's codec and the rule checks and CrystalCore read the same shape without Minecraft (D-27).
+
+**Server-side validation (CrystalCore)**
+
+The server never trusts the items a client sends: a modified client could otherwise send any item it likes. Every `kit.load` is checked before anything is given, and the whole kit is refused if one item fails:
+
+1. **Vanilla-legal:** real items; stacks of 1 up to the item's max stack; enchantments that exist, at most vanilla's level, on items vanilla allows them on, no two that can't go together; only vanilla potion types, only on potion items; no item data beyond enchantments, a plain potion and damage (no custom names: text components can carry click events).
+2. **Server rules:** `kit-rules` in CrystalCore's config.yml lists the rule sets it allows; the kit must pass at least one. any (vanilla-legal), tt (at most 14 totems, 24 rockets, 64 anchors), ht3 (8 totems), excrystal (8 totems, no anchors), meta (no extra limits), smp (only totems, pearls, crystals, obsidian, glowstone, XP bottles, diamond sword and armour; at most 32 golden apples and 32 anchors), delve (the live Delve rules, below; replaces vanilla-legal). Default: any.
+3. **Permission and rate:** `crystal.kit.load` is required; one load per player per 3 s, refused attempts included.
+
+CrystalCore never deserialises the client's item data: it reads id, count, enchantments, potion and damage from the JSON and builds new items from those fields alone. A kit that passed the delve rule set gets totems and anchors that stack to 16, as on live. The answer (`kit.result`) carries the reason in plain English.
+
+**Delve kits** (D-25)
+
+Delve kits follow the live server's kit rules (`crystal-arena` in delve-pvp-mc), not the vanilla kits with smaller stacks:
+
+- Only Delve items: swords, pickaxes, axes and shovels in wood, stone, copper, iron, diamond and netherite; leather, copper, iron, diamond and netherite armour; elytra; crystals, obsidian, anchors, glowstone, totems, golden apples (not enchanted ones); and live's building blocks with the stairs, slabs and walls that exist (131 items in all), minus live's `kit.blacklist`.
+- Totems and anchors stack to 16. No enchantments, no potions, no item data but damage.
+- One default: live's starting kit (netherite sword, 64 crystals, 64 obsidian, 16 anchors, 64 glowstone, 16 totems, 64 golden apples, netherite pickaxe, 16 totems; netherite armour; 16 totems in the offhand), plus an empty Custom.
+- `tools/sync_delve_rules.py` also copies live's DelveItems.java, KitManager.java and the arena config; `DelveKitMatchTest` fails if CC's item list, stack sizes or default kit differ from live.
+
+**Default kits**
+
+Minecraft CPVP defaults (D-06, layouts D-32). All kits wear netherite armor with a totem in the offhand, except EXCrystal and SMP, which wear diamond. Stacks are full (pearls 16, everything else 64) unless a number is given. Every kit fills exactly 36 slots + offhand (unit-tested slot by slot).
+
+**Layout rule** (Edo's kits, D-32), for every default kit, now and later: pearls in the left columns, totems in one block in the middle, potions and XP on the right, refills in the bottom inventory row under their hotbar column where they fit.
+
+Rows are the hotbar, then the inventory top to bottom. P pearls, O obsidian, C crystals, G golden apples, A anchors, L glowstone, T totem, X XP bottles, Str strength, Spd speed.
+
+| Kit | Row | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Tier Test (14 totems) | hotbar | sword | P | O | C | G | A | L | axe | T |
+| | 1 | cobblestone | 24 rockets | T | T | T | T | T | T | shield |
+| | 2 | mace | elytra | T | T | T | T | T | T | pickaxe |
+| | 3 | P | P | C | C | X | X | X | crossbow | arrows |
+| HT3+ (8 totems) | hotbar | sword | P | O | C | G | A | L | crossbow | T |
+| | 1 | P | P | Str | T | T | T | Spd | X | X |
+| | 2 | P | P | Spd | T | T | T | Str | X | X |
+| | 3 | P | P | C | C | G | L | L | arrows | X |
+| EXCrystal (8 totems) | hotbar | diamond sword | P | O | C | G | elytra | rockets | crossbow | T |
+| | 1 | wind charges | wind charges | cobweb | T | T | T | Str | Str | Str |
+| | 2 | P | P | C | T | T | T | Str | Str | Str |
+| | 3 | P | P | O | C | G | rockets | rockets | arrows | shield |
+| Meta Tier (20 totems) | hotbar | sword | P | O | C | G | A | L | axe | T |
+| | 1 | T | T | T | T | T | T | T | T | T |
+| | 2 | T | T | T | T | T | T | T | T | T |
+| | 3 | P | P | C | C | P | A | L | X | X |
+| SMP (18 totems) | hotbar | diamond sword | P | O | C | 32 G | 32 A | L | T | T |
+| | 1 | P | P | T | T | T | T | T | O | O |
+| | 2 | P | P | T | T | T | T | T | O | O |
+| | 3 | P | P | T | T | T | T | T | X | X |
+
+Default kits written with the M4 layouts are replaced by these when CC starts, unless they were edited (recognised by a fingerprint of the old contents).
+
+**Enchantments and potions** (all kits)
+
+| Item | Enchantments |
+| --- | --- |
+| Helmet, chestplate | Protection IV, Unbreaking III, Mending |
+| Leggings | Blast Protection IV, Unbreaking III, Mending |
+| Boots | Blast Protection IV, Feather Falling IV, Unbreaking III, Mending |
+| Sword | Sharpness V, Unbreaking III, Knockback I |
+| Axe | Sharpness V, Unbreaking III, Efficiency V |
+| Pickaxe | Efficiency V, Unbreaking III, Mending |
+| Mace | Density V, Wind Burst I, Unbreaking III |
+| Crossbow | Quick Charge III, Unbreaking III, Multishot |
+| Shield | Unbreaking III |
+| Elytra | Mending |
+
+| Potion | Type |
+| --- | --- |
+| Strength | splash, Strength I, long (8:00) |
+| Speed | splash, Speed I, long (8:00) |
+
+| Kit | Rules |
+| --- | --- |
+| TT | max 14 totems, 24 rockets, 1 stack of anchors |
+| HT3+ | max 8 totems |
+| EXCrystal | max 8 totems, no anchors |
+| Meta Tier | no restrictions |
+| SMP | only totems, pearls, crystals, obsidian, glowstone, XP bottles, diamond sword, 32 gapples, 32 anchors and diamond armor |
+
+### Obi Cycle (M3)
+
+- **Arena:** an obsidian floor with a bedrock spot two blocks in front of the spawn; the player faces it.
+- **One cycle** = three actions: obsidian onto the spot, a crystal onto that obsidian, break that crystal. The crystal's blast doesn't break obsidian, so the drill removes it the moment the crystal breaks, and the next cycle starts (D-19).
+- **Miss** = any click that isn't one of those three steps: misses = clicks − steps. Obsidian or crystals placed anywhere else are removed at once (D-20).
+- **Protection:** the player takes no damage and no knockback for the whole drill, in both rulesets. No setting (D-21).
+- **Items:** the selected kit, with its own obsidian and crystal slots refilled every tick (D-31). With no kit at all: obsidian in slot 1, crystals in slot 2 (D-22).
+- **Settings:** mode (timer or rounds), duration 10–120 s (default 30), rounds 5–100 (default 20).
+- **Score** = 100 × min(1, actions per second ÷ 13)^0.75 × accuracy, rounded; accuracy = steps ÷ clicks (D-24, replaces D-18). 13 actions per second with no misses is 100; the 0.75 curve gives normal speeds more room than a straight line. Reference points (no misses unless stated): 6/s = 56 Good, 10/s = 82 Great, 4.3/s at 89% = 39 Okay. Unreal (95+) needs at least 12.2 actions per second without a miss. In timer mode the time is the whole timer; in rounds mode it ends at the last cycle.
+- **HUD:** time left (or rounds done/total), cycles, cycles per second, misses. Cycles per second flashes purple when it reaches a new high for the run (from the second second on, when the rate means something).
+- **Results stats:** cycles, cycles per second, actions per second, accuracy, misses, consistency (1 − spread ÷ average of the cycle times; shown, not scored), best cycle, time.
+- **Self test** `./gradlew :client:runObiTest`: a perfect bot run (one action a tick, above the top speed) scores 100 in both rulesets with the player untouched and unmoved; a sloppy run (an action every 3 ticks, 2 extra clicks a cycle, 5 rounds) shows exactly 10 misses, 60% accuracy and about 36.
+
+## Drill HUD and results
+
+CC adds no general HUD; outside drills the user's own mods handle that. Inside drills there is one HUD pill and a results screen.
+
+**Drill HUD (top centre)**
+
+- Small pill, e.g. time / accuracy / cycles per second. Each drill defines up to 3 or 4 fields in its schema.
+- Updated at about 10 Hz.
+- 3-2-1 countdown in the centre, then the pill slides in from the top.
+- A value briefly flashes purple when it improves. Which values can, and what improving means, is up to each drill (a rate reaching a new high, not a counter going up).
+- The countdown number pops from 1.6× to 1× each second. The pill is drawn in the CC style and slides on the toggle's spring.
+
+**Results screen**
+
+Triggered only when the drill logic ends the drill; the HUD never decides a drill is over.
+
+1. World blurs, result card slides up (same spring as the toggle).
+2. Score counts up from 0 with ticks rising in pitch.
+3. Rank stamp lands with a punch animation (scale 1.4 to 1.0) and a sound per tier.
+4. Stats fade in.
+
+Each range includes its lower bound: a score of exactly 50 is Good.
+
+| Rank | Score | Look |
+| --- | --- | --- |
+| Bad | 0 ≤ s < 30 | grey |
+| Okay | 30 ≤ s < 50 | light grey |
+| Good | 50 ≤ s < 70 | white |
+| Great | 70 ≤ s < 85 | purple |
+| Insane | 85 ≤ s < 95 | glowing purple |
+| Unreal | 95 ≤ s | orange-purple shimmer, light screen shake, particles |
+
+Each drill normalises its result to 0 to 100; the rank thresholds are the same for every drill, so a drill's score formula is what makes Unreal genuinely rare.
+
+**Sounds** are Minecraft's own (D-23): the count-up plays a note block pling every 5 points, rising in pitch; the stamp plays one sound per rank (Bad: bass, Okay: hat, Good: pling, Great: amethyst chime, Insane: level-up, Unreal: challenge complete).
+
+**Stats:** score, then the drill's own stats, personal best comparison ("PB 87 (−12)", or a NEW PB banner), sparkline of the last 10 runs with this run in purple.
+
+**Buttons:** Try again (Space), Settings, Leave.
+
+- Space only counts on a fresh key-down after the screen opens, so a held jump never triggers it.
+- Input lock until the rank stamp lands (count-up about 1.1 s after the card arrives). A click skips the count-up.
+- Esc closes the card back to the game; Esc → Drill still restarts.
+
+## Multiplayer
+
+Multiplayer v1 adds folders, tags, pins, a server card, a ping graph and auto-reconnect. The list is stored in .crystal/servers.json, separate from vanilla.
+
+**Server list**
+
+- Folders: collapsible, drag and drop, one level of nesting (e.g. CPvP, then EU / NA).
+- Tags: chips under the server name with their own colours; clicking a tag filters the list.
+- Pin: pinned servers sit at the top of their folder.
+- Sort: last played by default; optional name, ping, player count.
+
+**Server card (right click)**
+
+- Header in the card's colour: name, IP, version, MOTD.
+- Stats: your playtime, last joined, player count.
+- Actions: Edit, Change colour, Tags, Pin, Move to folder, Copy IP, Delete.
+- Colour: about 8 muted presets plus a custom picker; shown as an accent stripe on the list entry.
+
+**Ping graph (hover)**
+
+- Background ping every \~5 s while the list is open, keeping the last \~2 minutes.
+- Hover shows a sparkline with avg / min / max / jitter.
+- The ping number is coloured green (stable), orange (jittery) or red (bad).
+
+**Auto-reconnect**
+
+- Countdown on disconnect (5 s default) with Cancel and Reconnect now.
+- Gives up after 5 attempts by default, with growing delays.
+- Does not trigger when the kick reason contains banned or whitelist.
+- Can be switched on or off per server from the server card.
+
+## Crystal Options
+
+Crystal Options opens from a purple button in the vanilla options, with the same slide-up animation.
+
+**Layout:** tab sidebar on the left (Export, Import and Done at its foot), content in the middle, live preview on the right where useful (Aesthetic: one thing for every setting, drawn with the world's own shaders so it reacts exactly as the world does; Models: the item being edited; HUD: a mock screen). Search bar across all tabs. Each setting has a reset arrow; each tab has Reset tab. Changes apply live, no Save button; in a world the background isn't blurred, so the world behind shows the change too. Every setting has a Neutral option that leaves vanilla unchanged; sliders show a tick where vanilla is. Changed settings get a small purple dot. Tooltips after 400 ms. Narrow columns put each label above its control, so no label is ever cut. Settings whose feature arrives in a later milestone are greyed with "Arrives in M6/M7" (D-37).
+
+**Storage and codes:** `.crystal/config.json`, versioned; only settings that differ from CC's default are written, so a better default in a new version reaches everyone who never touched it. Values read back are clamped to the setting. Export copies a `CO1.` code (deflated JSON, base64url) to the clipboard; Import replaces every setting with the code's, except keys, which belong to the keyboard (D-37).
+
+**General**
+
+| Setting | Default |
+| --- | --- |
+| Toggle hotkey | RShift |
+| Start in crystal mode | remember last state (or always on / always off) |
+| Load selected kit hotkey | unbound (moved here from vanilla Controls, D-37) |
+| Custom world server RAM | 1.5 GB |
+| Pre-warm Custom worlds on select | on |
+| Simulated ping | 0 ms (0 to 150; practice worlds only, half each way, D-38) |
+| Auto-reconnect delay / attempts | 5 s / 5 |
+| Restore default kits | a button: brings back deleted default kits; kits you changed stay as they are (moved here from the Kits screen, D-37) |
+
+**Aesthetic** (preview: one thing for every setting: colourful ground, wool and the sky for saturation and tint; obsidian with a crystal, an anchor and glowstone for the accents; a zombie that greys; a player with your skin for the rim light; every always-colour item dropped next to dirt, which greys; an inventory strip for Dark GUIs and Refill highlight)
+
+| Setting | Default |
+| --- | --- |
+| Desaturation | on (D-36) |
+| World saturation | 25% (100% = vanilla) |
+| Tint | neutral (cool / neutral / warm) |
+| Accent: crystals + obsidian | purple |
+| Accent: anchors + glowstone | orange |
+| Player rim light | on, subtle |
+| Dark GUIs | on |
+| Refill highlight | on: in any inventory screen, watched items get a soft coloured background, wherever they are (D-40) |
+| Highlight colour | red (red / orange / purple / white); greyed while Refill highlight is off |
+| Items to watch | totem (also offered: pearl, crystal, obsidian, anchor, glowstone, golden apple, XP bottle) |
+
+Always in full colour when dropped in the world, not a setting (D-40): totem, crystal, obsidian, anchor, glowstone, pearl, golden apple, sword, mace, elytra, potion, XP bottle, every armour piece, shield, axe, pickaxe, firework rocket.
+
+**Models:** see Visuals and models.
+
+**Render**
+
+| Setting | Options | Default |
+| --- | --- | --- |
+| Explosion particles | neutral / reduced / off | neutral |
+| Own explosion flash | neutral / off | off (the big puff within 5 blocks of you, D-37) |
+| Totem pop particles | neutral / reduced / off | neutral |
+| Hurt camera shake | neutral / reduced / off | neutral |
+| Fire overlay height | neutral / low / off | neutral |
+
+**Combat**
+
+On everywhere, remote servers included. Each optimizer only shows on your screen what the server is about to do anyway; the server stays in control and corrects mistakes. Only fast crystal is treated as a cheat risk (D-03, D-35).
+
+| Setting | Default | Does | Like |
+| --- | --- | --- | --- |
+| Crystal optimizer | on | a hit crystal disappears at once, when the hit can break it; back after 1.5 s if the server never confirms | Marlow's Crystal Optimizer |
+| Anchor optimizer | on | a blown anchor shows spent at once and a block placed on it replaces it; inside vanilla's own block prediction. Off in Delve practice worlds | Hero's Anchor Optimizer |
+| Totem optimizer | on | a popped totem leaves your hand at once; swap hands with a totem shows at once | Totem Optimizer |
+| Pearl optimizer | on | a thrown pearl shows at once, replaced by the server's | Pearl Optimizer |
+| Food optimizer | on | eating stops on the exact tick it finishes | Optimal Eat / Consumable Optimizer |
+| Fast crystal | off, with a red line always shown under it: "Many servers ban this. Using it can get you banned." | no wait between crystal uses | FastCrystal |
+
+Servers can switch any of them off: CrystalCore's `disabled-optimizers` (sent in the welcome whatever the protocol version), and FastCrystal's own opt-out channel for fast crystal.
+
+**HUD:** drill HUD position and size only, dragged in a live preview with snapping to the centre line and the top and bottom edges. The pill always stays fully on screen and slides in from the nearer edge.
+
+## Visuals and models
+
+The world is low-saturation; players and the crystal PvP items (the always-colour list under Aesthetic) stay in full colour, accent blocks get their accent colour. Mobs, boats and everything else are desaturated with the world. All models are procedural, with no uploads.
+
+**Desaturation**
+
+A Crystal Options switch (D-36). Each pixel is greyed exactly once, where it is drawn, with no full-screen pass (D-34):
+
+- **Terrain:** Sodium's terrain shaders are patched with the grade and a short list of accent sprites. The vertex shader finds which accent block a face belongs to by its place in the block atlas, once per vertex; accent blocks (obsidian, anchors, glowstone) get their accent colour and face style; all other terrain is greyed there. Terrain never goes through anything else.
+- **Everything else in the world** (mobs, boats, particles, sky, clouds, block entities): vanilla's own world shaders, through one extra field in the fog uniform block that carries the grade.
+- **Players, crystals, pearls, the always-colour dropped items, the hand:** drawn in a second step with fog buffers that carry no grade. GUI items never grey.
+- The fog colour is greyed at its source, so sky, fog and the clear colour agree.
+- With an Iris shaderpack active, CC's grading switches off.
+- Cost: not measurable (whole-frame GPU time on vs off within run-to-run noise, D-34).
+- Players: full saturation plus a subtle rim light, only when actually visible (no outlines through walls). Subtle and Strong are soft white edges where a surface turns away from you.
+- Defaults: 25% world saturation, crystals + obsidian purple, anchors + glowstone orange, totems and pearls in their own colours.
+- Crystals use CC's models in every world, Delve worlds included; the live server's spinning cube stays a server-side look (D-17).
+
+**Sodium dependency.** The terrain patch depends on Sodium's internal shader source, so Sodium is a hard dependency with a pinned range (`>=0.8.14 <0.9`). The patch matches Sodium's shader by text; if Sodium changes it, the patch is skipped, terrain stays vanilla and a one-line notice says accent colours are off. It never crashes.
+
+**M0 spike result.** The saturation patch works on Sodium 0.8.14 (terrain and water desaturate; sky, clouds and fog colour are untouched and belong to the post pass). Cost, timed on the GPU around Sodium's terrain draws (AMD Radeon integrated graphics, 1080p, render distance 12, same camera, all chunks built): patched 2.10 ± 0.02 ms per frame, unpatched 2.13 ± 0.03 ms. No measurable cost. Whole-frame FPS was unusable for this comparison: it swung 20–170 fps from chunk loading alone.
+
+**Procedural models**
+
+Every model is a mesh generator in code; a preset is just a set of parameters, so switching crystal models is instant.
+
+End Crystal, default Pebble: a rounded cube with a smaller rounded cube inside, counter-rotating slowly, glowing core.
+
+- Shape: corner radius (sharp cube to near-sphere), size
+- Layers: 1 to 3 nested shells
+- Shell style: solid, frosted glass, edges only
+- Colour: single colour or a two-colour gradient
+- Glow: core intensity, pulse speed
+- Motion: spin speed, spin axis, bob height
+
+| Preset | Look |
+| --- | --- |
+| Pebble (default) | rounded cube, core inside |
+| Orb | maximum radius, one shell, strong glow |
+| Prism | sharp corners, frosted glass, slow rotation |
+| Shard | octahedron, edges only |
+| Halo | Pebble with a flat ring |
+| Vanilla | the original |
+
+**Other items**
+
+- Respawn Anchor: charge shown as 4 orange pips on the top face. In Delve worlds the Delve charge texture is drawn instead (D-17).
+- Obsidian / Glowstone: full cubes with a face style (flat, soft bevel, subtle grid; default bevel). Bevel is shading only, never geometry, drawn in the terrain shader.
+- Totem: pop animation styles (vanilla, short flash, ring wave; default flash) plus length, which applies to flash and ring.
+- Pearl: small glowing sphere with optional trail (default on).
+
+Rules enforced in code: hitboxes never change, blocks stay opaque and full-size.
+
+**Models screen** (the Models tab): item list on the left, rotatable live 3D preview in the middle, parameters on the right, preset bar at the top. Moving a crystal slider while a preset is chosen starts a Custom crystal from that preset; the lit preset button is always the one in use, so a Custom crystal lights none. The Vanilla crystal and pearl previews are Minecraft's own models. Every change is instant, block faces included (no chunk rebuild, no resource reload). The preview draws blocks with the terrain shader's own maths and the crystal with the world's own renderer, so it shows what the world will.
+
+**Dark GUIs:** vanilla's container textures and widget sprites are drawn through a shader that maps vanilla's light greys onto CC's dark palette and leaves coloured pixels alone; container titles turn light; a hovered widget's edge turns accent purple. No texture is replaced, so resource packs keep working (D-39).
+
+## Bundled mods
+
+CC bundles only invisible optimization mods; everything visible comes from the user's own mods folder. Optimization mods stay loaded in both modes, so the crystal mode toggle never needs a restart.
+
+**Client:** Sodium, EntityCulling, FerriteCore, ImmediatelyFast, ModernFix, MoreCulling, Krypton, BadOptimizations, Lithium (practice worlds run on the integrated server).
+
+**Server (Custom worlds):** SimpleWarps, copied from CC's plugin cache into each new Custom world, toggleable in Create world, Advanced.
+
+**Install and fast restart**
+
+CC is one jar in `mods/`. Fabric picks the mod set before any mod runs, so CC can't add or drop a mod in the launch that's already running. Instead:
+
+1. CC's `preLaunch` hook runs after Fabric picked the mods but before Minecraft starts. No window exists yet.
+2. It compares `mods/` with what it should be: missing optimization mods are downloaded from Modrinth (pinned versions, hash-checked, avoids redistribution license issues); CC's copy of a mod is renamed to `.jar.disabled` when the user has another mod for the same job (capability map, e.g. render-engine, entity-culling: shown as Replaced by X).
+3. If anything changed, CC starts a new game process with the same launch command and the first process waits for it. If nothing changed (every launch after the first), there is no restart.
+
+**Measured (M0, dev launcher, Edo's PC):** a restart adds 3.8–3.9 s. That is the same time the first launch needs to reach the same point (3.7–4.4 s): the cost is one more Fabric startup; CC's own part is ~130 ms. The restart can only get faster as fast as Fabric's own startup does.
+
+The first process stays alive as a thin wrapper: launchers watch it, so it shares its console with the new process and exits with its exit code. If the launcher kills the wrapper, the game exits with it. The new process is always started through Fabric's own entry point, so launcher wrappers that read their launch script from stdin (Prism) aren't re-entered. Launch arguments, which include the session token, go through an argfile in `.crystal/tmp/` that only the user can read and that the new process deletes as soon as it starts.
+
+Known incompatibilities (e.g. OptiFine + Sodium) are blocked with a clear message.
+
+**Mods screen (replaces Mod Menu)**
+
+- Categories: Performance (bundled) and Yours (everything in mods/).
+- Each mod: toggle, short description, badge (Bundled, Replaced by X, Incompatible), click opens its config (Mod Menu API compatible).
+- Toggling here uses the same fast restart, shown as a Restart now banner. Turning off a performance mod asks once.
+
+## Tech architecture
+
+One Gradle monorepo, Java 21, MC 1.21.11, Mojang mappings. The riskiest piece is the Sodium terrain shader, so it gets prototyped first.
+
+**Repo**
+
+```
+crystal/
+  protocol/          pure Java, no MC dependency: Bridge message types + codec
+  client/            Fabric mod (Crystal Client), includes drills and rules
+  core/              CrystalCore (Paper plugin for Custom worlds and remote servers)
+```
+
+protocol is bundled into both client and core. SimpleWarps stays in its own repo and is pulled in as a jar.
+
+**Client packages (dev.ranastudios.crystal)**
+
+- boot: FastRestart
+- mode: CrystalMode (state, toggle, persistence)
+- ui: screens + ui/anim/Spring
+- practice: WorldManager, WorldMeta, custom (ServerProcess, PaperRuntime, PortAllocator)
+- drills: DrillManager, one class per preset, Dummy, ArenaReset, FakePlayer (AI Combat)
+- rules: Vanilla, Delve
+- bridge: BridgeClient
+- kits: KitStore, Kit, ShareCode
+- mp: ServerListStore, PingSampler, AutoReconnect
+- render: PanoramaPass, grade (Grade, ShaderPatch), model (CrystalModel, CrystalRenderer, PearlRenderer), preview (PreviewRenderer, PreviewTextures), AnchorPips, TotemPop, RenderTweaks, compat/sodium
+- combat: Combat (the optimizers and server opt-outs)
+- mods: ModrinthFetcher, CapabilityMap
+- config: CrystalConfig (Gson, versioned, only non-defaults written), Settings (every setting), Opt
+- dev: Autopilot (dev-only self test, off unless `-Dcrystal.autopilot=true`)
+- mixin
+
+**Key mixins:** TitleScreen (button sets + animation), CubeMap (panorama pass), GameMenuScreen (Kits / Drill / Invite), OptionsScreen (purple button), MinecraftClient.setScreen (redirect Multiplayer and Mods to CC screens in crystal mode), EndCrystalRenderer and ThrownItemRenderer (models), Sodium ShaderLoader + DefaultShaderInterface (terrain grade and accents), ShaderManager (vanilla shader grade), FogRenderer (the grade field), LevelRenderer (keep-colour step), GuiGraphics (dark GUIs), Connection (simulated ping), MultiPlayerGameMode and Minecraft (optimizers).
+
+**Bridge**
+
+Custom payload channel crystal:bridge over the existing game connection. Used on Custom worlds and on any remote server with CrystalCore, with no extra port or auth; normal practice worlds call the drill code directly. Server lifecycle does not use the Bridge: ready = polling the server list ping, stop = stop on stdin.
+
+The client registers the channel per connection and only in crystal mode, and sends hello only when the server announced the channel.
+
+Handshake: hello{protocol, clientVersion} answered by welcome{coreVersion, features\[\]}. Mismatched protocol versions get a welcome with no features: the client disables them instead of crashing. One welcome per join; repeated hellos are ignored. JSON payloads; malformed or unknown messages are ignored.
+
+The client says hello as soon as it joins but registers the channel a moment later, and Paper drops plugin messages to a player who hasn't registered it yet: CrystalCore holds the welcome until the registration arrives. The welcome's features: `kit.load` (the player has crystal.kit.load and the server allows at least one rule set), `kit.delve` (the server allows Delve kits).
+
+After the handshake the messages are kit.load{items, refill} and its answer kit.result{ok, reason}. Drill HUD and results talk to the drill code directly inside the client.
+
+Kit items are Minecraft's ItemStack JSON, one string per slot (D-27); a full default kit is under 8 KB. Slots: 0–8 hotbar, 9–35 inventory, 36–39 boots to helmet, 40 offhand. Vanilla caps client-to-server custom payloads at 32 767 bytes, so a kit must fit in one message; the codec refuses anything larger. The Crystal Ready badge appears after the first join (from welcome) and is cached per server.
+
+**Custom world runtime**
+
+- Paper downloaded from the PaperMC API, hash-checked, cached in .crystal/runtime/.
+- One-time Accept Minecraft EULA dialog before the first Custom world.
+- ProcessBuilder with the client's own java.home, -Xmx from settings, --nogui, world folder as working directory.
+- Process I/O on its own threads; Bridge messages dispatched with client.execute(). The render thread is never blocked.
+
+**Rendering**
+
+- Title panorama: own pipeline (vanilla vertex shader, CC fragment shader) swapped in only while crystal mode is not fully off.
+- Entities, items, sky, particles: vanilla's world shaders with the fog block's grade field; keep-colour things drawn in a second step with ungraded fog buffers (D-34).
+- Terrain: Sodium terrain fragment shader patch with saturation uniform and per-quad accent flag. Depends on Sodium internals.
+- Block faces: in the terrain shader from the position inside the sprite; switching is instant.
+- Crystal models: entity render, instant switching.
+
+**Milestones**
+
+| Milestone | Contents |
+| --- | --- |
+| M0 | monorepo, protocol, toggle + title animation, Sodium terrain spike, fast restart prototype, CrystalCore hello/welcome |
+| M1 | world manager, world list/create/edit, pins, import/export, Recycle Bin delete, drill framework on the integrated server, Esc menu, practice-world saving (sync writes off) |
+| M2 | Delve rules on the integrated server, Delve anchor textures, the live-rules sync script and match test (D-14) |
+| M3 | Obi Cycle, drill HUD, results screen, damage protection for drills, click counting |
+| M4 | Kits (store, screen, editor, share codes, default kits, Delve kits from live, Replace/Refill, world kits, CrystalCore validation, local Paper end-to-end test) |
+| M5 | Crystal Options, desaturation, every procedural model (crystal, anchor, blocks, totem pop, pearl), combat optimizers, Render settings, simulated ping, dark GUIs, refill highlight, HUD placement |
+| M6 | multiplayer list (folders, tags, pins, card, ping graph, reconnect) |
+| M7 | remaining drills, AI Combat v1, Custom worlds (Paper runtime + CrystalCore), Invite Friends, mods bundling, polish |
+
+**Top risks:** Sodium terrain shader (pinned range, graceful fallback), the AI bot, the fast-restart wrapper across launchers (only tested in the dev launcher so far), Delve rules drifting from the live server (guarded by the match test from M2).
+
+## Changelog
+
+**v0.11 (Nov 17, 2026)**
+
+- The Aesthetic preview has one thing for every setting and draws with the world's own shaders (D-40).
+- Highlighted items is no longer a setting: 17 crystal PvP items always keep their colour (D-40).
+- Refill highlight colours the items you refill (soft background, watched items, colour) instead of outlining missing kit slots (D-40).
+- Preset buttons always show the crystal in use; Vanilla crystal and pearl previews are true vanilla; the grid shows in the Blocks preview; Fast crystal warns that many servers ban it.
+
+**v0.10 (Nov 17, 2026)**
+
+- M5 as built: Crystal Options with search, live previews, codes and HUD placement; everything in Visuals and models (D-34 to D-39).
+- Desaturation is a Crystal Options switch (D-36), drawn per draw instead of by a mask buffer and post shader; no measurable cost (D-34).
+- Block face styles switch instantly (terrain shader) instead of rebuilding chunks.
+- Combat optimizers defined from the Modrinth mods that do each job; Crystal optimizer is its own switch; servers can switch any of them off (D-35).
+- Simulated ping built (D-38); dark GUIs recolour vanilla's greys while drawing (D-39).
+- Small calls: later-milestone settings greyed, Load selected kit key moved into Crystal Options, codes never carry keys, Restore default kits moved to Crystal Options, General (D-37).
+
+**v0.9 (Nov 16, 2026)**
+
+- One selected kit per ruleset, used everywhere (drill resets, hotkey); per-world kits removed (D-31).
+- Edo's layouts for every default kit and the layout rule behind them (D-32).
+- Kits screen stays open on click; SELECTED tag; Edit and ⋯ on hovered cards; status line explains the screen; Kits button needs no world.
+- No placing, using, hitting or breaking during the countdown; the arena resets at "go" (D-33).
+- Arena resets only touch blocks that are wrong, so the floor never vanishes under the player.
+- Fix: the M4 editor saved a marker into every item that removed its stack size (pearls stopped stacking; servers refused the kit). Saving no longer writes it, and kit files that have it are repaired on read.
+
+**v0.8 (Nov 16, 2026)**
+
+- M4 as built: Kits screen, editor, share codes, loading, world kits, CrystalCore validation (D-25 to D-30).
+- Delve kits follow the live server's kit rules instead of "Delve layouts" of the vanilla kits (D-25).
+- Kit items travel as Minecraft's item JSON instead of Paper's NBT bytes; custom names dropped from the allowlist (D-27).
+- Bridge: CrystalCore holds the welcome until the client registers the channel (found by the first real Paper test).
+- Restore defaults is on the Kits screen until Crystal Options exists (M5).
+
+**v0.7 (Nov 16, 2026)**
+
+- Obi Cycle score: top speed 13 actions per second instead of 20, on a 0.75 curve (D-24). A real 4.3 actions per second run scored 19 (Bad) under v0.6.
+
+**v0.6 (Nov 16, 2026)**
+
+- M3 as built: Obi Cycle rules (cycle, misses, protection, items, settings, score), drill HUD and results screen details, sounds (D-18 to D-23).
+- Rank thresholds are shared by every drill; each drill's score formula sets the difficulty.
+
+**v0.5 (Nov 16, 2026)**
+
+- Delve table corrected against the plugin code: exact armour shares, and enchantments, Resistance, Absorption and shields doing nothing; melee scaled by charge with a 20% floor and 0.4 for non-swords; a pop wiping Regeneration and Fire Resistance; anchors stacking to 16; how anchors detonate.
+- Dead live settings confirmed (three, not two) (D-10).
+- How CC applies Delve: cause mapping, saved anchor charges, both hands on anchors.
+- Live-rules sync script and match test (D-15); drill dummies must be fake players (D-16); Delve anchor textures, CC crystal models everywhere (D-17).
+
+**v0.4 (Nov 16, 2026)**
+
+- M1 as built: practice world list, create/edit, import/export, Recycle Bin delete, drill framework, Esc menu, back to the Practice list after leaving.
+- Delve ruleset written down from the live server (D-10), with the two settings that don't do what they read.
+- New M2 "Delve rules"; old M2–M6 are now M3–M7 (D-14).
+- Arenas built from code (D-11); final style for practice screens (D-12); delete to the Recycle Bin (D-13).
+- crystal.json: `settings`, `playtimeMs`, `bestScore` and `recentScores` (last 10, for the results sparkline) replace `playtime` and `bestScores`; `friendsAllowed` added.
+- Splash text stays in full colour in crystal mode (D-08, resolved).
+
+**v0.3 (Nov 16, 2026)**
+
+- Crystal button replaces the language button in both modes; off mode keeps it as the one visible trace (D-08, resolved).
+- Practice worlds save with sync chunk writes off (D-09).
+
+**v0.2 (Nov 16, 2026)**
+
+- Install: single jar plus fast restart before the window opens (D-01).
+- Kits on remote servers: CrystalCore validates every item against vanilla limits and server rules (D-02).
+- Combat optimizers on everywhere; only fast crystal flagged (D-03).
+- Invite Friends: LAN only (D-04).
+- Desaturation: only players and highlighted items keep colour; terrain desaturated once in the Sodium shader, not again in the post pass (D-05).
+- EXCrystal: 4 pearl stacks in the inventory, not 6 (the kit didn't fit). Enchantments and potions for all kits added (D-06).
+- Spring damping 30 → 35 (D-07).
+- Title screen: shared bottom row stays still; crystal button only in crystal mode (D-08, open question).
+- Rank ranges include their lower bound.
+- AI Combat difficulty presets moved to v2.
+- Bridge: payload cap, channel only in crystal mode, one welcome per join.
+- Sodium hard dependency with pinned range and fallback.

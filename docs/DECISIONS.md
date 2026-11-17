@@ -287,3 +287,15 @@ Crystal optimizer is new as its own switch: before, "fast crystal" was the only 
 **Decision:** in crystal mode with Dark GUIs on, vanilla's container textures and widget sprites (buttons, sliders, text fields, slots) are drawn through a shader that maps vanilla's light greys onto CC's dark palette and leaves every coloured pixel alone; container titles turn light. A hovered widget's white edge turns accent purple.
 
 **Why:** "crystal mode never touches vanilla files" and toggling must be instant with no resource reload. Remapping only greys keeps furnace flames, arrows and every resource pack's colours intact.
+
+## D-40 — After playing M5: every setting in the preview, fixed colour list, refill highlight by item (Nov 17, 2026)
+
+**Decision:**
+
+- The Aesthetic preview shows one thing for every setting and is drawn with the world's own shaders (through preview fog buffers that carry the grade), so it reacts exactly as the world does.
+- Highlighted items is no longer a setting. When dropped in the world these always keep their colour: totem, crystal, obsidian, anchor, glowstone, pearl, golden apple, sword, mace, elytra, potion, XP bottle, every armour piece, shield, axe, pickaxe, firework rocket.
+- Refill highlight now means: in any inventory screen, watched items get a soft coloured background wherever they are. Three settings: on/off, colour, and items to watch (totem by default; few is better, since with every item on nothing stands out).
+- Crystal preset buttons always show the crystal in use; a changed crystal is Custom and lights none. The Vanilla crystal and pearl previews are Minecraft's own models.
+- Fast crystal shows "Many servers ban this. Using it can get you banned." under it, always.
+
+**Why:** Edo, after playing M5: the preview "isn't really representing", there should be "one thing for every setting"; "everything on that list should be fully saturated without exception"; the refill highlight should be "a background on the item so that it's easier on the eye and you can move your mouse to it quicker, not where it's missing"; the preset buttons were "a bit weird" and Vanilla "isn't true vanilla".

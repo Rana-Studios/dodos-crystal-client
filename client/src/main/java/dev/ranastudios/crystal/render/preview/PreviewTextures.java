@@ -4,7 +4,6 @@ import com.mojang.blaze3d.platform.NativeImage;
 import dev.ranastudios.crystal.config.CrystalConfig;
 import dev.ranastudios.crystal.config.Settings;
 import dev.ranastudios.crystal.mixin.preview.SpriteContentsAccessor;
-import dev.ranastudios.crystal.render.grade.Grade;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
@@ -17,15 +16,19 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Block faces for the Crystal Options preview, made on the CPU with the
- * same maths as the terrain shader (TerrainSaturation): grey, accent
- * recolour and face styles. Rebuilt when a setting changes, so the preview
- * shows exactly what the world will.
+ * Block faces for the Crystal Options preview. Accent blocks are made on
+ * the CPU with the terrain shader's maths (accent recolour and face
+ * styles); ordinary blocks keep their own colours here, because the preview
+ * greys them with the world's own shaders (PreviewRenderer). Faces are 64
+ * pixels across, so thin face-style lines like the grid show. Rebuilt when a
+ * setting changes.
  */
 public final class PreviewTextures {
     public enum Face {
         STONE("block/stone", Kind.GREY),
         GRASS("block/grass_block_top", Kind.GRASS),
+        RED_WOOL("block/red_wool", Kind.GREY),
+        BLUE_WOOL("block/blue_wool", Kind.GREY),
         OBSIDIAN("block/obsidian", Kind.STYLED_CRYSTAL),
         GLOWSTONE("block/glowstone", Kind.STYLED_ANCHOR),
         ANCHOR_SIDE("block/respawn_anchor_side4", Kind.RECOLOUR_ANCHOR),
@@ -48,13 +51,15 @@ public final class PreviewTextures {
     enum Kind { GREY, GRASS, STYLED_CRYSTAL, STYLED_ANCHOR, RECOLOUR_ANCHOR, ANCHOR_TOP }
 
     private static final Map<Face, DynamicTexture> textures = new HashMap<>();
+    /** Pixels per face side: 16-pixel textures are upscaled so styles drawn between texels show. */
+    private static final int SIZE = 64;
     private static int builtFor = -1;
 
     private PreviewTextures() {}
 
     /** Makes sure every face is current; call before drawing the preview. */
     public static void refresh() {
-        int rev = CrystalConfig.revision() * 31 + (Grade.wanted() ? 1 : 0);
+        int rev = CrystalConfig.revision();
         if (rev == builtFor && !textures.isEmpty()) {
             return;
         }
@@ -69,10 +74,11 @@ public final class PreviewTextures {
             TextureAtlasSprite sprite = atlas.getSprite(Identifier.withDefaultNamespace(f.sprite));
             NativeImage src = ((SpriteContentsAccessor) sprite.contents()).crystal$image();
             int w = src.getWidth(), h = Math.min(src.getHeight(), w);
-            NativeImage out = new NativeImage(w, h, false);
-            for (int y = 0; y < h; y++) {
-                for (int x = 0; x < w; x++) {
-                    out.setPixel(x, y, shade(f.kind, src.getPixel(x, y), (x + 0.5f) / w, (y + 0.5f) / h));
+            NativeImage out = new NativeImage(SIZE, SIZE, false);
+            for (int y = 0; y < SIZE; y++) {
+                for (int x = 0; x < SIZE; x++) {
+                    int texel = src.getPixel(x * w / SIZE, y * h / SIZE);
+                    out.setPixel(x, y, shade(f.kind, texel, (x + 0.5f) / SIZE, (y + 0.5f) / SIZE));
                 }
             }
             DynamicTexture tex = textures.get(f);
@@ -100,7 +106,8 @@ public final class PreviewTextures {
         int accent = Settings.rgb(CrystalConfig.s(crystalAccent ? Settings.ACCENT_CRYSTAL : Settings.ACCENT_ANCHOR));
         float[] c;
         if (kind == Kind.GREY || kind == Kind.GRASS) {
-            c = grey(r, g, b);
+            // Greyed by the shader, exactly as in the world
+            c = new float[]{r, g, b};
         } else if (accent == 0) {
             c = new float[]{r, g, b};
         } else {
@@ -134,14 +141,6 @@ public final class PreviewTextures {
 
     private static float luma(float r, float g, float b) {
         return 0.2126f * r + 0.7152f * g + 0.0722f * b;
-    }
-
-    private static float[] grey(float r, float g, float b) {
-        if (!Grade.wanted()) {
-            return new float[]{r, g, b};
-        }
-        float amount = Grade.amount(), t = Grade.tint(), l = luma(r, g, b);
-        return new float[]{r + (l * (1 + 0.06f * t) - r) * amount, g + (l - g) * amount, b + (l * (1 - 0.08f * t) - b) * amount};
     }
 
     /** Same as crystal_bevel in the terrain shader. */
