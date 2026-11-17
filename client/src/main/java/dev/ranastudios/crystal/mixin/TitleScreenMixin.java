@@ -53,6 +53,8 @@ abstract class TitleScreenMixin extends Screen implements TitleArrange.Target {
     @Unique private final List<AbstractWidget> crystal$vanilla = new ArrayList<>();
     @Unique private final List<AbstractWidget> crystal$crystal = new ArrayList<>();
     @Unique private final Map<AbstractWidget, Integer> crystal$baseY = new IdentityHashMap<>();
+    /** Every widget already sorted (or deliberately left alone), so late arrivals are spotted. */
+    @Unique private final Set<GuiEventListener> crystal$seen = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
 
     private TitleScreenMixin() {
         super(Component.empty());
@@ -64,12 +66,16 @@ abstract class TitleScreenMixin extends Screen implements TitleArrange.Target {
         crystal$vanilla.clear();
         crystal$crystal.clear();
         crystal$baseY.clear();
+        crystal$seen.clear();
         AbstractWidget language = null;
 
         // Everything vanilla or other mods put on the title screen slides out,
         // except the shared bottom row and the copyright line
-        int topY = Integer.MAX_VALUE;
+        // The crystal set starts where Singleplayer is: other mods' widgets can sit
+        // anywhere (Essential keeps hidden helper buttons near the top)
+        int topY = height / 4 + 48;
         for (GuiEventListener child : List.copyOf(children())) {
+            crystal$seen.add(child);
             if (!(child instanceof AbstractWidget w) || w instanceof PlainTextButton) {
                 continue;
             }
@@ -78,11 +84,10 @@ abstract class TitleScreenMixin extends Screen implements TitleArrange.Target {
                 language = w;
             } else if (!SHARED.contains(key)) {
                 crystal$vanilla.add(w);
-                topY = Math.min(topY, w.getY());
+                if ("menu.singleplayer".equals(key)) {
+                    topY = w.getY();
+                }
             }
-        }
-        if (topY == Integer.MAX_VALUE) {
-            topY = height / 4 + 48;
         }
 
         int x = width / 2 - 100;
@@ -106,6 +111,8 @@ abstract class TitleScreenMixin extends Screen implements TitleArrange.Target {
             removeWidget(language);
         }
         addRenderableWidget(toggle);
+        crystal$seen.addAll(crystal$crystal);
+        crystal$seen.add(toggle);
 
         for (AbstractWidget w : crystal$vanilla) {
             crystal$baseY.put(w, w.getY());
@@ -123,6 +130,15 @@ abstract class TitleScreenMixin extends Screen implements TitleArrange.Target {
 
     @Unique
     private void crystal$apply(float p) {
+        // Widgets other mods add later (Essential's notice badges, once its
+        // notifications arrive) belong to the vanilla set too
+        for (GuiEventListener child : children()) {
+            if (crystal$seen.add(child) && child instanceof AbstractWidget w && !(w instanceof PlainTextButton)
+                && !SHARED.contains(crystal$key(w))) {
+                crystal$vanilla.add(w);
+                crystal$baseY.put(w, w.getY());
+            }
+        }
         for (AbstractWidget w : crystal$vanilla) {
             crystal$place(w, crystal$baseY.get(w) - Math.round(p * SLIDE), 1.0f - p);
         }

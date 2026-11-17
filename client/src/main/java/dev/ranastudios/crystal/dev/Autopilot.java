@@ -93,12 +93,24 @@ public final class Autopilot {
                     next(now);
                 }
             }
-            case 1 -> { if (t > 3.0) { shot("title_off"); CrystalMode.toggle(); next(now); } }
+            case 1 -> {
+                if (t > 3.0) { shot("title_off"); logTitleWidgets(mc, "vanilla"); CrystalMode.toggle(); next(now); }
+            }
             case 2 -> { if (t > 0.15) { shot("title_mid"); next(now); } }
-            case 3 -> { if (t > 1.2) { shot("title_on"); next(now); } }
+            case 3 -> {
+                if (t > 1.2) {
+                    shot("title_on");
+                    logTitleWidgets(mc, "crystal");
+                    next(now);
+                }
+            }
             case 4 -> {
                 // Leave the title in crystal mode: the bench checks the restored state after restart
                 if (!Boolean.getBoolean("crystal.bench")) {
+                    // Screenshots save on another thread: give the last one time to land
+                    if (t < 1.5) {
+                        return;
+                    }
                     LOGGER.info("Crystal autopilot: title shots done");
                     mc.stop();
                     enabled = false;
@@ -211,5 +223,18 @@ public final class Autopilot {
     private static void shot(String name) {
         Minecraft mc = Minecraft.getInstance();
         Screenshot.grab(mc.gameDirectory, "crystal_" + name + ".png", mc.getMainRenderTarget(), 1, msg -> {});
+    }
+
+    /**
+     * Every title widget: where it is and whether it shows, so other mods' buttons
+     * (Essential, Mod Menu) are checked even when a box covers the screenshot.
+     */
+    private static void logTitleWidgets(Minecraft mc, String mode) {
+        for (var child : mc.screen.children()) {
+            if (child instanceof net.minecraft.client.gui.components.AbstractWidget w) {
+                LOGGER.info("Crystal autopilot: {} title widget {} '{}' at {},{} {}", mode, w.getClass().getSimpleName(),
+                    w.getMessage().getString(), w.getX(), w.getY(), w.visible ? "SHOWN" : "hidden");
+            }
+        }
     }
 }

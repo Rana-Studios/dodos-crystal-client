@@ -340,3 +340,15 @@ Crystal optimizer is new as its own switch: before, "fast crystal" was the only 
 - CC's screens draw their widgets themselves instead of calling Minecraft's `Screen.render`.
 
 **Why:** with Mod Menu installed, its button landed on top of Realms and stayed visible in crystal mode, because CC arranged the title before Mod Menu added it. Edo chose: "mod menu shall be opressed always in crystal mode but not in normal mode". Menu reskin mods (Barium Core) paint a full-screen background at the start of `Screen.render`; CC's server list drew its rows before that call, so they were covered and only the buttons showed. Drawing the widgets directly keeps any such mod from painting between CC's layers, on every CC screen.
+
+## D-46 — Crystal mode hides all of Essential on the title; other mods' backgrounds turn grey (Nov 17, 2026)
+
+**Decision:**
+
+- In crystal mode, nothing of Essential shows on the title screen: its side buttons, the player model and its badges ("NEW", the unread-message count). Vanilla mode shows Essential as usual. This is D-45 applied to Essential, which draws its UI itself, attached to helper buttons it puts on the screen; CC hides those helpers, including any added after the screen opens.
+- The crystal set (Practice, Multiplayer, Mods) starts where Singleplayer is, not at the highest button on the screen (Essential keeps a helper near the top).
+- In crystal mode, any picture another mod draws over at least 90% of the screen while a menu is open (Barium Core's background) fades to grey with the crystal-mode switch, like the title panorama.
+
+**Why:** with Essential installed, its badges floated on the crystal title, and Barium's background stayed in colour while the panorama behind it turned grey. Edo chose to hide Essential completely in crystal mode ("A"): crystal mode stays clean and normal mode is one switch away. Known limit: Essential's buttons don't fade with the switch; they disappear when it is almost done.
+
+**Testing:** Essential can't run in the dev setup (it breaks when its code is converted to the dev setup's names), so `./gradlew :client:prodTitleTest` runs the game the way a launcher does, with the mod jars in `client/run-prod/extra-mods`, and logs every title widget's position and visibility in both modes.

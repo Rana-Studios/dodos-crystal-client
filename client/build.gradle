@@ -10,6 +10,12 @@ repositories {
     maven { url = 'https://api.modrinth.com/maven' }
 }
 
+configurations {
+    productionRuntimeMods {
+        transitive = false
+    }
+}
+
 dependencies {
     minecraft "com.mojang:minecraft:$minecraft_version"
     // Yarn stops at 1.21.11; Mojang's names carry over to every later version
@@ -21,6 +27,10 @@ dependencies {
 
     implementation project(':protocol')
     include project(':protocol')
+
+    // The launcher-like test run (prodTitleTest) loads these as ordinary mod jars
+    productionRuntimeMods "net.fabricmc.fabric-api:fabric-api:$fabric_api_version"
+    productionRuntimeMods "maven.modrinth:sodium:$sodium_version"
 
     testImplementation 'org.yaml:snakeyaml:2.3'
     testImplementation platform("org.junit:junit-bom:$junit_version")
@@ -102,6 +112,18 @@ loom {
             property 'crystal.bench', 'false'
         }
     }
+}
+
+// The title screen with other people's mods, run the way a launcher runs the game
+// (no remapping at start, so mods that break in the dev run, like Essential, work).
+// Put the extra mod jars in client/run-prod/extra-mods; CC, Fabric API and Sodium are added here.
+tasks.register('prodTitleTest', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+    mods.from(tasks.named('remapJar'))
+    mods.from(configurations.productionRuntimeMods)
+    mods.from(fileTree('run-prod/extra-mods') { include '*.jar' })
+    runDir = file('run-prod')
+    jvmArgs.addAll('-Dcrystal.autopilot=true', '-Dcrystal.bench=false')
+    programArgs.addAll('--width', '1920', '--height', '1080')
 }
 
 processResources {
