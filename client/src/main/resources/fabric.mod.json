@@ -6,6 +6,7 @@
   "description": "Vanilla until you switch crystal mode on.",
   "authors": ["Rana Studios"],
   "license": "All-Rights-Reserved",
+  "icon": "assets/crystal/icon.png",
   "environment": "client",
   "entrypoints": {
     "preLaunch": ["dev.ranastudios.crystal.boot.FastRestart"],

@@ -241,7 +241,7 @@ public final class WorldEditScreen extends Screen {
         if (Drills.all().stream().noneMatch(Drill::built)) {
             g.drawString(font, Component.translatable("crystal.edit.nodrills"), rightX, descY + 4, Style.TEXT_FAINT, false);
         }
-        super.render(g, mx, my, partialTick);
+        Style.widgets(g, children(), mx, my, partialTick);
     }
 
     private void label(GuiGraphics g, String key, int x, int y) {

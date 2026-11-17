@@ -1,6 +1,10 @@
 package dev.ranastudios.crystal.ui;
 
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Renderable;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+
+import java.util.List;
 
 /** CC's screen palette and drawing helpers. All colours are ARGB. */
 public final class Style {
@@ -19,6 +23,20 @@ public final class Style {
     public static final int DANGER_HOVER = 0xFFF06368;
 
     private Style() {}
+
+    /**
+     * Draws a CC screen's widgets. CC screens call this instead of Screen.render:
+     * some mods (menu reskins) paint a full-screen background at the start of
+     * Screen.render, which would cover everything a CC screen drew before its
+     * widgets (the server list's rows, dialog panels).
+     */
+    public static void widgets(GuiGraphics g, List<? extends GuiEventListener> children, int mx, int my, float partialTick) {
+        for (GuiEventListener child : children) {
+            if (child instanceof Renderable r) {
+                r.render(g, mx, my, partialTick);
+            }
+        }
+    }
 
     /** Filled rect with a 1 px border. */
     public static void box(GuiGraphics g, int x, int y, int w, int h, int fill, int border) {

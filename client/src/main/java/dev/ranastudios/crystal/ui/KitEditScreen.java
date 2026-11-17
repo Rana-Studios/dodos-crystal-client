@@ -572,7 +572,7 @@ public final class KitEditScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float partialTick) {
-        super.render(g, mx, my, partialTick);
+        Style.widgets(g, children(), mx, my, partialTick);
         ItemStack tooltip = ItemStack.EMPTY;
 
         // Kit inventory

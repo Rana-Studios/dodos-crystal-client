@@ -331,3 +331,12 @@ Crystal optimizer is new as its own switch: before, "fast crystal" was the only 
 - The ping graph shows the current ping large, a smooth line with a soft fill, guide lines and a dashed average, with the numbers underneath.
 
 **Why:** Edo, after playing M6: "i dont like folders. Do single nest only. And add a way to edit/delete them"; "the MOTD breaks because the width of the thing is different"; "the entire GUI is a little difficult for new people, like i didnt know if tags are separated by a comma or by what"; "the graph is visually a little ugly". He chose to move a deleted folder's servers to the top of the list.
+
+## D-45 — Other mods' title buttons stay out of crystal mode; CC screens draw their own widgets (Nov 17, 2026)
+
+**Decision:**
+
+- Buttons other mods add to the title screen (Mod Menu's "Mods") belong to the vanilla set, as the design already said: shown in vanilla mode where that mod puts them, hidden in crystal mode. CC's "Mods (soon)" placeholder stays in crystal mode. CC sorts the buttons only after every mod has added its own (a later phase of Fabric's after-init event), so those mods never see CC's crystal buttons.
+- CC's screens draw their widgets themselves instead of calling Minecraft's `Screen.render`.
+
+**Why:** with Mod Menu installed, its button landed on top of Realms and stayed visible in crystal mode, because CC arranged the title before Mod Menu added it. Edo chose: "mod menu shall be opressed always in crystal mode but not in normal mode". Menu reskin mods (Barium Core) paint a full-screen background at the start of `Screen.render`; CC's server list drew its rows before that call, so they were covered and only the buttons showed. Drawing the widgets directly keeps any such mod from painting between CC's layers, on every CC screen.
