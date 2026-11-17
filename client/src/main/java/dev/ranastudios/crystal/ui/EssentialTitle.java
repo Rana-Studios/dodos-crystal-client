@@ -10,17 +10,19 @@ import java.util.Set;
 /**
  * Crystal mode hides all of Essential on the title screen (D-46). Hiding its
  * helper buttons hides most of its UI, but its badges ("NEW", the unread
- * message count) are drawn regardless. Essential draws its title UI on an
- * overlay layer of the "AboveScreenContent" priority, so while the title is
- * in crystal mode CC switches those layers off; its pop-up boxes and toasts
- * are on other layers and keep working. CC only switches back on what it
+ * message count) are drawn regardless. Essential draws its UI on overlay
+ * layers, so while the title is in crystal mode CC switches off every layer
+ * below its pop-ups (BelowScreen up to AboveScreen); pop-up boxes (Modal),
+ * toasts (Notifications) and anything above keep working. CC only switches back on what it
  * switched off. Done by name, without depending on Essential: without
  * Essential, or if Essential changes these names, this does nothing.
  */
 public final class EssentialTitle {
     private static final String MANAGER = "gg.essential.gui.overlay.OverlayManagerImpl";
     private static final String LAYER = "gg.essential.gui.overlay.Layer";
-    private static final String PRIORITY = "AboveScreenContent";
+    /** The layers Essential's menu UI can be on; Modal, Notifications and Highest stay. */
+    private static final Set<String> MENU_LAYERS = Set.of("BelowScreen", "BelowScreenContent", "AboveScreenContent", "AboveScreen");
+    private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("Crystal");
 
     /** null until looked up; empty list field means Essential isn't installed. */
     private static List<?> layers;
@@ -41,11 +43,17 @@ public final class EssentialTitle {
                 return;
             }
             if (hide) {
+                boolean hidOne = false;
                 for (Object layer : List.copyOf(layers)) {
-                    if (PRIORITY.equals(String.valueOf(getPriority.invoke(layer))) && (Boolean) getRendered.invoke(layer)) {
+                    if (MENU_LAYERS.contains(priority(layer)) && (Boolean) getRendered.invoke(layer)) {
                         setRendered.invoke(layer, false);
                         HIDDEN.add(layer);
+                        hidOne = true;
                     }
+                }
+                if (hidOne) {
+                    // Where Essential's badges are, for when one still shows (D-46)
+                    LOGGER.info("Crystal: crystal-mode title, {}", describe());
                 }
             } else {
                 for (Object layer : HIDDEN) {
@@ -69,12 +77,44 @@ public final class EssentialTitle {
         try {
             StringBuilder sb = new StringBuilder("Essential layers:");
             for (Object layer : List.copyOf(layers)) {
-                sb.append(' ').append(getPriority.invoke(layer)).append('=').append((Boolean) getRendered.invoke(layer) ? "SHOWN" : "hidden");
+                sb.append(' ').append(priority(layer)).append('=').append((Boolean) getRendered.invoke(layer) ? "SHOWN" : "hidden");
+                int flags = flags(api(layer).getMethod("getWindow").invoke(layer), 0);
+                if (flags > 0) {
+                    sb.append("(").append(flags).append(" badges)");
+                }
             }
             return sb.toString();
         } catch (ReflectiveOperationException | RuntimeException e) {
             return "Essential layers: unknown (" + e + ")";
         }
+    }
+
+    /** Badges (Essential's *Flag components) under an Elementa component, a few levels deep. */
+    private static int flags(Object component, int depth) throws ReflectiveOperationException {
+        if (component == null || depth > 12) {
+            return 0;
+        }
+        int n = component.getClass().getSimpleName().endsWith("Flag") ? 1 : 0;
+        for (Object child : List.copyOf((List<?>) component.getClass().getMethod("getChildren").invoke(component))) {
+            n += flags(child, depth + 1);
+        }
+        return n;
+    }
+
+    /**
+     * A layer's priority by name: an enum constant up to Essential 1.3
+     * (AboveScreenContent), its own small class from 1.5 (LayerPriority$AboveScreenContent).
+     */
+    private static String priority(Object layer) throws ReflectiveOperationException {
+        Object p = getPriority.invoke(layer);
+        if (p instanceof Enum<?> e) {
+            return e.name();
+        }
+        return p == null ? "" : p.getClass().getSimpleName();
+    }
+
+    private static Class<?> api(Object layer) {
+        return getPriority.getDeclaringClass();
     }
 
     private static boolean lookup() throws ReflectiveOperationException {
