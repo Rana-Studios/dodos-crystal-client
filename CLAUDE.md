@@ -11,7 +11,7 @@ memory of a previous session.
 
 | File | Covers |
 |---|---|
-| `docs/DESIGN-v0_13.md` | everything: toggle, practice, kits, HUD, multiplayer, options, visuals, bundled mods, architecture, milestones |
+| `docs/DESIGN-v0_14.md` | everything: toggle, practice, kits, HUD, multiplayer, options, visuals, bundled mods, architecture, milestones |
 | `docs/DECISIONS.md` | resolved decisions with reasoning — check before re-opening anything |
 
 Version suffixes are intentional. New versions are new files next to the old
@@ -44,7 +44,11 @@ under simulated ping, dark GUIs, GPU cost): `./gradlew :client:runVisualTest`
 ("Crystal visual check" lines; it restores config.json at the end). M6 self test with
 a real Paper server (server list, pings, join, reconnect after the server is killed,
 no reconnect after a kick): `python tools/mp_server_test.py` ("Crystal mp check"
-lines). At the start of every milestone run `python tools/sync_delve_rules.py`
+lines). M7 stage 1 self test (Freeplay and its dummy, both rulesets):
+`./gradlew :client:runFreeplayTest` ("Crystal freeplay check" lines). The title
+screen with real mod jars (Essential, Barium, Mod Menu), run like a launcher:
+`./gradlew :client:prodTitleTest`, with the jars in `client/run-prod/extra-mods`.
+At the start of every milestone run `python tools/sync_delve_rules.py`
 and then the unit tests: a failing DelveRulesMatchTest means the live delvepvp
 server changed (D-15).
 

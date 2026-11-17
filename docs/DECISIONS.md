@@ -352,3 +352,21 @@ Crystal optimizer is new as its own switch: before, "fast crystal" was the only 
 **Why:** with Essential installed, its badges floated on the crystal title, and Barium's background stayed in colour while the panorama behind it turned grey. Edo chose to hide Essential completely in crystal mode ("A"): crystal mode stays clean and normal mode is one switch away. Known limit: Essential's UI doesn't fade with the switch; it disappears when the switch is almost done, together with the vanilla buttons.
 
 **Testing:** Essential can't run in the dev setup (it breaks when its code is converted to the dev setup's names), so `./gradlew :client:prodTitleTest` runs the game the way a launcher does, with the mod jars in `client/run-prod/extra-mods`, and logs every title widget's position and visibility in both modes.
+
+## D-47 — M7 splits into M7, M8 and M9; M7 is built in four stages (Nov 17, 2026)
+
+**Decision:** M7 = the drills and AI Combat v1. M8 = Custom worlds and Invite Friends. M9 = bundled mods, the Mods screen and polish. M7 is built in four stages, each played by Edo before the next: 1. the dummy and Freeplay; 2. Anchor Drill and Safe Anchor; 3. Refill, D-Tap and Hit-Crystal; 4. AI Combat v1.
+
+**Why:** the old M7 held three unrelated risky areas (drills, a background server, downloading mods and restarting the game). Practice is what CC is for and builds on the drill framework, so it comes first. Custom worlds and Invite Friends both run a server in the background, so they go together. Freeplay comes first inside M7 because its dummy is what Refill, D-Tap, Hit-Crystal and the AI need. The trade-off: friends and Custom worlds wait two milestones longer. Edo agreed.
+
+## D-48 — Scores only for drills with a clear good run (Nov 17, 2026)
+
+**Decision:** Obi Cycle, Anchor Drill, Safe Anchor, Refill, D-Tap and Hit-Crystal end with the results screen (0–100 score, rank, personal best). Freeplay has no score, no end and no countdown: it shows live numbers and runs until the player restarts or leaves.
+
+**Why:** a score for free play measures nothing, and a countdown only makes the player wait when there is nothing to time. Edo chose this ("second", "skip").
+
+## D-49 — The dummy: still, head follows, CC skin, Tier Test kit (Nov 17, 2026)
+
+**Decision:** the dummy never walks; knockback moves it, and it is back on its spot once it lands. Its head follows the player. It wears CC's own skin and the predefined Tier Test kit (netherite, enchanted as the kit is). Dummy totems: infinite by default, or 0–64. It comes back 2 seconds after dying.
+
+**Why:** Edo: "the dummy should stay still", "head follows", "cc skin", "use the predefined tt kit", and yes to infinite-or-a-number totems. A skin of its own reads as a target at once and fits crystal mode. Putting it back after knockback keeps it still without making hits look wrong (D-Tap later needs the knock-up).

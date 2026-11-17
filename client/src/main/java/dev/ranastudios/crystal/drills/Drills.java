@@ -16,7 +16,7 @@ public final class Drills {
     static {
         // Designed in DESIGN §Presets, built from M3 on; greyed until then
         ALL.add(new ObiCycleDrill());
-        planned("freeplay", Items.ARMOR_STAND);
+        ALL.add(new FreeplayDrill());
         planned("anchor_drill", Items.RESPAWN_ANCHOR);
         planned("safe_anchor", Items.GLOWSTONE);
         planned("refill", Items.TOTEM_OF_UNDYING);

@@ -25,6 +25,17 @@ public interface DrillRun {
     /** Built at setup and rebuilt on every reset. */
     Arena arena();
 
+    /**
+     * False for drills with no score and no end (Freeplay, D-48): no 3-2-1, the
+     * run starts at once and only stops when the player restarts or leaves.
+     */
+    default boolean countdown() {
+        return true;
+    }
+
+    /** The run is replaced (restart) or the world closes: remove what it added outside the arena (dummies). */
+    default void stop(ServerLevel level) {}
+
     /** The player takes no damage and no knockback for the whole drill. */
     default boolean protectsPlayer() {
         return false;

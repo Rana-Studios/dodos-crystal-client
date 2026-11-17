@@ -42,6 +42,7 @@
     "PauseScreenMixin",
     "ping.ConnectionMixin",
     "preview.SpriteContentsAccessor",
+    "render.DummySkinMixin",
     "render.ExplosionEffectsMixin",
     "render.HurtShakeMixin",
     "render.ScreenEffectsMixin",
