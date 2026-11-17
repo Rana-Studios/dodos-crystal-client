@@ -27,14 +27,17 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * CC's server list (DESIGN §Multiplayer): folders one level deep, tags that
- * filter, pins, sorting, a colour stripe per server, the ping in green,
- * orange or red, the Crystal Ready badge; right click opens the server card,
- * hovering the ping shows the last two minutes. Servers drag into folders and
- * folders into folders.
+ * CC's server list (DESIGN §Multiplayer): folders (never inside each
+ * other), tags that filter, pins, sorting, a colour stripe per server, the
+ * ping in green, orange or red, the Crystal Ready badge. Right click opens a
+ * server's or a folder's card; hovering the ping shows the last two
+ * minutes; servers drag onto folders. The MOTD gets its own two lines at
+ * vanilla's width, so it looks the way the server designed it.
  */
 public final class ServersScreen extends Screen {
     private static final int ROW_SERVER = 38;
+    /** Vanilla's MOTD width in its server list: servers centre and pad their MOTD for it. */
+    private static final int MOTD_W = 270;
     private static final int ROW_FOLDER = 18;
     private static final int INDENT = 12;
     private static final int TOP = 52;
@@ -49,7 +52,8 @@ public final class ServersScreen extends Screen {
     private double scroll;
     private int contentH;
     private @Nullable String selected;
-    private @Nullable Card card;
+    private @Nullable Popup card;
+    private @Nullable String forcedGraph;
     private @Nullable Component message;
     private long messageUntil;
 
@@ -82,26 +86,34 @@ public final class ServersScreen extends Screen {
         Servers.importVanillaOnce();
         contentW = Math.min(width - 32, 560);
         left = (width - contentW) / 2;
-        listBottom = height - 36;
+        // Room under the list for the help line
+        listBottom = height - 46;
         card = null;
         needsSelection.clear();
 
         Component sortLabel = Component.translatable("crystal.servers.sort", Component.translatable("crystal.servers.sort." + store().sort().name().toLowerCase(Locale.ROOT)));
         int sw = font.width(sortLabel) + 16;
-        addRenderableWidget(new CButton(left + contentW - sw, 8, sw, 16, sortLabel, b -> cycleSort()));
+        tip(addRenderableWidget(new CButton(left + contentW - sw, 8, sw, 16, sortLabel, b -> cycleSort())), "crystal.servers.tip.sort");
         Component folderLabel = Component.translatable("crystal.servers.new_folder");
         int fw = font.width(folderLabel) + 16;
-        addRenderableWidget(new CButton(left + contentW - sw - 4 - fw, 8, fw, 16, folderLabel, b -> newFolder()));
+        tip(addRenderableWidget(new CButton(left + contentW - sw - 4 - fw, 8, fw, 16, folderLabel, b -> newFolder())), "crystal.servers.tip.folder");
 
         int y = height - 28;
         int w5 = (contentW - 4 * 4) / 5;
-        needsSelection.add(addRenderableWidget(new CButton(left, y, w5, 20, Component.translatable("selectServer.select"), CButton.Kind.PRIMARY,
-            b -> withSelected(this::join))));
-        addRenderableWidget(new CButton(left + (w5 + 4), y, w5, 20, Component.translatable("selectServer.add"), b -> addServer()));
-        addRenderableWidget(new CButton(left + 2 * (w5 + 4), y, w5, 20, Component.translatable("crystal.servers.direct"), b -> directConnect()));
-        addRenderableWidget(new CButton(left + 3 * (w5 + 4), y, w5, 20, Component.translatable("selectServer.refresh"), b -> refresh()));
+        needsSelection.add(tip(addRenderableWidget(new CButton(left, y, w5, 20, Component.translatable("selectServer.select"), CButton.Kind.PRIMARY,
+            b -> withSelected(this::join))), "crystal.servers.tip.join"));
+        tip(addRenderableWidget(new CButton(left + (w5 + 4), y, w5, 20, Component.translatable("selectServer.add"), b -> addServer())), "crystal.servers.tip.add");
+        tip(addRenderableWidget(new CButton(left + 2 * (w5 + 4), y, w5, 20, Component.translatable("crystal.servers.direct"), b -> directConnect())),
+            "crystal.servers.tip.direct");
+        tip(addRenderableWidget(new CButton(left + 3 * (w5 + 4), y, w5, 20, Component.translatable("selectServer.refresh"), b -> refresh())),
+            "crystal.servers.tip.refresh");
         addRenderableWidget(new CButton(left + 4 * (w5 + 4), y, contentW - 4 * (w5 + 4), 20, Component.translatable("gui.back"), b -> onClose()));
         layoutRows();
+    }
+
+    private static CButton tip(CButton b, String key) {
+        b.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable(key)));
+        return b;
     }
 
     private void layoutRows() {
@@ -111,7 +123,7 @@ public final class ServersScreen extends Screen {
         if (tagFilter != null && !s.allTags().contains(tagFilter)) {
             tagFilter = null;
         }
-        for (ServerStore.Folder f : s.children(null)) {
+        for (ServerStore.Folder f : s.folders()) {
             y = folder(f, 0, y);
         }
         for (ServerStore.Entry e : s.servers(null, tagFilter, Servers::ping, Servers::players)) {
@@ -130,9 +142,6 @@ public final class ServersScreen extends Screen {
         y += ROW_FOLDER + 2;
         if (f.collapsed) {
             return y;
-        }
-        for (ServerStore.Folder child : store().children(f.id)) {
-            y = folder(child, depth + 1, y);
         }
         for (ServerStore.Entry e : store().servers(f.id, tagFilter, Servers::ping, Servers::players)) {
             rows.add(new Row(null, e, depth + 1, y, ROW_SERVER));
@@ -189,7 +198,7 @@ public final class ServersScreen extends Screen {
     private void newFolder() {
         minecraft.setScreen(new KitsScreen.NameDialog(this, Component.translatable("crystal.servers.new_folder"), "",
             name -> {
-                store().addFolder(name, null);
+                store().addFolder(name);
                 store().save();
             }));
     }
@@ -285,6 +294,10 @@ public final class ServersScreen extends Screen {
             layoutRows();
             return true;
         }
+        if (event.button() == GLFW.GLFW_MOUSE_BUTTON_RIGHT && r.folder() != null) {
+            card = new FolderCard(r.folder(), (int) mx, (int) my);
+            return true;
+        }
         if (event.button() != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
             return false;
         }
@@ -338,11 +351,7 @@ public final class ServersScreen extends Screen {
         String into = target == null ? null
             : target.folder() != null ? target.folder().id
             : target.server() != null ? target.server().folder : null;
-        boolean changed = switch (p) {
-            case ServerStore.Entry e -> store().move(e, into);
-            case ServerStore.Folder f -> store().moveFolder(f, target != null && target.folder() != null ? target.folder().id : null);
-            default -> false;
-        };
+        boolean changed = p instanceof ServerStore.Entry e && store().move(e, into);
         if (changed) {
             store().save();
             layoutRows();
@@ -403,8 +412,10 @@ public final class ServersScreen extends Screen {
         }
         g.disableScissor();
         if (rows.isEmpty()) {
-            g.drawCenteredString(font, Component.translatable("crystal.servers.empty"), width / 2, TOP + 30, Style.TEXT_FAINT);
+            g.drawCenteredString(font, Component.translatable("crystal.servers.empty"), width / 2, TOP + 30, Style.TEXT_DIM);
         }
+        // How the list works, always in view for someone new
+        g.drawCenteredString(font, help(), width / 2, listBottom + 6, Style.TEXT_FAINT);
         if (contentH > listBottom - TOP) {
             int viewH = listBottom - TOP;
             int barH = Math.max(20, viewH * viewH / contentH);
@@ -418,10 +429,13 @@ public final class ServersScreen extends Screen {
             g.drawString(font, name, mx + 12, my - 3, Style.TEXT, false);
         }
         if (message != null && Util.getMillis() < messageUntil) {
-            g.drawCenteredString(font, message, width / 2, listBottom + 2 - 0, Style.TEXT_DIM);
+            g.fill(left, listBottom + 3, left + contentW, listBottom + 16, Style.PANEL);
+            g.drawCenteredString(font, message, width / 2, listBottom + 6, Style.TEXT);
         }
         super.render(g, mx, my, partialTick);
-        if (card != null) {
+        if (forcedGraph != null) {
+            store().entry(forcedGraph).ifPresent(e -> pingGraph(g, e, width / 2 - 86, TOP + 40));
+        } else if (card != null) {
             card.render(g, mx, my);
         } else if (hoveredRow != null && hoveredRow.server() != null && overPing(hoveredRow, mx, my)) {
             pingGraph(g, hoveredRow.server(), mx, my);
@@ -476,42 +490,7 @@ public final class ServersScreen extends Screen {
         Identifier icon = Servers.icon(e);
         g.blit(RenderPipelines.GUI_TEXTURED, icon != null ? icon : DEFAULT_ICON, x + 6, top + 3, 0f, 0f, 32, 32, 32, 32);
         int tx = x + 44;
-        String name = e.name;
-        int nameRoom = w - 44 - 90;
-        g.drawString(font, font.plainSubstrByWidth(name, nameRoom), tx, top + 4, Style.TEXT, false);
-        int after = tx + Math.min(nameRoom, font.width(name)) + 5;
-        if (e.pinned) {
-            Style.pin(g, after + 3, top + 7, true, false);
-            after += 10;
-        }
-        if (e.crystalReady) {
-            String badge = Component.translatable("crystal.servers.ready").getString();
-            int bw = font.width(badge) + 8;
-            Style.box(g, after, top + 2, bw, 11, Style.ACCENT_SOFT, Style.ACCENT);
-            g.drawString(font, badge, after + 4, top + 4, Style.TEXT, false);
-            after += bw + 4;
-        }
-        // Tags, then the MOTD
-        int chipX = tx;
-        for (String t : e.tags) {
-            int cw = font.width(t) + 8;
-            if (chipX + cw > x + w - 90) {
-                break;
-            }
-            int c = rgb(store().tagColour(t));
-            Style.box(g, chipX, top + 15, cw, 10, ARGB.multiplyAlpha(c, 0.30f), c);
-            g.drawString(font, t, chipX + 4, top + 16, Style.TEXT, false);
-            chipX += cw + 3;
-        }
-        Component motd = live.data.motd == null ? Component.empty() : live.data.motd;
-        List<FormattedCharSequence> lines = font.split(motd, w - 44 - 90);
-        if (!lines.isEmpty()) {
-            g.drawString(font, lines.getFirst(), e.tags.isEmpty() ? tx : chipX + 2, e.tags.isEmpty() ? top + 16 : top + 16, Style.TEXT_FAINT, false);
-        }
-        if (lines.size() > 1 || !e.tags.isEmpty() && lines.size() > 0) {
-            g.drawString(font, lines.size() > 1 ? lines.get(1) : FormattedCharSequence.EMPTY, tx, top + 27, Style.TEXT_FAINT, false);
-        }
-        // Ping and players at the right
+        // Right of the first line: players, then the ping in its colour
         int px = x + w - 8;
         String ping;
         int pc;
@@ -523,17 +502,73 @@ public final class ServersScreen extends Screen {
             pc = Style.DANGER;
         } else {
             ping = live.stats.last() + " ms";
-            pc = switch (live.stats.quality()) {
-                case GOOD -> 0xFF4ADE80;
-                case JITTERY -> 0xFFFF8A2A;
-                default -> Style.DANGER;
-            };
+            pc = quality(live.stats.quality());
         }
         g.drawString(font, ping, px - font.width(ping), top + 4, pc, false);
+        int right = px - font.width(ping) - 8;
         if (live.data.players != null && live.stats.last() >= 0) {
             String pl = live.data.players.online() + "/" + live.data.players.max();
-            g.drawString(font, pl, px - font.width(pl), top + 16, Style.TEXT_DIM, false);
+            g.drawString(font, pl, right - font.width(pl), top + 4, Style.TEXT_DIM, false);
+            right -= font.width(pl) + 8;
         }
+        // First line: name, pin, badge, then tags while they fit
+        String name = e.name;
+        int nameRoom = Math.max(40, right - tx - 4);
+        g.drawString(font, font.plainSubstrByWidth(name, nameRoom), tx, top + 4, Style.TEXT, false);
+        int after = tx + Math.min(nameRoom, font.width(name)) + 5;
+        if (e.pinned) {
+            Style.pin(g, after + 3, top + 7, true, false);
+            after += 10;
+        }
+        if (e.crystalReady && after + 30 < right) {
+            String badge = Component.translatable("crystal.servers.ready").getString();
+            int bw = font.width(badge) + 8;
+            Style.box(g, after, top + 2, bw, 11, Style.ACCENT_SOFT, Style.ACCENT);
+            g.drawString(font, badge, after + 4, top + 4, Style.TEXT, false);
+            after += bw + 4;
+        }
+        for (String t : e.tags) {
+            int cw = font.width(t) + 8;
+            if (after + cw > right) {
+                break;
+            }
+            int c = rgb(store().tagColour(t));
+            Style.box(g, after, top + 2, cw, 11, ARGB.multiplyAlpha(c, 0.30f), c);
+            g.drawString(font, t, after + 4, top + 4, Style.TEXT, false);
+            after += cw + 3;
+        }
+        // The MOTD: two lines split at vanilla's width, so centring and padding land where the server meant
+        Component motd = live.data.motd == null ? Component.empty() : live.data.motd;
+        List<FormattedCharSequence> lines = font.split(motd, MOTD_W);
+        g.enableScissor(tx, top + 14, x + w - 6, top + ROW_SERVER - 1);
+        for (int k = 0; k < Math.min(2, lines.size()); k++) {
+            g.drawString(font, lines.get(k), tx, top + 15 + k * 10, 0xFF8A8A99, false);
+        }
+        g.disableScissor();
+    }
+
+    /** As many tips as fit on one line, most useful first. */
+    private String help() {
+        StringBuilder sb = new StringBuilder();
+        for (String key : List.of("crystal.servers.help.right", "crystal.servers.help.drag", "crystal.servers.help.hover")) {
+            String tip = Component.translatable(key).getString();
+            String next = sb.isEmpty() ? tip : sb + "  ·  " + tip;
+            if (font.width(next) > contentW) {
+                break;
+            }
+            sb.setLength(0);
+            sb.append(next);
+        }
+        return sb.toString();
+    }
+
+    private static int quality(PingStats.Quality q) {
+        return switch (q) {
+            case GOOD -> 0xFF4ADE80;
+            case JITTERY -> 0xFFFF8A2A;
+            case BAD -> Style.DANGER;
+            default -> Style.TEXT_FAINT;
+        };
     }
 
     private boolean overPing(Row r, int mx, int my) {
@@ -542,32 +577,75 @@ public final class ServersScreen extends Screen {
         return mx >= right - 70 && mx <= right && my >= top + 2 && my <= top + 14;
     }
 
-    /** The last two minutes of pings, with average, lowest, highest and jitter. */
+    /**
+     * The last two minutes of pings: the current ping big in its colour, a
+     * smooth line with a soft fill under it, faint guide lines, a dashed line
+     * at the average, and the numbers underneath.
+     */
     private void pingGraph(GuiGraphics g, ServerStore.Entry e, int mx, int my) {
         PingStats s = Servers.live(e).stats;
-        int w = 150, h = 62;
-        int x = Math.min(mx + 10, width - w - 4), y = Math.min(my + 10, height - h - 4);
+        int w = 172, h = 92;
+        int x = Math.min(mx + 12, width - w - 4), y = Math.min(my + 12, height - h - 4);
         Style.box(g, x, y, w, h, Style.PANEL, Style.BORDER);
+        int colour = quality(s.quality());
+        long last = s.last();
+        String now = s.size() == 0 ? "..." : last < 0 ? Component.translatable("crystal.servers.no_answer").getString() : last + " ms";
+        var pose = g.pose();
+        pose.pushMatrix();
+        pose.translate(x + 8, y + 7);
+        pose.scale(1.5f, 1.5f);
+        g.drawString(font, now, 0, 0, colour, false);
+        pose.popMatrix();
+        String label = Component.translatable("crystal.servers.graph.title").getString();
+        g.drawString(font, label, x + w - 8 - font.width(label), y + 9, Style.TEXT_FAINT, false);
+
+        int gx = x + 8, gy = y + 26, gw = w - 16, gh = 38;
         long[] series = s.series();
-        long top = Math.max(50, s.max() + 10);
-        int gx = x + 6, gy = y + 6, gw = w - 12, gh = 30;
-        g.fill(gx, gy + gh, gx + gw, gy + gh + 1, Style.BORDER);
-        int n = series.length;
-        for (int i = 0; i < n; i++) {
-            int bx = gx + (n <= 1 ? gw - 3 : (int) ((long) i * (gw - 3) / (n - 1)));
-            if (series[i] < 0) {
-                g.fill(bx, gy, bx + 2, gy + gh, ARGB.multiplyAlpha(Style.DANGER, 0.5f));
-                continue;
-            }
-            int bh = Math.max(1, (int) (series[i] * gh / top));
-            int c = series[i] >= PingStats.BAD_MS ? Style.DANGER : Style.ACCENT;
-            g.fill(bx, gy + gh - bh, bx + 2, gy + gh, c);
+        long top = Math.max(60, Math.round(Math.max(s.max(), 0) * 1.25));
+        // Guide lines at a third and two thirds
+        for (int k = 1; k <= 2; k++) {
+            int ly = gy + gh - gh * k / 3;
+            g.fill(gx, ly, gx + gw, ly + 1, 0x14FFFFFF);
         }
-        String line = s.size() == 0 ? Component.translatable("crystal.servers.graph_wait").getString()
-            : Component.translatable("crystal.servers.graph", s.average(), s.min(), s.max(), s.jitter()).getString();
-        g.drawString(font, font.plainSubstrByWidth(line, w - 10), x + 5, y + 42, Style.TEXT_DIM, false);
-        String loss = Component.translatable("crystal.servers.loss", Math.round(s.loss() * 100)).getString();
-        g.drawString(font, loss, x + 5, y + 52, Style.TEXT_FAINT, false);
+        g.fill(gx, gy + gh, gx + gw, gy + gh + 1, Style.BORDER);
+        if (series.length >= 1) {
+            int n = series.length;
+            int prevY = -1;
+            for (int px = 0; px < gw; px++) {
+                // Position along the series, interpolated between samples: a smooth line, not bars
+                float f = n == 1 ? n - 1 : px * (n - 1) / (float) (gw - 1);
+                int i0 = Math.min(n - 1, (int) f), i1 = Math.min(n - 1, i0 + 1);
+                long a = series[i0], b = series[i1];
+                if (a < 0 || b < 0) {
+                    // A lost ping: a faint red column
+                    g.fill(gx + px, gy, gx + px + 1, gy + gh, 0x30E5484D);
+                    prevY = -1;
+                    continue;
+                }
+                float v = a + (b - a) * (f - i0);
+                int vy = gy + gh - Math.round(Math.min(v, top) * gh / top);
+                g.fill(gx + px, vy, gx + px + 1, gy + gh, ARGB.multiplyAlpha(colour, 0.18f));
+                int from = prevY < 0 ? vy : Math.min(prevY, vy), to = prevY < 0 ? vy : Math.max(prevY, vy);
+                g.fill(gx + px, from, gx + px + 1, to + 1, colour);
+                prevY = vy;
+            }
+            long avg = s.average();
+            if (avg >= 0) {
+                int ay = gy + gh - Math.round(Math.min(avg, top) * gh / (float) top);
+                for (int px = 0; px < gw; px += 6) {
+                    g.fill(gx + px, ay, gx + px + 3, ay + 1, 0x99FFFFFF);
+                }
+            }
+        } else {
+            g.drawCenteredString(font, Component.translatable("crystal.servers.graph_wait"), gx + gw / 2, gy + gh / 2 - 4, Style.TEXT_FAINT);
+        }
+        String line = s.size() == 0 ? "" : Component.translatable("crystal.servers.graph", s.average(), s.jitter(), s.min(), s.max()).getString();
+        g.drawString(font, font.plainSubstrByWidth(line, w - 16), x + 8, y + h - 22, Style.TEXT_DIM, false);
+        if (s.loss() > 0) {
+            g.drawString(font, Component.translatable("crystal.servers.loss", Math.round(s.loss() * 100)), x + 8, y + h - 12, 0xFFE5484D, false);
+        } else {
+            g.drawString(font, Component.translatable("crystal.servers.graph.window"), x + 8, y + h - 12, Style.TEXT_FAINT, false);
+        }
     }
 
     static int rgb(@Nullable String hex) {
@@ -584,7 +662,65 @@ public final class ServersScreen extends Screen {
      * your stats, and every action. Colour and Move to folder open a row of
      * choices inside the card.
      */
-    private final class Card {
+    /** A card over the list (a server's or a folder's). */
+    private interface Popup {
+        void render(GuiGraphics g, int mx, int my);
+
+        /** True when the click was inside the card. */
+        boolean click(double mx, double my);
+    }
+
+    /** Right click on a folder: Rename and Delete (its servers move to the top, D-44). */
+    private final class FolderCard implements Popup {
+        private static final int W = 160;
+        private final ServerStore.Folder f;
+        private final int x, y;
+
+        FolderCard(ServerStore.Folder f, int mx, int my) {
+            this.f = f;
+            this.x = Math.clamp(mx, 4, width - W - 4);
+            this.y = Math.clamp(my, 4, height - 60);
+        }
+
+        @Override
+        public void render(GuiGraphics g, int mx, int my) {
+            Style.box(g, x, y, W, 52, Style.PANEL, Style.BORDER);
+            g.drawString(font, font.plainSubstrByWidth(f.name, W - 12), x + 6, y + 5, Style.TEXT, false);
+            String[] keys = {"crystal.servers.folder.rename", "crystal.servers.folder.delete"};
+            for (int i = 0; i < 2; i++) {
+                int ay = y + 20 + i * 15;
+                if (mx >= x && mx < x + W && my >= ay && my < ay + 15) {
+                    g.fill(x + 1, ay, x + W - 1, ay + 15, Style.CARD_HOVER);
+                }
+                g.drawString(font, Component.translatable(keys[i]), x + 8, ay + 4, i == 1 ? Style.DANGER : Style.TEXT, false);
+            }
+        }
+
+        @Override
+        public boolean click(double mx, double my) {
+            if (mx < x || mx >= x + W || my < y || my >= y + 52) {
+                return false;
+            }
+            if (my >= y + 20 && my < y + 35) {
+                minecraft.setScreen(new KitsScreen.NameDialog(ServersScreen.this, Component.translatable("crystal.servers.folder.rename"), f.name,
+                    name -> {
+                        store().rename(f, name);
+                        store().save();
+                    }));
+            } else if (my >= y + 35 && my < y + 50) {
+                minecraft.setScreen(new ConfirmDialog(ServersScreen.this, Component.translatable("crystal.servers.folder.delete_title"),
+                    Component.translatable("crystal.servers.folder.delete_body", f.name, store().count(f.id)),
+                    Component.translatable("crystal.servers.delete.confirm"), () -> {
+                        store().removeFolder(f);
+                        store().save();
+                        minecraft.setScreen(ServersScreen.this);
+                    }));
+            }
+            return true;
+        }
+    }
+
+    private final class Card implements Popup {
         private static final int W = 220;
         private final ServerStore.Entry e;
         private final int x, y;
@@ -639,7 +775,8 @@ public final class ServersScreen extends Screen {
             return 70 + actions.size() * 15 + extra + 6;
         }
 
-        void render(GuiGraphics g, int mx, int my) {
+        @Override
+        public void render(GuiGraphics g, int mx, int my) {
             int h = height();
             Style.box(g, x, y, W, h, Style.PANEL, Style.BORDER);
             int c = e.colour != null ? rgb(e.colour) : Style.ACCENT;
@@ -683,8 +820,7 @@ public final class ServersScreen extends Screen {
                     folders.add(null);
                     folders.addAll(store().state().folders);
                     for (ServerStore.Folder f : folders) {
-                        String label = f == null ? Component.translatable("crystal.servers.top").getString()
-                            : (f.parent != null ? "   " : "") + f.name;
+                        String label = f == null ? Component.translatable("crystal.servers.top").getString() : f.name;
                         boolean here = f == null ? e.folder == null : f.id.equals(e.folder);
                         g.drawString(font, (here ? "• " : "  ") + label, x + 14, ay + 3, here ? Style.ACCENT : Style.TEXT_DIM, false);
                         ay += 14;
@@ -694,7 +830,8 @@ public final class ServersScreen extends Screen {
             }
         }
 
-        boolean click(double mx, double my) {
+        @Override
+        public boolean click(double mx, double my) {
             if (mx < x || mx >= x + W || my < y || my >= y + height()) {
                 return false;
             }
@@ -745,6 +882,15 @@ public final class ServersScreen extends Screen {
             selected = id;
             card = new Card(e, width / 2 - 110, TOP + 10);
         });
+    }
+
+    public void openFolderCardForTest(String id) {
+        store().folder(id).ifPresent(f -> card = new FolderCard(f, width / 2 - 80, TOP + 10));
+    }
+
+    /** Shows a server's ping graph as if hovered (self test). */
+    public void showGraphForTest(String id) {
+        forcedGraph = id;
     }
 
     public int rowCount() {

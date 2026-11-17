@@ -117,8 +117,8 @@ public final class MpAutopilot {
                     ServerStore.Entry dead = s.byIp("crystal-test.invalid").orElseThrow();
                     liveId = live.id;
                     deadId = dead.id;
-                    ServerStore.Folder cpvp = s.addFolder("CPvP", null);
-                    ServerStore.Folder eu = s.addFolder("EU", cpvp.id);
+                    ServerStore.Folder cpvp = s.addFolder("CPvP");
+                    ServerStore.Folder eu = s.addFolder("EU");
                     s.move(live, eu.id);
                     live.tags = ServerStore.cleanTags(List.of("crystal", "test"));
                     live.colour = ServerStore.COLOURS.getFirst();
@@ -139,8 +139,31 @@ public final class MpAutopilot {
                     check("the test server answers its ping (" + pl + " ms)", pl >= 0);
                     check("a server that can't be reached shows no answer", deadFailed);
                     shot("list");
+                    ((ServersScreen) mc.screen).showGraphForTest(liveId);
+                    step = 20;
+                    stepStart = now;
+                }
+            }
+            case 20 -> {
+                if (t > 0.8) {
+                    shot("graph");
+                    mc.setScreen(new ServersScreen(new TitleScreen()));
+                    ServerStore.Folder cpvp = Servers.store().folders().getFirst();
+                    ((ServersScreen) mc.screen).openFolderCardForTest(cpvp.id);
+                    step = 21;
+                    stepStart = now;
+                }
+            }
+            case 21 -> {
+                if (t > 0.8) {
+                    shot("folder_card");
+                    ServerStore.Folder cpvp = Servers.store().folders().getFirst();
+                    Servers.store().rename(cpvp, "Practice");
+                    check("a folder can be renamed (" + cpvp.name + ")", "Practice".equals(cpvp.name));
+                    mc.setScreen(new ServersScreen(new TitleScreen()));
                     ((ServersScreen) mc.screen).openCardForTest(liveId);
-                    next(now);
+                    step = 3;
+                    stepStart = now;
                 }
             }
             case 3 -> {
@@ -149,7 +172,13 @@ public final class MpAutopilot {
                     editShown = true;
                     ServersScreen list = new ServersScreen(new TitleScreen());
                     mc.setScreen(list);
-                    mc.setScreen(new dev.ranastudios.crystal.ui.ServerEditScreen(list, Servers.store().entry(liveId).orElseThrow()));
+                    dev.ranastudios.crystal.ui.ServerEditScreen edit = new dev.ranastudios.crystal.ui.ServerEditScreen(list, Servers.store().entry(liveId).orElseThrow());
+                    mc.setScreen(edit);
+                    edit.addTag("  NA ");
+                    edit.addTag("na");
+                    edit.addTag("crystal");
+                    check("tags are added as chips, cleaned, with no duplicates (" + edit.tagsForTest() + ")",
+                        edit.tagsForTest().equals(List.of("crystal", "test", "na")));
                 }
                 if (t > 1.8) {
                     shot("edit");
@@ -228,6 +257,10 @@ public final class MpAutopilot {
                     shot("kicked");
                     ServerStore.Entry live = Servers.store().entry(liveId).orElseThrow();
                     check("playtime was counted (" + live.playtimeMs / 1000 + " s)", live.playtimeMs > 1000);
+                    ServerStore.Folder eu = Servers.store().folder(live.folder).orElseThrow();
+                    Servers.store().removeFolder(eu);
+                    check("deleting its folder moves the server to the top, not away", live.folder == null
+                        && Servers.store().entry(liveId).isPresent());
                     finish(mc);
                 }
             }

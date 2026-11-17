@@ -318,3 +318,16 @@ Crystal optimizer is new as its own switch: before, "fast crystal" was the only 
 **Decision:** tags are lower case, at most 16 characters and 6 per server, with a stable default colour per tag; deleting a folder moves what it held up a level and deleting a server asks first; the Crystal Ready badge shows when CrystalCore answered at the last join; colours are 8 muted presets plus any `#rrggbb`; resource pack choices made while playing are kept for that server; servers joined with Direct join reconnect too (there is no card to switch it off on); playtime and last joined are counted per server.
 
 **Why:** each was unspecified; none changes a decision Edo made.
+
+## D-44 — After playing M6: flat folders, MOTD at vanilla's width, a list that explains itself (Nov 17, 2026)
+
+**Decision:**
+
+- Folders never go inside folders. Folders made inside others by M6 move to the top when the list loads.
+- Right-click a folder to rename or delete it. Deleting asks first; its servers move to the top of the list and are never deleted with it.
+- The MOTD gets its own two lines, split at vanilla's width (270), so servers that centre or pad their MOTD for vanilla's list look right; tags, the player count and the ping move to the name's line.
+- Tags are chips in the edit screen: type one and press Enter (a comma also works), click its × to remove it.
+- Every list button has a tooltip; a line under the list says how it works; an empty list says what to do.
+- The ping graph shows the current ping large, a smooth line with a soft fill, guide lines and a dashed average, with the numbers underneath.
+
+**Why:** Edo, after playing M6: "i dont like folders. Do single nest only. And add a way to edit/delete them"; "the MOTD breaks because the width of the thing is different"; "the entire GUI is a little difficult for new people, like i didnt know if tags are separated by a comma or by what"; "the graph is visually a little ugly". He chose to move a deleted folder's servers to the top of the list.

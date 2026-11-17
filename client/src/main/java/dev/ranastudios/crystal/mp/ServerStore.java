@@ -24,7 +24,7 @@ import java.util.UUID;
  * CC's server list (DESIGN §Multiplayer): {@code .crystal/servers.json},
  * separate from vanilla's servers.dat, which CC reads once (the first time
  * the list opens) and never writes. Pure data: no Minecraft classes, so the
- * rules here (folders one level deep, sorting, tag filters) are unit-tested.
+ * rules here (folders never inside folders, sorting, tag filters) are unit-tested.
  */
 public final class ServerStore {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -42,7 +42,7 @@ public final class ServerStore {
     public static final class Folder {
         public String id = UUID.randomUUID().toString();
         public String name = "Folder";
-        /** The folder it sits in; null at the top. Only one level of nesting. */
+        /** Always null: folders sit at the top and never inside each other (D-44). Kept so older files read. */
         public @Nullable String parent;
         public boolean collapsed;
     }
@@ -144,11 +144,8 @@ public final class ServerStore {
             }
         }
         for (Folder f : s.folders) {
-            Folder parent = f.parent == null ? null : byId.get(f.parent);
-            // One level only: a parent that is itself nested, missing, or the folder itself is dropped
-            if (parent == null || parent.parent != null || parent == f) {
-                f.parent = null;
-            }
+            // Folders never sit inside folders (D-44): ones made inside others by M6 move to the top
+            f.parent = null;
         }
         for (Entry e : s.servers) {
             if (e.folder != null && !byId.containsKey(e.folder)) {
@@ -233,21 +230,22 @@ public final class ServerStore {
         state.servers.remove(e);
     }
 
-    public Folder addFolder(String name, @Nullable String parent) {
+    public Folder addFolder(String name) {
         Folder f = new Folder();
         f.name = clampName(name.isBlank() ? "Folder" : name);
-        f.parent = parent != null && canHoldFolders(parent) ? parent : null;
         state.folders.add(f);
         return f;
     }
 
-    /** A folder can hold folders when it is at the top itself (one level of nesting). */
-    public boolean canHoldFolders(String id) {
-        return folder(id).map(f -> f.parent == null).orElse(false);
+    /** Every folder, in the order they were made: all at the top. */
+    public List<Folder> folders() {
+        return List.copyOf(state.folders);
     }
 
-    public List<Folder> children(@Nullable String parent) {
-        return state.folders.stream().filter(f -> java.util.Objects.equals(f.parent, parent)).toList();
+    public void rename(Folder f, String name) {
+        if (!name.isBlank()) {
+            f.name = clampName(name);
+        }
     }
 
     /**
@@ -263,36 +261,11 @@ public final class ServerStore {
         return true;
     }
 
-    /**
-     * Drag and drop: puts a folder into another (null = the top). Refused when
-     * it would nest two levels deep: the target must be at the top and the
-     * moved folder must hold no folders itself.
-     */
-    public boolean moveFolder(Folder f, @Nullable String into) {
-        if (into == null) {
-            if (f.parent == null) {
-                return false;
-            }
-            f.parent = null;
-            return true;
-        }
-        if (into.equals(f.id) || !canHoldFolders(into) || !children(f.id).isEmpty() || into.equals(f.parent)) {
-            return false;
-        }
-        f.parent = into;
-        return true;
-    }
-
-    /** Deletes a folder; what it held moves up to its parent. */
+    /** Deletes a folder; its servers move to the top of the list, never deleted with it (D-44). */
     public void removeFolder(Folder f) {
         for (Entry e : state.servers) {
             if (f.id.equals(e.folder)) {
-                e.folder = f.parent;
-            }
-        }
-        for (Folder child : state.folders) {
-            if (f.id.equals(child.parent)) {
-                child.parent = null;
+                e.folder = null;
             }
         }
         state.folders.remove(f);
@@ -342,12 +315,8 @@ public final class ServerStore {
         return state.servers.stream().flatMap(e -> e.tags.stream()).distinct().sorted().toList();
     }
 
-    /** Servers in a folder and its subfolders, for the folder's count. */
+    /** Servers in a folder, for the folder's count. */
     public int count(String folder) {
-        int n = (int) state.servers.stream().filter(e -> folder.equals(e.folder)).count();
-        for (Folder child : children(folder)) {
-            n += (int) state.servers.stream().filter(e -> child.id.equals(e.folder)).count();
-        }
-        return n;
+        return (int) state.servers.stream().filter(e -> folder.equals(e.folder)).count();
     }
 }
