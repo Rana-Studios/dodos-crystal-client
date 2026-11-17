@@ -53,6 +53,9 @@ public final class CrystalCore extends JavaPlugin implements PluginMessageListen
     private List<KitRules.RuleSet> allowed = List.of(KitRules.RuleSet.ANY);
     private BukkitFacts facts;
 
+    /** Combat optimizers this server doesn't allow (config.yml disabled-optimizers). */
+    private List<String> disabledOptimizers = List.of();
+
     @Override
     public void onEnable() {
         saveDefaultConfig();
@@ -74,6 +77,18 @@ public final class CrystalCore extends JavaPlugin implements PluginMessageListen
             }
         }
         allowed = List.copyOf(out);
+        List<String> off = new ArrayList<>();
+        for (String id : getConfig().getStringList("disabled-optimizers")) {
+            if (Bridge.OPTIMIZERS.contains(id)) {
+                off.add(id);
+            } else {
+                getLogger().warning("Unknown optimizer in config.yml: " + id + " (known: " + String.join(", ", Bridge.OPTIMIZERS) + ")");
+            }
+        }
+        disabledOptimizers = List.copyOf(off);
+        if (!off.isEmpty()) {
+            getLogger().info("Crystal Client optimizers switched off here: " + String.join(", ", off));
+        }
         getLogger().info("Kit rule sets allowed: " + (allowed.isEmpty() ? "none (kit loading off)"
             : String.join(", ", allowed.stream().map(r -> r.label).toList())));
     }
@@ -92,6 +107,10 @@ public final class CrystalCore extends JavaPlugin implements PluginMessageListen
                     if (allowed.contains(KitRules.RuleSet.DELVE)) {
                         features.add(Bridge.FEATURE_KIT_DELVE);
                     }
+                }
+                // Optimizer opt-outs go out whatever the protocol: a server's "no" must never depend on versions
+                for (String id : disabledOptimizers) {
+                    features.add(Bridge.FEATURE_OPTIMIZER_OFF + id);
                 }
                 Message.Welcome welcome = new Message.Welcome(getPluginMeta().getVersion(), features);
                 if (player.getListeningPluginChannels().contains(Bridge.CHANNEL)) {

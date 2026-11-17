@@ -67,6 +67,13 @@ loom {
             property 'crystal.obiTest', 'true'
             programArgs '--width', '1280', '--height', '720'
         }
+        // M5 self test: Crystal Options, desaturation by pixel, models, optimizers under 300 ms ping, dark GUIs, GPU cost
+        visualTest {
+            client()
+            runDir 'run'
+            property 'crystal.visualTest', 'true'
+            programArgs '--width', '1280', '--height', '720', '--username', 'CrystalTest'
+        }
         // Kit self test: default kits decode, world kit + Obi Cycle, load/refill, Delve kits, screenshots.
         // With -PkitServer=host:port it also loads kits through CrystalCore (tools/kit_server_test.py runs that).
         kitTest {

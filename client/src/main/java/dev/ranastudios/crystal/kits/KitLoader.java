@@ -3,6 +3,9 @@ package dev.ranastudios.crystal.kits;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.logging.LogUtils;
 import dev.ranastudios.crystal.bridge.BridgeClient;
+import dev.ranastudios.crystal.config.CrystalConfig;
+import dev.ranastudios.crystal.config.Opt;
+import dev.ranastudios.crystal.config.Settings;
 import dev.ranastudios.crystal.mode.CrystalMode;
 import dev.ranastudios.crystal.practice.PracticeSession;
 import dev.ranastudios.crystal.practice.WorldMeta;
@@ -10,12 +13,9 @@ import dev.ranastudios.crystal.protocol.Bridge;
 import dev.ranastudios.crystal.protocol.Message;
 import dev.ranastudios.crystal.protocol.kit.Kit;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -36,7 +36,7 @@ public final class KitLoader {
     private static final long SERVER_COOLDOWN_MS = 3000;
 
     private static @Nullable KitStore store;
-    private static @Nullable KeyMapping loadKey;
+    private static boolean keyWasDown;
     private static long lastServerLoad;
     private static @Nullable String pendingName;
 
@@ -55,16 +55,20 @@ public final class KitLoader {
         return store;
     }
 
+    /**
+     * The "Load selected kit" key lives in Crystal Options, not in vanilla
+     * Controls, like the crystal mode key: with crystal mode off CC adds
+     * nothing to the Controls list.
+     */
     public static void init() {
-        KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("crystal", "crystal"));
-        loadKey = KeyBindingHelper.registerKeyBinding(
-            new KeyMapping("key.crystal.load_selected_kit", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), category));
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
-            while (loadKey.consumeClick()) {
-                if (CrystalMode.on() && mc.player != null && mc.screen == null) {
-                    loadSelected();
-                }
+            int key = CrystalConfig.get(Settings.LOAD_KIT_KEY);
+            boolean down = key != Opt.Key.UNBOUND && mc.screen == null
+                && InputConstants.isKeyDown(mc.getWindow(), key);
+            if (down && !keyWasDown && CrystalMode.on() && mc.player != null) {
+                loadSelected();
             }
+            keyWasDown = down;
         });
     }
 

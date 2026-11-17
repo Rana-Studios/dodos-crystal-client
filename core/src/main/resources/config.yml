@@ -19,3 +19,16 @@
 # An empty list turns kit loading off.
 kit-rules:
   - any
+
+# Crystal Client's combat optimizers players may NOT use here. Each one only
+# shows on the player's screen what the server is about to do anyway; the
+# server stays in control. Players' clients switch the listed ones off when
+# they join.
+#
+#   crystal       a hit crystal disappears at once
+#   anchor        an exploded anchor disappears at once
+#   totem         totem pops and hand swaps show at once
+#   pearl         a thrown pearl shows at once
+#   food          eating stops on the exact tick
+#   fast_crystal  no wait between crystal uses (off by default in the client)
+disabled-optimizers: []

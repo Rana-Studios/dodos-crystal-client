@@ -1,0 +1,147 @@
+package dev.ranastudios.crystal.config;
+
+import dev.ranastudios.crystal.config.Opt.Tab;
+import org.lwjgl.glfw.GLFW;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Every Crystal Options setting, in screen order (DESIGN §Crystal Options).
+ * Ids are what config.json and config share codes store: never rename one.
+ */
+public final class Settings {
+    private static final List<Opt<?>> ALL = new ArrayList<>();
+
+    /** Accent and highlight colours. "vanilla" leaves the block's own colour. */
+    public static final List<String> COLOURS = List.of("purple", "orange", "red", "pink", "blue", "cyan", "green", "yellow", "white", "vanilla");
+    public static final List<String> NRO = List.of("neutral", "reduced", "off");
+
+    // ------------------------------------------------------------------ General
+    public static final Opt.Key TOGGLE_KEY = add(new Opt.Key("toggle_key", Tab.GENERAL, "keys", GLFW.GLFW_KEY_RIGHT_SHIFT, null));
+    public static final Opt.Key LOAD_KIT_KEY = add(new Opt.Key("load_kit_key", Tab.GENERAL, "keys", Opt.Key.UNBOUND, null));
+    public static final Opt.Choice START_MODE = add(new Opt.Choice("start_mode", Tab.GENERAL, "startup", "remember", "off",
+        List.of("remember", "on", "off"), null));
+    public static final Opt.Int SIM_PING = add(new Opt.Int("sim_ping", Tab.GENERAL, "practice", 0, 0, 0, 150, 5, "ms", null));
+    public static final Opt.Int SERVER_RAM = add(new Opt.Int("server_ram", Tab.GENERAL, "practice", 1536, 1536, 512, 8192, 256, "MB", "M7"));
+    public static final Opt.Bool PREWARM = add(new Opt.Bool("prewarm", Tab.GENERAL, "practice", true, "M7"));
+    public static final Opt.Int RECONNECT_DELAY = add(new Opt.Int("reconnect_delay", Tab.GENERAL, "multiplayer", 5, 5, 1, 30, 1, "s", "M6"));
+    public static final Opt.Int RECONNECT_ATTEMPTS = add(new Opt.Int("reconnect_attempts", Tab.GENERAL, "multiplayer", 5, 0, 0, 20, 1, "", "M6"));
+
+    // ------------------------------------------------------------------ Aesthetic
+    public static final Opt.Bool DESATURATION = add(new Opt.Bool("desaturation", Tab.AESTHETIC, "world", true, null));
+    public static final Opt.Int SATURATION = add(new Opt.Int("saturation", Tab.AESTHETIC, "world", 25, 100, 0, 100, 5, "%", null));
+    public static final Opt.Choice TINT = add(new Opt.Choice("tint", Tab.AESTHETIC, "world", "neutral", "neutral",
+        List.of("cool", "neutral", "warm"), null));
+    public static final Opt.Choice ACCENT_CRYSTAL = add(new Opt.Choice("accent_crystal", Tab.AESTHETIC, "accents", "purple", "vanilla", COLOURS, null));
+    public static final Opt.Choice ACCENT_ANCHOR = add(new Opt.Choice("accent_anchor", Tab.AESTHETIC, "accents", "orange", "vanilla", COLOURS, null));
+    public static final Opt.Choice RIM_LIGHT = add(new Opt.Choice("rim_light", Tab.AESTHETIC, "players", "subtle", "off",
+        List.of("off", "subtle", "strong"), null));
+    public static final Opt.Bool DARK_GUIS = add(new Opt.Bool("dark_guis", Tab.AESTHETIC, "screens", true, null));
+    // Refill highlight (D-40): a soft coloured background behind watched items in inventory screens
+    public static final Opt.Bool REFILL_ON = add(new Opt.Bool("refill_highlight", Tab.AESTHETIC, "refill", true, null));
+    public static final Opt.Choice REFILL_COLOUR = add(new Opt.Choice("refill_colour", Tab.AESTHETIC, "refill", "red", "red",
+        List.of("red", "orange", "purple", "white"), null));
+    public static final Opt.Multi REFILL_ITEMS = add(new Opt.Multi("refill_items", Tab.AESTHETIC, "refill", Set.of("totem"),
+        List.of("totem", "pearl", "crystal", "obsidian", "anchor", "glowstone", "gapple", "xp"), null));
+
+    // ------------------------------------------------------------------ Models
+    public static final Opt.Choice CRYSTAL_MODEL = add(new Opt.Choice("crystal_model", Tab.MODELS, "crystal", "pebble", "vanilla",
+        List.of("pebble", "orb", "prism", "shard", "halo", "vanilla", "custom"), null));
+    // Custom crystal: only used when the model is "custom"; picking a preset and then moving a slider copies the preset here
+    public static final Opt.Int CRYSTAL_RADIUS = add(new Opt.Int("crystal_radius", Tab.MODELS, "crystal", 35, 35, 0, 100, 5, "%", null));
+    public static final Opt.Int CRYSTAL_SIZE = add(new Opt.Int("crystal_size", Tab.MODELS, "crystal", 100, 100, 50, 150, 5, "%", null));
+    public static final Opt.Int CRYSTAL_LAYERS = add(new Opt.Int("crystal_layers", Tab.MODELS, "crystal", 2, 2, 1, 3, 1, "", null));
+    public static final Opt.Choice CRYSTAL_SHELL = add(new Opt.Choice("crystal_shell", Tab.MODELS, "crystal", "solid", "solid",
+        List.of("solid", "frosted", "edges"), null));
+    public static final Opt.Choice CRYSTAL_SHAPE = add(new Opt.Choice("crystal_shape", Tab.MODELS, "crystal", "cube", "cube",
+        List.of("cube", "octahedron"), null));
+    public static final Opt.Choice CRYSTAL_COLOUR = add(new Opt.Choice("crystal_colour", Tab.MODELS, "crystal", "accent", "accent",
+        concat(List.of("accent"), COLOURS.subList(0, COLOURS.size() - 1)), null));
+    public static final Opt.Choice CRYSTAL_COLOUR2 = add(new Opt.Choice("crystal_colour2", Tab.MODELS, "crystal", "none", "none",
+        concat(List.of("none"), COLOURS.subList(0, COLOURS.size() - 1)), null));
+    public static final Opt.Int CRYSTAL_GLOW = add(new Opt.Int("crystal_glow", Tab.MODELS, "crystal", 60, 60, 0, 100, 5, "%", null));
+    public static final Opt.Int CRYSTAL_PULSE = add(new Opt.Int("crystal_pulse", Tab.MODELS, "crystal", 30, 30, 0, 100, 5, "%", null));
+    public static final Opt.Int CRYSTAL_SPIN = add(new Opt.Int("crystal_spin", Tab.MODELS, "crystal", 100, 100, 0, 300, 10, "%", null));
+    public static final Opt.Choice CRYSTAL_AXIS = add(new Opt.Choice("crystal_axis", Tab.MODELS, "crystal", "upright", "upright",
+        List.of("upright", "tilted", "tumble"), null));
+    public static final Opt.Int CRYSTAL_BOB = add(new Opt.Int("crystal_bob", Tab.MODELS, "crystal", 100, 100, 0, 200, 10, "%", null));
+    public static final Opt.Bool CRYSTAL_RING = add(new Opt.Bool("crystal_ring", Tab.MODELS, "crystal", false, null));
+
+    public static final Opt.Choice ANCHOR_MODEL = add(new Opt.Choice("anchor_model", Tab.MODELS, "anchor", "pips", "vanilla",
+        List.of("pips", "vanilla"), null));
+    public static final Opt.Choice BLOCK_FACE = add(new Opt.Choice("block_face", Tab.MODELS, "blocks", "bevel", "vanilla",
+        List.of("flat", "bevel", "grid", "vanilla"), null));
+    public static final Opt.Choice TOTEM_POP = add(new Opt.Choice("totem_pop", Tab.MODELS, "totem", "flash", "vanilla",
+        List.of("vanilla", "flash", "ring"), null));
+    public static final Opt.Int TOTEM_POP_LENGTH = add(new Opt.Int("totem_pop_length", Tab.MODELS, "totem", 100, 100, 25, 200, 25, "%", null));
+    public static final Opt.Choice PEARL_MODEL = add(new Opt.Choice("pearl_model", Tab.MODELS, "pearl", "sphere", "vanilla",
+        List.of("sphere", "vanilla"), null));
+    public static final Opt.Bool PEARL_TRAIL = add(new Opt.Bool("pearl_trail", Tab.MODELS, "pearl", true, null));
+
+    // ------------------------------------------------------------------ Render
+    public static final Opt.Choice EXPLOSION_PARTICLES = add(new Opt.Choice("explosion_particles", Tab.RENDER, "", "neutral", "neutral", NRO, null));
+    public static final Opt.Choice OWN_EXPLOSION_FLASH = add(new Opt.Choice("own_explosion_flash", Tab.RENDER, "", "off", "neutral",
+        List.of("neutral", "off"), null));
+    public static final Opt.Choice TOTEM_PARTICLES = add(new Opt.Choice("totem_particles", Tab.RENDER, "", "neutral", "neutral", NRO, null));
+    public static final Opt.Choice HURT_SHAKE = add(new Opt.Choice("hurt_shake", Tab.RENDER, "", "neutral", "neutral", NRO, null));
+    public static final Opt.Choice FIRE_HEIGHT = add(new Opt.Choice("fire_height", Tab.RENDER, "", "neutral", "neutral",
+        List.of("neutral", "low", "off"), null));
+
+    // ------------------------------------------------------------------ Combat (D-03, D-35)
+    public static final Opt.Bool CRYSTAL_OPT = add(new Opt.Bool("crystal_optimizer", Tab.COMBAT, "", true, null));
+    public static final Opt.Bool ANCHOR_OPT = add(new Opt.Bool("anchor_optimizer", Tab.COMBAT, "", true, null));
+    public static final Opt.Bool TOTEM_OPT = add(new Opt.Bool("totem_optimizer", Tab.COMBAT, "", true, null));
+    public static final Opt.Bool PEARL_OPT = add(new Opt.Bool("pearl_optimizer", Tab.COMBAT, "", true, null));
+    public static final Opt.Bool FOOD_OPT = add(new Opt.Bool("food_optimizer", Tab.COMBAT, "", true, null));
+    public static final Opt.Bool FAST_CRYSTAL = add(new Opt.Bool("fast_crystal", Tab.COMBAT, "", false, null));
+
+    // ------------------------------------------------------------------ HUD (positions in 1/1000 of the screen)
+    public static final Opt.Int HUD_X = add(new Opt.Int("hud_x", Tab.HUD, "", 500, 500, 0, 1000, 1, "", null));
+    public static final Opt.Int HUD_Y = add(new Opt.Int("hud_y", Tab.HUD, "", 0, 0, 0, 1000, 1, "", null));
+    public static final Opt.Int HUD_SCALE = add(new Opt.Int("hud_scale", Tab.HUD, "", 100, 100, 50, 200, 10, "%", null));
+
+    private Settings() {}
+
+    private static <T extends Opt<?>> T add(T opt) {
+        for (Opt<?> o : ALL) {
+            if (o.id().equals(opt.id())) {
+                throw new IllegalStateException("duplicate setting " + opt.id());
+            }
+        }
+        ALL.add(opt);
+        return opt;
+    }
+
+    private static List<String> concat(List<String> a, List<String> b) {
+        List<String> out = new ArrayList<>(a);
+        out.addAll(b);
+        return out;
+    }
+
+    public static List<Opt<?>> all() {
+        return Collections.unmodifiableList(ALL);
+    }
+
+    public static List<Opt<?>> tab(Tab tab) {
+        return ALL.stream().filter(o -> o.tab() == tab).toList();
+    }
+
+    /** ARGB of a named colour; 0 for "vanilla" / unknown. */
+    public static int rgb(String name) {
+        return switch (name) {
+            case "purple" -> 0xFF9B5CFF;
+            case "orange" -> 0xFFFF8A2A;
+            case "red" -> 0xFFE5484D;
+            case "pink" -> 0xFFFF6BC1;
+            case "blue" -> 0xFF4C7DFF;
+            case "cyan" -> 0xFF3FD8E0;
+            case "green" -> 0xFF4ADE80;
+            case "yellow" -> 0xFFFFD84A;
+            case "white" -> 0xFFF2F2F7;
+            default -> 0;
+        };
+    }
+}

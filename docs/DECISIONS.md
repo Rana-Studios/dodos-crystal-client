@@ -38,6 +38,8 @@ Resolved decisions with their reasoning. Check here before re-opening anything.
 
 **Why:** v0.1 put all entities in the mask (zombies and boats stayed full colour) and ran the post shader over terrain too, which would have greyed the purple obsidian and orange anchors a second time.
 
+**Later:** what keeps its colour still holds; how it is drawn changed in M5 (D-34): no mask buffer or post shader.
+
 ## D-06 — Kit contents and enchantments (Nov 16, 2026)
 
 **Decision:** EXCrystal holds 4 pearl stacks in the inventory (from Edo's screenshot of the real kit). Enchantments and potions for all kits are in DESIGN §Kits.
@@ -219,3 +221,81 @@ Resolved decisions with their reasoning. Check here before re-opening anything.
 **Decision:** during the 3-2-1 the drill's player can't place, use, hit or break anything; the arena is reset again at "go".
 
 **Why:** Edo found that placing blocks during the countdown broke the drill: obsidian placed on the spot before "go" stayed there, so the first step could never happen. Refusing on the client too means nothing flickers in and out; the reset at "go" is the safety net.
+
+## D-34 — Desaturation is drawn per draw, not by a post shader (Nov 17, 2026)
+
+**Decision:** the world is greyed where each thing is drawn, so every pixel is greyed exactly once (D-05 still holds; only how changes):
+
+- **Terrain:** in Sodium's terrain shader, as before. Accent blocks are found by where their textures sit in the block atlas: the vertex shader checks each vertex against a short list of sprite rectangles once, so the fragment shader does no searching and Sodium's chunk data is untouched.
+- **Everything else in the world** (mobs, particles, sky, clouds, block entities): in vanilla's own shaders. Every vanilla world shader includes `fog.glsl`, so the fog uniform block gets one more field (`CrystalGrade`) and those shaders run their result through it.
+- **Players, crystals, pearls, highlighted dropped items, the hand:** drawn in a second step with CC's own "keep" fog buffers, which carry no grade. GUI items use vanilla's empty fog buffer, whose grade is 0.
+- The fog colour is greyed at its source, so the sky, every shader's fog and the clear colour agree.
+
+Block face styles (flat, bevel, grid) are drawn in the terrain shader from the position inside the sprite: switching is instant, with no chunk rebuild (the doc said about 1 s).
+
+**Why:** the mask buffer and post shader of D-05 need full-screen copies and passes every frame. Measured on Edo's AMD integrated graphics at 1280×720 in a scene with terrain, mobs, crystals and a player, the whole frame's GPU time with desaturation on vs off differed by -0.10 to +0.22 ms across five runs, which is the run-to-run noise: no measurable cost (Pillar 2). It is also exact: the self test reads real pixels and finds the red wall at 0.25 of its colour with saturation 25%.
+
+**Known limits, written down rather than hidden:** blocks not drawn by Sodium (falling blocks, moving pistons, block displays) are greyed but don't get accent colours. Another mod's entities with their own shaders (not including `fog.glsl`) are not greyed. With an Iris shaderpack active CC's grading is off, as the doc already said.
+
+## D-35 — What each combat optimizer does (Nov 17, 2026)
+
+**Decision:** each optimizer copies the most-used Modrinth mod for that job, and each only shows on your screen what the server is about to do anyway; the server stays in control and corrects mistakes.
+
+| Optimizer | Default | Does | Like |
+| --- | --- | --- | --- |
+| Crystal | on | a hit crystal disappears at once (only when the hit can break it: not with Weakness and no damage); if the server never confirms, it comes back after 1.5 s | Marlow's Crystal Optimizer |
+| Anchor | on | blowing up a charged anchor shows it spent at once, and a block placed on it goes straight into its place (like grass); runs inside vanilla's own block prediction, so a wrong guess is undone by the server | Hero's Anchor Optimizer |
+| Totem | on | a popped totem leaves your hand at once; swap hands (F) with a totem shows at once | Totem Optimizer |
+| Pearl | on | a thrown pearl flies on your screen at once, replaced by the server's pearl when it arrives | Pearl Optimizer |
+| Food | on | eating stops on the exact tick it finishes instead of chewing until the server answers | Optimal Eat / Consumable Optimizer |
+| Fast crystal | off, with a warning | no wait between crystal uses | FastCrystal |
+
+Crystal optimizer is new as its own switch: before, "fast crystal" was the only crystal setting. Servers can switch any of them off: CrystalCore's `disabled-optimizers` list goes to the client in the welcome (sent whatever the protocol version, so a server's "no" never depends on versions), and CC honours FastCrystal's own opt-out channel (`fastcrystal:disable_fast_crystal`) for fast crystal.
+
+**Why:** Edo: "look up on modrinth how the existing mods do". The doc listed the switches but never said what they do (found in the M5 audit). Marlow's removal-on-hit is allowed on the big tier-test servers, unlike FastCrystal's removed cooldowns, so it is safe to have on.
+
+## D-36 — Desaturation is a Crystal Option (Nov 17, 2026)
+
+**Decision:** Aesthetic tab: a Desaturation switch (on) and a World saturation slider (25%, 0 to 100, 100 = vanilla). The default stays 25% until Edo picks a value by eye.
+
+**Why:** Edo, asked whether to tune the 25% default in a test build first: "add desaturation to a crystal option".
+
+## D-37 — Small M5 calls (Nov 17, 2026)
+
+**Decision:**
+
+- Settings for features from later milestones (Custom world RAM, pre-warm, auto-reconnect) are shown greyed with "Arrives in M6/M7" and can't be changed yet, like the presets that aren't built.
+- The Load selected kit key moves from vanilla Controls into Crystal Options, like the crystal mode key: CC adds nothing to the Controls list.
+- Settings codes (`CO1.`) never carry keys: keys belong to the keyboard they were set on.
+- Own explosion flash = the big white explosion puff when it goes off within 5 blocks of you (the client can't know who caused an explosion).
+- Refill highlight = in any inventory screen, slots of your selected kit that are empty, hold something else, or hold fewer than the kit are outlined.
+- Totem pop length applies to CC's flash and ring styles; vanilla's big totem keeps its own timing.
+- Defaults the doc didn't give: totem pop Flash, block faces Bevel, pearl Sphere with trail, rim light Subtle.
+- Restore default kits moves from the Kits screen to Crystal Options, General, as D-30 planned.
+- The anchor optimizer is off in Delve practice worlds: Delve anchors follow Delve's rules, not vanilla's.
+
+**Why:** each was unspecified or needed a home; all are small, and none changes a decision Edo made.
+
+## D-38 — Simulated ping is built in M5 (Nov 17, 2026)
+
+**Decision:** Crystal Options, General: in practice worlds, every packet between the client and its own integrated server waits half the set ping each way (0 to 150 ms). The delay is the same for every packet, so their order never changes, also when the setting is lowered mid-game. Servers are never affected.
+
+**Why:** the setting was in the General table but no milestone built it (found in the M5 audit); it is small. Measured by the self test: at 150 ms a server move reaches the client after 89 ms (75 ms plus at most a tick), at 0 after 4 ms.
+
+## D-39 — Dark GUIs recolour vanilla's greys while drawing (Nov 17, 2026)
+
+**Decision:** in crystal mode with Dark GUIs on, vanilla's container textures and widget sprites (buttons, sliders, text fields, slots) are drawn through a shader that maps vanilla's light greys onto CC's dark palette and leaves every coloured pixel alone; container titles turn light. A hovered widget's white edge turns accent purple.
+
+**Why:** "crystal mode never touches vanilla files" and toggling must be instant with no resource reload. Remapping only greys keeps furnace flames, arrows and every resource pack's colours intact.
+
+## D-40 — After playing M5: every setting in the preview, fixed colour list, refill highlight by item (Nov 17, 2026)
+
+**Decision:**
+
+- The Aesthetic preview shows one thing for every setting and is drawn with the world's own shaders (through preview fog buffers that carry the grade), so it reacts exactly as the world does.
+- Highlighted items is no longer a setting. When dropped in the world these always keep their colour: totem, crystal, obsidian, anchor, glowstone, pearl, golden apple, sword, mace, elytra, potion, XP bottle, every armour piece, shield, axe, pickaxe, firework rocket.
+- Refill highlight now means: in any inventory screen, watched items get a soft coloured background wherever they are. Three settings: on/off, colour, and items to watch (totem by default; few is better, since with every item on nothing stands out).
+- Crystal preset buttons always show the crystal in use; a changed crystal is Custom and lights none; a clicked button no longer keeps a focus border that looked like "selected". While a preset is picked, the sliders show its values. The Vanilla crystal and pearl previews are Minecraft's own models.
+- Fast crystal shows "Many servers ban this. Using it can get you banned." under it, always.
+
+**Why:** Edo, after playing M5: the preview "isn't really representing", there should be "one thing for every setting"; "everything on that list should be fully saturated without exception"; the refill highlight should be "a background on the item so that it's easier on the eye and you can move your mouse to it quicker, not where it's missing"; the preset buttons were "a bit weird" and Vanilla "isn't true vanilla".

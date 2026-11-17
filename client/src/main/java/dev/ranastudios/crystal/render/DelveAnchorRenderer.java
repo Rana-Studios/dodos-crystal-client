@@ -9,7 +9,6 @@ import dev.ranastudios.crystal.rules.DelveRules;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
@@ -30,7 +29,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * Delve worlds draw every respawn anchor with the live server's charge texture
  * (anchor_00 to anchor_16), on all six faces: a cube a hair larger than the
  * block, as live does with a display entity. Changes the moment the charge
- * does; no chunk rebuild. Other worlds keep the normal anchor.
+ * does; no chunk rebuild. In other worlds CC's anchor model draws its
+ * charge pips instead (AnchorPips), when chosen in Crystal Options.
  */
 public final class DelveAnchorRenderer {
     /** Just over 1 so the faces sit outside the block's and never flicker. */
@@ -56,7 +56,8 @@ public final class DelveAnchorRenderer {
             anchors.removeIf(p -> BlockPos.getX(p) >> 4 == cp.x && BlockPos.getZ(p) >> 4 == cp.z);
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> anchors.clear());
-        WorldRenderEvents.AFTER_ENTITIES.register(DelveAnchorRenderer::render);
+        // Drawn in the keep-colour step: the Delve charge texture and CC's pips are never greyed
+        dev.ranastudios.crystal.render.grade.Grade.addKeepDrawer(DelveAnchorRenderer::render);
     }
 
     public static void changed(BlockPos pos, boolean isAnchor) {
@@ -90,13 +91,19 @@ public final class DelveAnchorRenderer {
         }
     }
 
-    private static boolean delveWorld() {
+    static boolean delveWorld() {
         var playing = PracticeWorlds.playing();
         return playing != null && WorldMeta.DELVE.equals(playing.meta().ruleset);
     }
 
     private static void render(WorldRenderContext ctx) {
-        if (anchors.isEmpty() || !delveWorld()) {
+        if (anchors.isEmpty()) {
+            return;
+        }
+        if (!delveWorld()) {
+            if (AnchorPips.on()) {
+                AnchorPips.render(ctx, anchors);
+            }
             return;
         }
         Minecraft mc = Minecraft.getInstance();

@@ -15,5 +15,13 @@ public final class Bridge {
     /** The server allows Delve kits: the Kits screen opens on the Delve tab. */
     public static final String FEATURE_KIT_DELVE = "kit.delve";
 
+    /**
+     * Prefix of "this optimizer is off here": the server lists
+     * {@code optimizer.off.<id>} for each combat optimizer it doesn't allow
+     * (crystal, anchor, totem, pearl, food, fast_crystal).
+     */
+    public static final String FEATURE_OPTIMIZER_OFF = "optimizer.off.";
+    public static final java.util.List<String> OPTIMIZERS = java.util.List.of("crystal", "anchor", "totem", "pearl", "food", "fast_crystal");
+
     private Bridge() {}
 }
