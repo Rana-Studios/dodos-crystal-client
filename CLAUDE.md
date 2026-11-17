@@ -11,7 +11,7 @@ memory of a previous session.
 
 | File | Covers |
 |---|---|
-| `docs/DESIGN-v0_9.md` | everything: toggle, practice, kits, HUD, multiplayer, options, visuals, bundled mods, architecture, milestones |
+| `docs/DESIGN-v0_10.md` | everything: toggle, practice, kits, HUD, multiplayer, options, visuals, bundled mods, architecture, milestones |
 | `docs/DECISIONS.md` | resolved decisions with reasoning — check before re-opening anything |
 
 Version suffixes are intentional. New versions are new files next to the old
@@ -38,7 +38,10 @@ Delve rules self test: `./gradlew :client:runDelveTest` ("Crystal delve check"
 lines). Obi Cycle self test: `./gradlew :client:runObiTest` ("Crystal obi
 check" lines). Kit self test: `./gradlew :client:runKitTest` ("Crystal kit check"
 lines); with a real Paper server and CrystalCore: `python tools/kit_server_test.py`
-(downloads Paper into build/paper-test/; EULA accepted by Edo, D-29). At the start of every milestone run `python tools/sync_delve_rules.py`
+(downloads Paper into build/paper-test/; EULA accepted by Edo, D-29). M5 self test
+(Crystal Options, desaturation checked by reading real pixels, models, optimizers
+under simulated ping, dark GUIs, GPU cost): `./gradlew :client:runVisualTest`
+("Crystal visual check" lines; it restores config.json at the end). At the start of every milestone run `python tools/sync_delve_rules.py`
 and then the unit tests: a failing DelveRulesMatchTest means the live delvepvp
 server changed (D-15).
 

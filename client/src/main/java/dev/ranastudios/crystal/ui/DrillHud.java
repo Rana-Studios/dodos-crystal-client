@@ -98,24 +98,39 @@ public final class DrillHud {
             }
         }
         int h = 26;
-        int x = (g.guiWidth() - total) / 2;
-        // Slides in from above the screen
-        int y = Math.round(-h - 2 + (h + 8) * p);
+        // Where Crystal Options (HUD tab) put it: x is the pill's centre, y its top edge, in 1/1000 of the screen
+        float scale = dev.ranastudios.crystal.config.CrystalConfig.i(dev.ranastudios.crystal.config.Settings.HUD_SCALE) / 100f;
+        float cx = g.guiWidth() * dev.ranastudios.crystal.config.CrystalConfig.i(dev.ranastudios.crystal.config.Settings.HUD_X) / 1000f;
+        float top = g.guiHeight() * dev.ranastudios.crystal.config.CrystalConfig.i(dev.ranastudios.crystal.config.Settings.HUD_Y) / 1000f;
+        // Always fully on screen, 6 px from every edge
+        top = Math.clamp(top, 6f, Math.max(6f, g.guiHeight() - h * scale - 6f));
+        float halfW = total * scale / 2f;
+        cx = Math.clamp(cx, halfW + 6f, Math.max(halfW + 6f, g.guiWidth() - halfW - 6f));
+        boolean fromBelow = top + h * scale / 2f > g.guiHeight() / 2f;
+        var pose = g.pose();
+        pose.pushMatrix();
+        pose.translate(cx, top);
+        pose.scale(scale, scale);
+        int x = -total / 2;
+        // Slides in from the nearer screen edge
+        float hidden = fromBelow ? (g.guiHeight() - top) / scale + 2 : -top / scale - h - 2;
+        int y = Math.round(hidden * (1f - p));
         int alpha = (int) (255 * Math.min(1f, p * 1.5f));
         Style.box(g, x, y, total, h, ARGB.multiplyAlpha(Style.PANEL, p), ARGB.multiplyAlpha(Style.BORDER, p));
-        int cx = x;
+        int col = x;
         for (int i = 0; i < n; i++) {
             DrillRun.Field f = fields.get(i);
             String label = Component.translatable(f.label()).getString().toUpperCase(Locale.ROOT);
-            int mid = cx + widths[i] / 2;
+            int mid = col + widths[i] / 2;
             g.drawString(font, label, mid - font.width(label) / 2, y + 4, ARGB.color(alpha, Style.TEXT_FAINT), false);
             float flash = Math.max(0f, (flashUntil[i] - now) / (float) FLASH_MS);
             int valueColour = ARGB.color(alpha, ARGB.srgbLerp(flash, Style.TEXT, Style.ACCENT));
             g.drawString(font, f.value(), mid - font.width(f.value()) / 2, y + 15, valueColour, false);
             if (i > 0) {
-                g.fill(cx, y + 5, cx + 1, y + h - 5, ARGB.multiplyAlpha(Style.BORDER, p));
+                g.fill(col, y + 5, col + 1, y + h - 5, ARGB.multiplyAlpha(Style.BORDER, p));
             }
-            cx += widths[i];
+            col += widths[i];
         }
+        pose.popMatrix();
     }
 }

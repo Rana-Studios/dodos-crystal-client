@@ -129,9 +129,6 @@ public final class KitsScreen extends Screen {
         row.add(new CButton(0, y, 0, 20, Component.translatable("crystal.kits.replace"), b -> setRefill(false)).selected(!refill));
         row.add(new CButton(0, y, 0, 20, Component.translatable("crystal.kits.refill"), b -> setRefill(true)).selected(refill));
         row.add(new CButton(0, y, 0, 20, Component.translatable("crystal.kits.paste"), b -> paste()));
-        CButton restore = new CButton(0, y, 0, 20, Component.translatable("crystal.kits.restore"), b -> restoreDefaults());
-        restore.setTooltip(Tooltip.create(Component.translatable("crystal.kits.restore.tip")));
-        row.add(restore);
         row.add(new CButton(0, y, 0, 20, Component.translatable("gui.done"), CButton.Kind.PRIMARY, b -> onClose()));
         int w = (contentW - (row.size() - 1) * 4) / row.size();
         for (int i = 0; i < row.size(); i++) {
@@ -204,12 +201,6 @@ public final class KitsScreen extends Screen {
         tab = kit.ruleset;
         rebuildWidgets();
         say(Component.translatable("crystal.kits.paste.ok", e.kit().name), false);
-    }
-
-    private void restoreDefaults() {
-        int n = store().restoreDefaults(System.currentTimeMillis());
-        reload();
-        say(n == 0 ? Component.translatable("crystal.kits.restore.none") : Component.translatable("crystal.kits.restore.ok", n), false);
     }
 
     private void openMenu(KitStore.Entry e, int mx, int my) {

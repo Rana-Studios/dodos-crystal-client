@@ -55,7 +55,8 @@ public final class Autopilot {
     /** Runs before Minecraft decides on the first screen, so the onboarding never shows. */
     public static void onOptionsLoaded(Options options) {
         if (Boolean.getBoolean("crystal.autopilot") || Boolean.getBoolean("crystal.practiceTest")
-                || Boolean.getBoolean("crystal.delveTest") || Boolean.getBoolean("crystal.obiTest")) {
+                || Boolean.getBoolean("crystal.delveTest") || Boolean.getBoolean("crystal.obiTest")
+                || Boolean.getBoolean("crystal.kitTest") || Boolean.getBoolean("crystal.visualTest")) {
             // A fresh run folder opens the accessibility onboarding, which blocks the
             // title screen and starts the narrator; skip it and mute the game
             options.onboardAccessibility = false;
@@ -197,7 +198,7 @@ public final class Autopilot {
         enabled = false;
         TerrainGpuTimer.enabled = false;
         results.forEach(LOGGER::info);
-        TerrainSaturation.saturation = 1.0f;
+        TerrainSaturation.saturation = -1f;
         mc.stop();
     }
 

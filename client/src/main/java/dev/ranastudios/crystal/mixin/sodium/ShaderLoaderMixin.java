@@ -13,8 +13,13 @@ abstract class ShaderLoaderMixin {
 
     @Inject(method = "getShaderSource", at = @At("RETURN"), cancellable = true)
     private static void crystal$patchTerrain(Identifier name, CallbackInfoReturnable<String> cir) {
-        if ("sodium".equals(name.getNamespace()) && "blocks/block_layer_opaque.fsh".equals(name.getPath())) {
-            cir.setReturnValue(TerrainSaturation.patch(cir.getReturnValue()));
+        if (!"sodium".equals(name.getNamespace())) {
+            return;
+        }
+        switch (name.getPath()) {
+            case "blocks/block_layer_opaque.fsh" -> cir.setReturnValue(TerrainSaturation.patchFragment(cir.getReturnValue()));
+            case "blocks/block_layer_opaque.vsh" -> cir.setReturnValue(TerrainSaturation.patchVertex(cir.getReturnValue()));
+            default -> { }
         }
     }
 }

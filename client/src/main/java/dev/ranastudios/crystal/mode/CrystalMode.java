@@ -4,6 +4,8 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParseException;
 import com.mojang.logging.LogUtils;
+import dev.ranastudios.crystal.config.CrystalConfig;
+import dev.ranastudios.crystal.config.Settings;
 import dev.ranastudios.crystal.ui.anim.Spring;
 import net.fabricmc.loader.api.FabricLoader;
 import org.lwjgl.glfw.GLFW;
@@ -27,6 +29,7 @@ public final class CrystalMode {
     private static final class State {
         int version = VERSION;
         boolean on = false;
+        /** Before M5; moved to config.json (Crystal Options) and only read to migrate. */
         int toggleKey = GLFW.GLFW_KEY_RIGHT_SHIFT;
     }
 
@@ -56,6 +59,17 @@ public final class CrystalMode {
                 LOGGER.warn("Crystal: unreadable {}, starting with crystal mode off", file, e);
             }
         }
+        // Crystal Options: config.json, filled from mode.json's toggle key the first time
+        CrystalConfig.load(dir().resolve("config.json"), v -> {
+            if (state.toggleKey != GLFW.GLFW_KEY_RIGHT_SHIFT) {
+                v.addProperty(Settings.TOGGLE_KEY.id(), state.toggleKey);
+            }
+        });
+        switch (CrystalConfig.s(Settings.START_MODE)) {
+            case "on" -> state.on = true;
+            case "off" -> state.on = false;
+            default -> { }
+        }
         spring = new Spring(state.on ? 1.0 : 0.0);
     }
 
@@ -63,8 +77,9 @@ public final class CrystalMode {
         return state.on;
     }
 
+    /** Rebound in Crystal Options; never a vanilla keybind, so it never shows in Controls. */
     public static int toggleKey() {
-        return state.toggleKey;
+        return CrystalConfig.get(Settings.TOGGLE_KEY);
     }
 
     public static void toggle() {
