@@ -53,6 +53,7 @@
     "ToastManagerMixin",
     "ui.ContainerScreenMixin",
     "ui.GuiGraphicsDarkMixin",
+    "ui.GuiGraphicsGreyMixin",
     "ui.OptionsScreenMixin"
   ],
   "injectors": {
