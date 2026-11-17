@@ -52,6 +52,7 @@ public final class BridgeClient {
         switch (Codec.decode(data).orElse(null)) {
             case Message.Welcome w -> {
                 welcome = w;
+                dev.ranastudios.crystal.mp.Servers.crystalReady();
                 LOGGER.info("Crystal: CrystalCore {} on this server, features {}", w.coreVersion(), w.features());
             }
             case Message.KitResult r -> dev.ranastudios.crystal.kits.KitLoader.result(r);

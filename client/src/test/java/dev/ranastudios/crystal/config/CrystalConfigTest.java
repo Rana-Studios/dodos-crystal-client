@@ -79,7 +79,9 @@ class CrystalConfigTest {
         CrystalConfig.set(Settings.SERVER_RAM, 4096);
         assertEquals(1536, CrystalConfig.i(Settings.SERVER_RAM));
         assertEquals("M7", Settings.SERVER_RAM.later());
-        assertEquals("M6", Settings.RECONNECT_DELAY.later());
+        assertNull(Settings.RECONNECT_DELAY.later(), "auto-reconnect is built in M6");
+        CrystalConfig.set(Settings.RECONNECT_DELAY, 9);
+        assertEquals(9, CrystalConfig.i(Settings.RECONNECT_DELAY));
     }
 
     @Test

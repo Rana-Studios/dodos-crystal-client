@@ -74,6 +74,14 @@ loom {
             property 'crystal.visualTest', 'true'
             programArgs '--width', '1280', '--height', '720', '--username', 'CrystalTest'
         }
+        // M6 self test against a Paper server (tools/mp_server_test.py runs it): list, pings, join, reconnect, kick
+        mpTest {
+            client()
+            runDir 'run'
+            property 'crystal.mpTest', 'true'
+            property 'crystal.mpServer', project.findProperty('mpServer')?.toString() ?: 'localhost:25599'
+            programArgs '--width', '1280', '--height', '720', '--username', 'CrystalTest'
+        }
         // Kit self test: default kits decode, world kit + Obi Cycle, load/refill, Delve kits, screenshots.
         // With -PkitServer=host:port it also loads kits through CrystalCore (tools/kit_server_test.py runs that).
         kitTest {

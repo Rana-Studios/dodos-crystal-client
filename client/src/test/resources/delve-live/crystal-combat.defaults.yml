@@ -22,14 +22,6 @@ iframes:
     - ENTITY_EXPLOSION
     - BLOCK_EXPLOSION
 
-  # REMOVED in 1.2.1. A totem pop used to buy a short window of full immunity,
-  # inherited from NoIFrames — that window IS an iframe, and it is why crystals
-  # and anchors felt like they had iframes while swords didn't (only bursts big
-  # enough to pop a totem ran into it). The key is now ignored entirely; if an
-  # upgraded config still has a non-zero value the plugin warns at startup
-  # rather than honouring it. Delete the line or leave it at 0.
-  totem-grace-ticks: 0
-
   # Reset every entity in a chunk as it loads (NoIFrames did this). Cheap and
   # catches entities the spawn event never saw.
   apply-on-chunk-load: true
@@ -51,11 +43,6 @@ crystal:
   place-cooldown-ticks: 3
 
 anchor:
-  # Fraction of the damage the player ACTUALLY takes, after armor and Blast Prot.
-  # 0.7 = vanilla minus 30% felt. Solved for, not applied to the raw number —
-  # scaling raw by 0.7 would land near 0.55 after full netherite.
-  damage-multiplier: 0.7
-
   # Everything EXCEPT obsidian gets a smaller crater than vanilla. 0.7 = 30% less
   # reach, matching the damage cut. 1.0 = vanilla.
   block-radius-multiplier: 0.7
@@ -119,21 +106,6 @@ anchor:
 
     # Detonate in the nether too, instead of vanilla's set-spawn behaviour.
     detonate-in-nether: true
-
-  # Floating charge count, shown only to the player looking at the anchor.
-  display:
-    enabled: true
-    # How far away you can be and still read the number.
-    range: 6.0
-    # Raytrace interval. 2 ticks is smooth; raise it if you have many players.
-    update-interval-ticks: 2
-    # Height above the block corner. 1.0 sits just above the anchor.
-    y-offset: 1.0
-    scale: 1.0
-    # &-colour codes. %charges% and %max% are substituted.
-    format: "&f%charges%"
-    # Show a 0 on uncharged anchors instead of nothing.
-    show-when-empty: false
 
 totems:
   normalize: true
