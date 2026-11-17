@@ -103,6 +103,6 @@ public final class ReconnectScreen extends Screen {
         g.fill(left, top + 94, left + W, top + 96, Style.BORDER);
         g.fill(left, top + 94, left + Math.round(W * (1f - p)), top + 96, ARGB.multiplyAlpha(Style.ACCENT, 1f));
         g.drawCenteredString(font, Component.translatable("crystal.reconnect.attempt", attempt, max), width / 2, top + 102, Style.TEXT_DIM);
-        super.render(g, mx, my, partialTick);
+        Style.widgets(g, children(), mx, my, partialTick);
     }
 }

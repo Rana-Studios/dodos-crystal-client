@@ -283,7 +283,7 @@ public final class ServerEditScreen extends Screen {
         }
         Style.box(g, sx, y, 16, 16, Style.CARD, colour == null ? Style.TEXT : Style.BORDER);
         g.drawString(font, "×", sx + 5, y + 4, Style.TEXT_DIM, false);
-        super.render(g, mx, my, partialTick);
+        Style.widgets(g, children(), mx, my, partialTick);
     }
 
     private void label(GuiGraphics g, String key, int y) {

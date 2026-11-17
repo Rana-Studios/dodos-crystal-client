@@ -2,6 +2,7 @@ package dev.ranastudios.crystal.mixin;
 
 import dev.ranastudios.crystal.mode.CrystalMode;
 import dev.ranastudios.crystal.ui.PracticeScreen;
+import dev.ranastudios.crystal.ui.TitleArrange;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
@@ -37,10 +38,12 @@ import java.util.Set;
  * bottom row (Options, Quit, Accessibility) and the copyright line belong to both
  * sets and stay put. The crystal button replaces the language button in both
  * modes (language stays reachable in Options); it is the one CC trace with
- * crystal mode off.
+ * crystal mode off. Buttons other mods add (Mod Menu's "Mods") belong to the
+ * vanilla set: shown in vanilla mode where that mod put them, hidden in crystal
+ * mode.
  */
 @Mixin(TitleScreen.class)
-abstract class TitleScreenMixin extends Screen {
+abstract class TitleScreenMixin extends Screen implements TitleArrange.Target {
     /** How far a button set travels while fading, in GUI pixels. */
     @Unique private static final int SLIDE = 24;
     @Unique private static final Set<String> SHARED = Set.of("menu.options", "menu.quit", "options.accessibility",
@@ -55,8 +58,9 @@ abstract class TitleScreenMixin extends Screen {
         super(Component.empty());
     }
 
-    @Inject(method = "init", at = @At("TAIL"))
-    private void crystal$init(CallbackInfo ci) {
+    /** Runs after init and after every mod's after-init listener (see TitleArrange). */
+    @Override
+    public void crystal$arrange() {
         crystal$vanilla.clear();
         crystal$crystal.clear();
         crystal$baseY.clear();

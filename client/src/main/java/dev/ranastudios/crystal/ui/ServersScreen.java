@@ -432,7 +432,7 @@ public final class ServersScreen extends Screen {
             g.fill(left, listBottom + 3, left + contentW, listBottom + 16, Style.PANEL);
             g.drawCenteredString(font, message, width / 2, listBottom + 6, Style.TEXT);
         }
-        super.render(g, mx, my, partialTick);
+        Style.widgets(g, children(), mx, my, partialTick);
         if (forcedGraph != null) {
             store().entry(forcedGraph).ifPresent(e -> pingGraph(g, e, width / 2 - 86, TOP + 40));
         } else if (card != null) {

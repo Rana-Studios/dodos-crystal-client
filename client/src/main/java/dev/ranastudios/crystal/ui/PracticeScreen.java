@@ -401,7 +401,7 @@ public final class PracticeScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float partialTick) {
-        super.render(g, mx, my, partialTick);
+        Style.widgets(g, children(), mx, my, partialTick);
         mouseX = mx;
         mouseY = my;
         g.drawString(font, title, left, 14, Style.TEXT, false);

@@ -102,6 +102,6 @@ public final class DrillScreen extends Screen {
         } else {
             form.render(g);
         }
-        super.render(g, mx, my, partialTick);
+        Style.widgets(g, children(), mx, my, partialTick);
     }
 }

@@ -52,7 +52,7 @@ public final class ConfirmDialog extends Screen {
         for (int i = 0; i < lines.size(); i++) {
             g.drawString(font, lines.get(i), left + 12, top + 30 + i * 10, Style.TEXT_DIM, false);
         }
-        super.render(g, mx, my, partialTick);
+        Style.widgets(g, children(), mx, my, partialTick);
     }
 
     @Override

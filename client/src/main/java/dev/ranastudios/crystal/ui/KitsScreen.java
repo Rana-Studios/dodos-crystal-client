@@ -379,7 +379,7 @@ public final class KitsScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float partialTick) {
-        super.render(g, mx, my, partialTick);
+        Style.widgets(g, children(), mx, my, partialTick);
         g.drawString(font, title, left, 14, Style.TEXT, false);
 
         KitLoader.Status st = KitLoader.status();
@@ -563,7 +563,7 @@ public final class KitsScreen extends Screen {
             Style.box(g, l, t, W, 84, Style.PANEL, Style.BORDER);
             g.drawString(font, title, l + 12, t + 12, Style.TEXT, false);
             Style.field(g, box);
-            super.render(g, mx, my, partialTick);
+            Style.widgets(g, children(), mx, my, partialTick);
         }
 
         @Override

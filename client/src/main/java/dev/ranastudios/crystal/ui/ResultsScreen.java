@@ -274,7 +274,7 @@ public final class ResultsScreen extends Screen {
             renderBest(g, left + 14, top + 162, sa);
             renderSparkline(g, left + W - 14 - 90, top + 152, 90, 22, sa);
         }
-        super.render(g, mx, my, partialTick);
+        Style.widgets(g, children(), mx, my, partialTick);
     }
 
     private int rankColour(long now) {
