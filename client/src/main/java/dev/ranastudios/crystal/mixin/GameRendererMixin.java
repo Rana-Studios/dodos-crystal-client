@@ -24,6 +24,7 @@ abstract class GameRendererMixin {
     private void crystal$frame(DeltaTracker deltaTracker, boolean renderLevel, CallbackInfo ci) {
         dev.ranastudios.crystal.dev.FrameGpuTimer.end();
         dev.ranastudios.crystal.dev.VisualAutopilot.onFrame();
+        dev.ranastudios.crystal.dev.MpAutopilot.onFrame();
         Autopilot.onFrame();
         PracticeAutopilot.onFrame();
         DelveAutopilot.onFrame();

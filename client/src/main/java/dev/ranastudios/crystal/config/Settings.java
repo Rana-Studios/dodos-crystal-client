@@ -27,8 +27,8 @@ public final class Settings {
     public static final Opt.Int SIM_PING = add(new Opt.Int("sim_ping", Tab.GENERAL, "practice", 0, 0, 0, 150, 5, "ms", null));
     public static final Opt.Int SERVER_RAM = add(new Opt.Int("server_ram", Tab.GENERAL, "practice", 1536, 1536, 512, 8192, 256, "MB", "M7"));
     public static final Opt.Bool PREWARM = add(new Opt.Bool("prewarm", Tab.GENERAL, "practice", true, "M7"));
-    public static final Opt.Int RECONNECT_DELAY = add(new Opt.Int("reconnect_delay", Tab.GENERAL, "multiplayer", 5, 5, 1, 30, 1, "s", "M6"));
-    public static final Opt.Int RECONNECT_ATTEMPTS = add(new Opt.Int("reconnect_attempts", Tab.GENERAL, "multiplayer", 5, 0, 0, 20, 1, "", "M6"));
+    public static final Opt.Int RECONNECT_DELAY = add(new Opt.Int("reconnect_delay", Tab.GENERAL, "multiplayer", 5, 5, 1, 30, 1, "s", null));
+    public static final Opt.Int RECONNECT_ATTEMPTS = add(new Opt.Int("reconnect_attempts", Tab.GENERAL, "multiplayer", 5, 0, 0, 20, 1, "", null));
 
     // ------------------------------------------------------------------ Aesthetic
     public static final Opt.Bool DESATURATION = add(new Opt.Bool("desaturation", Tab.AESTHETIC, "world", true, null));

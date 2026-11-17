@@ -22,9 +22,6 @@ iframes:
     - ENTITY_EXPLOSION
     - BLOCK_EXPLOSION
 
-  # Short window after a totem pop so one burst can't eat a whole stack. 0 = off.
-  totem-grace-ticks: 20
-
   apply-to-players: true
   apply-to-mobs: true
 
@@ -33,11 +30,6 @@ crystal:
   place-cooldown-ticks: 3
 
 anchor:
-  # Fraction of the damage the player ACTUALLY takes, after armor and Blast Prot.
-  # 0.7 = vanilla minus 30% felt. Solved for, not applied to the raw number —
-  # scaling raw by 0.7 would land near 0.55 after full netherite.
-  damage-multiplier: 1.0
-
   obsidian-break:
     enabled: true
     # 1 = 3x3, 2 = 5x5

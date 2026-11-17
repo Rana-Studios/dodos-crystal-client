@@ -300,3 +300,21 @@ Crystal optimizer is new as its own switch: before, "fast crystal" was the only 
 - The crystal gets a Height setting (−0.5 to +1 block above where it floats now), Custom only like the other sliders; presets keep the default height.
 
 **Why:** Edo, after playing M5: the preview "isn't really representing", there should be "one thing for every setting"; "everything on that list should be fully saturated without exception"; the refill highlight should be "a background on the item so that it's easier on the eye and you can move your mouse to it quicker, not where it's missing"; the preset buttons were "a bit weird" and Vanilla "isn't true vanilla".
+
+## D-41 — Auto-reconnect only after a lost connection, told apart without reading the message (Nov 17, 2026)
+
+**Decision:** auto-reconnect counts down only when the connection was lost or timed out after you had joined. Any disconnect the server sends on purpose (a kick, a ban, a whitelist or full-server refusal at login, "Server closed") never reconnects. The client tells them apart by whether a disconnect packet came from the server, not by reading the message. A first connect that fails never counts down. The delay doubles from the setting (5, 10, 20, 40, then 60 s at the defaults) and it stops after the set number of tries; a join starts the count over. Per server it can be switched off.
+
+**Why:** the doc's rule ("not when the kick reason contains banned or whitelist") read the message, which changes with the game's language and with how each server words it, so a server saying "You are banned" in its own words would have been reconnected five times. Edo chose to never reconnect after a kick, including "Server closed" on a restart. Known consequence, written down: a server that restarts cleanly (sending "Server closed") is not reconnected to; a crash or a dropped connection is.
+
+## D-42 — Vanilla's list copied once; only visible servers are pinged (Nov 17, 2026)
+
+**Decision:** the first time CC's list opens, vanilla's servers are copied in once; vanilla's servers.dat is never written. Only servers the list shows are pinged, every 10 s and spread out, the hovered one every 2 s; nothing is pinged while the list is closed. The ping is red at 150 ms or with no answer, orange at 25 ms of jitter, green otherwise. delvepvp is not added to anyone's list by default.
+
+**Why:** without the copy every new player would start with an empty list. Pinging every server every 5 s (the doc's first plan) is six pings a second with 30 servers, which some servers treat as a bot attack and which costs performance (Pillar 2). Edo agreed to both and chose not to pre-add delvepvp.
+
+## D-43 — Small M6 calls (Nov 17, 2026)
+
+**Decision:** tags are lower case, at most 16 characters and 6 per server, with a stable default colour per tag; deleting a folder moves what it held up a level and deleting a server asks first; the Crystal Ready badge shows when CrystalCore answered at the last join; colours are 8 muted presets plus any `#rrggbb`; resource pack choices made while playing are kept for that server; servers joined with Direct join reconnect too (there is no card to switch it off on); playtime and last joined are counted per server.
+
+**Why:** each was unspecified; none changes a decision Edo made.

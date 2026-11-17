@@ -21,6 +21,7 @@ public final class CrystalClient implements ClientModInitializer {
         dev.ranastudios.crystal.render.TotemPop.init();
         dev.ranastudios.crystal.render.model.PearlRenderer.init();
         dev.ranastudios.crystal.combat.Combat.init();
+        dev.ranastudios.crystal.mp.Servers.init();
         dev.ranastudios.crystal.render.preview.PreviewRenderer.init();
         dev.ranastudios.crystal.ui.DarkGui.init();
         PanoramaPass.init();

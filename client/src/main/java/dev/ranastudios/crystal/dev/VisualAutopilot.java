@@ -86,6 +86,7 @@ public final class VisualAutopilot {
     private static int crystalId = -1;
     private static int timing;
     private static double gpuOff;
+    private static boolean sentAtZero;
 
     private VisualAutopilot() {}
 
@@ -607,13 +608,17 @@ public final class VisualAutopilot {
                     double ms = (System.nanoTime() - t0) / 1e6;
                     check(String.format("simulated ping 150 ms: the server's move arrives after %.0f ms (half the ping, 75 ms, plus at most a tick)", ms), ms >= 70 && ms < 150);
                     set(Settings.SIM_PING, 0);
-                    t0 = System.nanoTime();
-                    onServer(p -> p.connection.teleport(STAND.getX() - 2.5, STAND.getY(), STAND.getZ() + 0.5, 0f, 0f));
+                    sentAtZero = false;
                     next(now);
                 }
             }
             case 50 -> {
-                if (Math.abs(mc.player.getX() - (STAND.getX() - 2.5)) < 0.05 || t > 3) {
+                // Packets already waiting still go first when the ping is lowered (D-38): let them out, then measure
+                if (!sentAtZero && t > 0.5) {
+                    sentAtZero = true;
+                    t0 = System.nanoTime();
+                    onServer(p -> p.connection.teleport(STAND.getX() - 2.5, STAND.getY(), STAND.getZ() + 0.5, 0f, 0f));
+                } else if (sentAtZero && (Math.abs(mc.player.getX() - (STAND.getX() - 2.5)) < 0.05 || t > 3.5)) {
                     double ms = (System.nanoTime() - t0) / 1e6;
                     check(String.format("simulated ping 0: the move arrives after %.0f ms", ms), ms < 80);
                     next(now);
