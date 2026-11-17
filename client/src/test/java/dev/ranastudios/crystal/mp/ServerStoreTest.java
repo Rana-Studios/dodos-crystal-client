@@ -22,8 +22,8 @@ class ServerStoreTest {
     void savesAndLoadsEverything() {
         Path file = dir.resolve("servers.json");
         ServerStore s = new ServerStore(file);
-        ServerStore.Folder cpvp = s.addFolder("CPvP", null);
-        ServerStore.Folder eu = s.addFolder("EU", cpvp.id);
+        s.addFolder("CPvP");
+        ServerStore.Folder eu = s.addFolder("EU");
         ServerStore.Entry e = s.add("Delve", "play.delvepvp.net", eu.id);
         e.tags = ServerStore.cleanTags(List.of(" Crystal ", "crystal", "EU"));
         e.colour = "#8B6FD6";
@@ -43,7 +43,7 @@ class ServerStoreTest {
         assertFalse(r.reconnects());
         assertEquals(4_000_000, r.playtimeMs);
         assertTrue(back.state().imported);
-        assertEquals(cpvp.id, back.folder(eu.id).orElseThrow().parent);
+        assertEquals(List.of("CPvP", "EU"), back.folders().stream().map(f -> f.name).toList());
     }
 
     @Test
@@ -57,7 +57,8 @@ class ServerStoreTest {
         ServerStore s = new ServerStore(file);
         s.load();
         assertEquals(ServerStore.Sort.LAST_PLAYED, s.sort());
-        assertNull(s.folder("c").orElseThrow().parent, "c sat two levels deep: moved to the top");
+        assertNull(s.folder("b").orElseThrow().parent, "folders never sit inside folders: b moved to the top");
+        assertNull(s.folder("c").orElseThrow().parent);
         assertEquals("Folder", s.folder("c").orElseThrow().name);
         assertEquals(1, s.state().servers.size(), "a server with no address is dropped");
         ServerStore.Entry e = s.state().servers.getFirst();
@@ -69,33 +70,21 @@ class ServerStoreTest {
     }
 
     @Test
-    void foldersNestOneLevelOnly() {
+    void foldersRenameAndDeleteWithoutLosingServers() {
         ServerStore s = new ServerStore(null);
-        ServerStore.Folder a = s.addFolder("A", null);
-        ServerStore.Folder b = s.addFolder("B", a.id);
-        ServerStore.Folder c = s.addFolder("C", b.id);
-        assertNull(c.parent, "B is already inside A: C can't go in it");
-        assertFalse(s.moveFolder(c, b.id));
-        assertFalse(s.moveFolder(a, c.id), "A holds B: it can't go inside anything");
-        assertFalse(s.moveFolder(a, a.id));
-        assertTrue(s.moveFolder(c, a.id));
-        assertTrue(s.moveFolder(b, null));
-        assertNull(b.parent);
-    }
-
-    @Test
-    void deletingAFolderMovesWhatItHeldUp() {
-        ServerStore s = new ServerStore(null);
-        ServerStore.Folder a = s.addFolder("A", null);
-        ServerStore.Folder b = s.addFolder("B", a.id);
-        ServerStore.Entry inB = s.add("x", "x", b.id);
-        ServerStore.Entry inA = s.add("y", "y", a.id);
-        s.removeFolder(b);
-        assertEquals(a.id, inB.folder);
+        ServerStore.Folder a = s.addFolder("A");
+        ServerStore.Folder b = s.addFolder("B");
+        ServerStore.Entry inA = s.add("x", "x", a.id);
+        ServerStore.Entry inB = s.add("y", "y", b.id);
+        s.rename(a, "  Practice  ");
+        assertEquals("Practice", a.name);
+        s.rename(a, "   ");
+        assertEquals("Practice", a.name, "a blank name is ignored");
         s.removeFolder(a);
-        assertNull(inA.folder);
-        assertNull(inB.folder);
-        assertTrue(s.state().folders.isEmpty());
+        assertNull(inA.folder, "its servers move to the top of the list");
+        assertTrue(s.state().servers.contains(inA), "and are never deleted with it");
+        assertEquals(b.id, inB.folder, "other folders are untouched");
+        assertEquals(List.of("B"), s.folders().stream().map(f -> f.name).toList());
     }
 
     @Test
@@ -143,7 +132,7 @@ class ServerStoreTest {
         ServerStore s = new ServerStore(null);
         ServerStore.Entry e = s.add("A", "a", "nope");
         assertNull(e.folder);
-        ServerStore.Folder f = s.addFolder("F", null);
+        ServerStore.Folder f = s.addFolder("F");
         assertTrue(s.move(e, f.id));
         assertFalse(s.move(e, f.id), "already there");
         assertEquals(1, s.count(f.id));
