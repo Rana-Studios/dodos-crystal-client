@@ -113,7 +113,7 @@ public final class DrillManager {
         // A drill that restarts on death: no death screen, no drops, the run starts again
         net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
             DrillManager m = instance;
-            if (m == null || m.run == null || !m.run.restartsOnDeath() || !(entity instanceof ServerPlayer p)
+            if (m == null || m.run == null || !(m.run.restartsOnDeath() || m.run.endsOnDeath()) || !(entity instanceof ServerPlayer p)
                     || p.level().getServer() != m.server || p != m.player()) {
                 return true;
             }
@@ -123,6 +123,14 @@ public final class DrillManager {
                 return true;
             }
             p.setHealth(p.getMaxHealth());
+            if (!m.run.restartsOnDeath()) {
+                // Refill: a failed refill ends the run, with its results, and no death screen
+                if (m.state == PracticeSession.Phase.RUNNING) {
+                    m.run.playerDied();
+                }
+                LOGGER.info("Crystal drill {}: the player died, the run ends", m.drill.id());
+                return false;
+            }
             m.server.execute(() -> m.restart(null));
             LOGGER.info("Crystal drill {}: the player died, restarting", m.drill.id());
             return false;

@@ -19,9 +19,9 @@ public final class Drills {
         ALL.add(new FreeplayDrill());
         ALL.add(AnchorDrill.anchor());
         ALL.add(AnchorDrill.safeAnchor());
-        planned("refill", Items.TOTEM_OF_UNDYING);
-        planned("d_tap", Items.END_CRYSTAL);
-        planned("hit_crystal", Items.NETHERITE_SWORD);
+        ALL.add(new RefillDrill());
+        ALL.add(AirDrill.dTap());
+        ALL.add(AirDrill.hitCrystal());
         planned("ai_combat", Items.NETHERITE_HELMET);
         planned("custom", Items.PAPER);
         if (FabricLoader.getInstance().isDevelopmentEnvironment()) {

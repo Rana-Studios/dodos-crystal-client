@@ -41,6 +41,17 @@ public interface DrillRun {
         return false;
     }
 
+    /**
+     * The drill's player was about to die (no totem left): instead of dying, the
+     * run ends and shows its results (Refill). Asked after {@link #restartsOnDeath}.
+     */
+    default boolean endsOnDeath() {
+        return false;
+    }
+
+    /** With {@link #endsOnDeath}: the player would have died; the next tick should end the run. */
+    default void playerDied() {}
+
     /** The run is replaced (restart) or the world closes: remove what it added outside the arena (dummies). */
     default void stop(ServerLevel level) {}
 

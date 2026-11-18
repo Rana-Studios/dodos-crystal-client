@@ -95,9 +95,12 @@ public final class PracticeWorlds {
             flows.openWorld(entry.id(), cancelled);
         } else {
             flows.createFreshLevel(entry.id(), levelSettings(entry.meta()), new WorldOptions(0L, false, false),
-                "freeplay".equals(entry.meta().preset) ? PracticeWorlds::freeplayWorld : PracticeWorlds::voidWorld, back.get());
+                FLAT_PRESETS.contains(entry.meta().preset) ? PracticeWorlds::freeplayWorld : PracticeWorlds::voidWorld, back.get());
         }
     }
+
+    /** Drills played on endless flat mushroom fields (D-50, D-52). */
+    private static final java.util.Set<String> FLAT_PRESETS = java.util.Set.of("freeplay", "refill", "d_tap", "hit_crystal");
 
     private static LevelSettings levelSettings(WorldMeta meta) {
         GameRules rules = new GameRules(FeatureFlags.DEFAULT_FLAGS, new GameRuleMap.Builder()

@@ -55,6 +55,10 @@ public final class Dummy extends ServerPlayer {
     /** Knockback its "game" received (see Silent), applied at the start of its next tick. */
     private @Nullable Vec3 knockbackSet;
     private Vec3 knockbackAdd = Vec3.ZERO;
+    /** Blasts that reached it (crystal or anchor, either ruleset; counted even when vanilla hit protection blocks the damage). */
+    private int blastHits;
+    /** Hits from a player's own hand (not a blast). */
+    private int meleeHits;
 
     private Dummy(ServerLevel level, Vec3 home, float yaw, int totems) {
         super(level.getServer(), level, new GameProfile(ID, NAME), ClientInformation.createDefault());
@@ -136,6 +140,21 @@ public final class Dummy extends ServerPlayer {
         return pops;
     }
 
+    /** Damage taken in this life (a pop counts what it had left). */
+    public float damageTaken() {
+        return damage;
+    }
+
+    /** Blasts that reached it so far (D-Tap, Hit-Crystal). */
+    public int blastHits() {
+        return blastHits;
+    }
+
+    /** Hits from a player's hand so far: what sends it up in D-Tap and Hit-Crystal. */
+    public int meleeHits() {
+        return meleeHits;
+    }
+
     /** Each tick: looks at {@code target} and re-totems. */
     public void follow(@Nullable ServerPlayer target) {
         if (isDeadOrDying()) {
@@ -181,6 +200,11 @@ public final class Dummy extends ServerPlayer {
 
     @Override
     public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+        if (source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION)) {
+            blastHits++;
+        } else if (source.getDirectEntity() instanceof net.minecraft.world.entity.player.Player) {
+            meleeHits++;
+        }
         boolean hadTotem = getOffhandItem().is(Items.TOTEM_OF_UNDYING);
         float before = getHealth() + getAbsorptionAmount();
         boolean hurt = super.hurtServer(level, source, amount);
