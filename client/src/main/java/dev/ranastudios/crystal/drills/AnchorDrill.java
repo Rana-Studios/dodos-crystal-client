@@ -19,15 +19,16 @@ import java.util.Map;
 import java.util.TreeMap;
 
 /**
- * Anchor Drill and Safe Anchor (M7 stage 2, D-51). An obsidian floor with a
- * marked spot two blocks ahead, like Obi Cycle. One anchor: place it on the
- * spot, charge it (as many charges as the world's rules allow, one is enough),
- * set it off; Safe Anchor also wants a glowstone block between the player and
- * the anchor first, and counts an anchor as safe when the blast would have done
- * the (protected) player less than a heart after armour. After every blast the
- * arena is rebuilt at once. Anchors and glowstone blocks anywhere they don't
- * belong are removed. Scored on anchors per second, so extra charges only cost
- * time.
+ * Anchor Drill and Safe Anchor (M7 stage 2, D-51). One anchor: place it,
+ * charge it (as many charges as the world's rules allow, one is enough), set it
+ * off. Anchor Drill: the player stands below a 9-wide, 1-high stone ledge and
+ * places on top of it, so the ledge covers their legs; the stone goes down to
+ * the bottom of the world, and anchors anywhere but on the ledge are removed.
+ * Safe Anchor: a 16 by 16 obsidian platform, the anchor anywhere on it, a
+ * glowstone block as cover first; safe when the blast would have done the
+ * (protected) player less than a heart after armour. After every blast the
+ * area around it is rebuilt at once. Scored on anchors per second, so extra
+ * charges only cost time.
  */
 public final class AnchorDrill implements Drill {
     /** Anchor Drill: 10 actions a second with no misses scores 100 (3 actions an anchor). */
@@ -37,8 +38,16 @@ public final class AnchorDrill implements Drill {
     static final double CURVE = 0.75;
     /** Safe = the blast would have done less than this, after armour: one heart. */
     static final float SAFE_BELOW = 2.0f;
-    /** The spot: bedrock two blocks in front of the spawn, the anchor goes on top. */
-    static final BlockPos SPOT = new BlockPos(0, 0, 2);
+    /** Anchor Drill's ledge: x -4..4, one block high, the row in front of the player (z 2). */
+    static final int LEDGE_HALF = 4;
+    static final int LEDGE_Z = 2;
+    /** Anchor Drill's stone goes down to the bottom of the world (origin y 100, bottom y -64). */
+    static final int DEPTH = 164;
+    /** Safe Anchor's platform: 16 by 16, x and z -8..7. */
+    static final int PLATFORM_MIN = -8;
+    static final int PLATFORM_MAX = 7;
+    /** How far around a blast the arena is rebuilt (a vanilla anchor is power 5). */
+    static final int REPAIR = 7;
 
     private final boolean safe;
     private final Setting.ChoiceSetting mode;
@@ -97,7 +106,9 @@ public final class AnchorDrill implements Drill {
         private final int durationTicks;
         private final int rounds;
         private final Arena arena;
-        private BlockPos anchorPos = BlockPos.ZERO;
+        private BlockPos origin = BlockPos.ZERO;
+        /** The anchor in play (placed, not yet set off); null = none. */
+        private @Nullable BlockPos anchorPos;
         private Next next = Next.ANCHOR;
         private boolean covered;
         private int tick;
@@ -113,6 +124,7 @@ public final class AnchorDrill implements Drill {
         private final Map<Integer, ItemStack> refills = new TreeMap<>();
         /** A blast this tick: its would-be damage is summed until the tick ends. */
         private boolean blastThisTick;
+        private BlockPos blastAt = BlockPos.ZERO;
         private float blastDamage;
         private double bestRate;
 
@@ -121,10 +133,34 @@ public final class AnchorDrill implements Drill {
             this.roundsMode = roundsMode;
             this.durationTicks = durationTicks;
             this.rounds = rounds;
-            this.arena = new Arena()
-                .floor(-4, 4, 0, -3, 6, Blocks.OBSIDIAN.defaultBlockState())
-                .set(SPOT.getX(), SPOT.getY(), SPOT.getZ(), Blocks.BEDROCK.defaultBlockState())
+            this.arena = safe ? platform() : ledge();
+        }
+
+        /** Stone, a ledge in front of the player, stone down to the bottom of the world (D-51). */
+        static Arena ledge() {
+            Arena a = new Arena().ground();
+            for (int y = 0; y >= -DEPTH; y--) {
+                a.floor(-LEDGE_HALF, LEDGE_HALF, y, -3, 6, Blocks.STONE.defaultBlockState());
+            }
+            a.floor(-LEDGE_HALF, LEDGE_HALF, 1, LEDGE_Z, LEDGE_Z, Blocks.STONE.defaultBlockState());
+            // Against the ledge, looking at its top
+            return a.spawn(0.5, 1.0, 1.5, 0.0f, 10.0f);
+        }
+
+        /** 16 by 16 obsidian, the player in the middle (D-51). */
+        static Arena platform() {
+            return new Arena()
+                .floor(PLATFORM_MIN, PLATFORM_MAX, 0, PLATFORM_MIN, PLATFORM_MAX, Blocks.OBSIDIAN.defaultBlockState())
                 .spawn(0.5, 1.0, 0.5, 0.0f, 30.0f);
+        }
+
+        /** Where an anchor may go: on top of the ledge (Anchor Drill) or anywhere on the platform (Safe Anchor). */
+        private boolean allowed(BlockPos pos) {
+            int x = pos.getX() - origin.getX(), y = pos.getY() - origin.getY(), z = pos.getZ() - origin.getZ();
+            if (safe) {
+                return y == 1 && x >= PLATFORM_MIN && x <= PLATFORM_MAX && z >= PLATFORM_MIN && z <= PLATFORM_MAX;
+            }
+            return y == 2 && z == LEDGE_Z && Math.abs(x) <= LEDGE_HALF;
         }
 
         @Override
@@ -139,7 +175,8 @@ public final class AnchorDrill implements Drill {
 
         @Override
         public void setup(ServerLevel level, ServerPlayer player, BlockPos origin, @Nullable Map<Integer, ItemStack> kit) {
-            anchorPos = origin.offset(SPOT).above();
+            this.origin = origin;
+            anchorPos = null;
             refills.clear();
             if (kit == null) {
                 // No world kit: anchors in slot 1, glowstone in slot 2 (an anchor in hand sets a charged one off)
@@ -208,6 +245,8 @@ public final class AnchorDrill implements Drill {
         public boolean tick(ServerLevel level, ServerPlayer player, BlockPos origin, int t) {
             tick = t + 1;
             refill(player);
+            // Vanilla anchor blasts start fires; the player is protected, so no flames over their screen either
+            player.clearFire();
             for (BlockPos p : stray) {
                 BlockState s = level.getBlockState(p);
                 if (s.is(Blocks.RESPAWN_ANCHOR) || s.is(Blocks.GLOWSTONE)) {
@@ -217,7 +256,7 @@ public final class AnchorDrill implements Drill {
             stray.clear();
             if (blastThisTick) {
                 blastThisTick = false;
-                finishAnchor(level, origin);
+                finishAnchor(level, origin, blastAt);
             }
             if (roundsMode ? anchors >= rounds : tick >= durationTicks) {
                 endTick = roundsMode ? lastAnchorEnd : durationTicks;
@@ -227,7 +266,7 @@ public final class AnchorDrill implements Drill {
         }
 
         /** The anchor on the spot went off: count it, judge it (Safe Anchor), rebuild the arena. */
-        private void finishAnchor(ServerLevel level, BlockPos origin) {
+        private void finishAnchor(ServerLevel level, BlockPos origin, BlockPos at) {
             anchors++;
             anchorTicks.add(tick - lastAnchorEnd);
             lastAnchorEnd = tick;
@@ -240,19 +279,25 @@ public final class AnchorDrill implements Drill {
             blastDamage = 0.0f;
             covered = false;
             next = Next.ANCHOR;
-            // The blast broke glowstone (and in Delve the floor under the anchor), and may have lit fires
-            arena.reset(level, origin);
+            anchorPos = null;
+            // The blast broke stone (or in Delve the obsidian under it), glowstone and the ledge, and may
+            // have lit fires and dropped blocks: everything around it goes back at once
+            arena.resetAround(level, origin, at, REPAIR);
         }
 
         @Override
         public void blockChanged(ServerLevel level, BlockPos pos, BlockState state) {
             if (state.is(Blocks.RESPAWN_ANCHOR)) {
                 if (pos.equals(anchorPos)) {
-                    if (next == Next.ANCHOR) {
-                        next = Next.CHARGE;
-                        useful++;
-                    }
+                    // Its own state changing (vanilla charging): nothing new
+                    return;
+                }
+                if (next == Next.ANCHOR && anchorPos == null && allowed(pos)) {
+                    anchorPos = pos;
+                    next = Next.CHARGE;
+                    useful++;
                 } else {
+                    // Off the ledge (or the platform), or a second one while one is in play
                     stray.add(pos);
                 }
             } else if (state.is(Blocks.GLOWSTONE)) {
@@ -268,7 +313,7 @@ public final class AnchorDrill implements Drill {
 
         @Override
         public void anchorCharged(ServerLevel level, BlockPos pos) {
-            if (!pos.equals(anchorPos)) {
+            if (anchorPos == null || !pos.equals(anchorPos)) {
                 return;
             }
             // The first charge is a step; more are allowed (the world's rules) and only cost time
@@ -280,11 +325,12 @@ public final class AnchorDrill implements Drill {
 
         @Override
         public void anchorDetonated(ServerLevel level, BlockPos pos) {
-            if (!pos.equals(anchorPos) || next != Next.DETONATE) {
+            if (anchorPos == null || !pos.equals(anchorPos) || next != Next.DETONATE) {
                 return;
             }
             useful++;
             blastThisTick = true;
+            blastAt = pos;
             blastDamage = 0.0f;
         }
 
