@@ -84,6 +84,13 @@ loom {
             property 'crystal.freeplayTest', 'true'
             programArgs '--width', '1280', '--height', '720', '--username', 'CrystalTest'
         }
+        // M7 stage 2 self test: Anchor Drill and Safe Anchor played by a bot in both rulesets
+        anchorTest {
+            client()
+            runDir 'run'
+            property 'crystal.anchorTest', 'true'
+            programArgs '--width', '1280', '--height', '720', '--username', 'CrystalTest'
+        }
         // M5 self test: Crystal Options, desaturation by pixel, models, optimizers under 300 ms ping, dark GUIs, GPU cost
         visualTest {
             client()

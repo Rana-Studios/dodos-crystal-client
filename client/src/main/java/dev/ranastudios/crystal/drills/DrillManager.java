@@ -203,6 +203,65 @@ public final class DrillManager {
         }
     }
 
+    public static void anchorCharged(Level level, BlockPos pos) {
+        DrillRun r = running(level);
+        if (r != null) {
+            r.anchorCharged((ServerLevel) level, pos.immutable());
+        }
+    }
+
+    public static void anchorDetonated(Level level, BlockPos pos) {
+        DrillRun r = running(level);
+        if (r != null) {
+            r.anchorDetonated((ServerLevel) level, pos.immutable());
+        }
+    }
+
+    /**
+     * The drill's player was protected from a blow (vanilla rules): the drill hears
+     * what it would have taken after armour and enchantments, as vanilla works it out
+     * (without wearing the armour down).
+     */
+    public static void damageBlocked(Entity entity, net.minecraft.world.damagesource.DamageSource source, float amount) {
+        DrillRun r = protectedRun(entity);
+        if (r == null || !(entity instanceof ServerPlayer p) || !(p.level() instanceof ServerLevel level)) {
+            return;
+        }
+        float f = amount;
+        if (source.scalesWithDifficulty()) {
+            switch (level.getDifficulty()) {
+                case PEACEFUL -> f = 0.0f;
+                case EASY -> f = Math.min(f / 2.0f + 1.0f, f);
+                case HARD -> f = f * 3.0f / 2.0f;
+                default -> {}
+            }
+        }
+        if (!source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_ARMOR)) {
+            f = net.minecraft.world.damagesource.CombatRules.getDamageAfterAbsorb(p, f, source, p.getArmorValue(),
+                (float) p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR_TOUGHNESS));
+        }
+        if (!source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_ENCHANTMENTS)) {
+            float protection = net.minecraft.world.item.enchantment.EnchantmentHelper.getDamageProtection(level, p, source);
+            if (protection > 0.0f) {
+                f = net.minecraft.world.damagesource.CombatRules.getDamageAfterMagicAbsorb(f, protection);
+            }
+        }
+        r.damageBlocked(Math.max(0.0f, f));
+    }
+
+    /** The drill's player was protected from a Delve blow already worked out after Delve's armour. */
+    public static void delveDamageBlocked(Entity entity, float afterArmour) {
+        DrillRun r = protectedRun(entity);
+        if (r != null) {
+            r.damageBlocked(Math.max(0.0f, afterArmour));
+        }
+    }
+
+    private static @Nullable DrillRun protectedRun(Entity entity) {
+        DrillManager m = instance;
+        return protects(entity) && m != null && m.state == PracticeSession.Phase.RUNNING ? m.run : null;
+    }
+
     /** A kit was loaded on this server (the Kits screen or the hotkey); the running drill hears about it. */
     public static void kitLoaded(ServerPlayer player, Map<Integer, ItemStack> kit) {
         DrillManager m = instance;

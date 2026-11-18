@@ -18,6 +18,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(RespawnAnchorBlock.class)
@@ -37,6 +38,20 @@ abstract class RespawnAnchorBlockMixin {
                 cir.setReturnValue(InteractionResult.SUCCESS);
             }
         }
+    }
+
+    /** Vanilla charging (Delve worlds charge through DelveAnchors): the drill hears it. */
+    @Inject(method = "charge", at = @At("TAIL"))
+    private static void crystal$charged(net.minecraft.world.entity.Entity entity, Level level, BlockPos pos, BlockState state, CallbackInfo ci) {
+        if (!level.isClientSide()) {
+            dev.ranastudios.crystal.drills.DrillManager.anchorCharged(level, pos);
+        }
+    }
+
+    /** Vanilla detonation, before its blast: the drill hears it. */
+    @Inject(method = "explode", at = @At("HEAD"))
+    private void crystal$detonating(BlockState state, ServerLevel level, BlockPos pos, CallbackInfo ci) {
+        dev.ranastudios.crystal.drills.DrillManager.anchorDetonated(level, pos);
     }
 
     private static boolean crystal$delveClient() {

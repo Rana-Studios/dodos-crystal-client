@@ -17,8 +17,8 @@ public final class Drills {
         // Designed in DESIGN §Presets, built from M3 on; greyed until then
         ALL.add(new ObiCycleDrill());
         ALL.add(new FreeplayDrill());
-        planned("anchor_drill", Items.RESPAWN_ANCHOR);
-        planned("safe_anchor", Items.GLOWSTONE);
+        ALL.add(AnchorDrill.anchor());
+        ALL.add(AnchorDrill.safeAnchor());
         planned("refill", Items.TOTEM_OF_UNDYING);
         planned("d_tap", Items.END_CRYSTAL);
         planned("hit_crystal", Items.NETHERITE_SWORD);
