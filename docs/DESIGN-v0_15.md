@@ -187,18 +187,19 @@ Freeplay, Refill, D-Tap, Hit-Crystal and AI Combat share one dummy (D-49):
 
 ### Anchor Drill and Safe Anchor (M7 stage 2)
 
-- **Arena:** an obsidian floor with a bedrock spot two blocks in front of the player, like Obi Cycle; the anchor goes on the spot. No target (D-51).
-- **One anchor (Anchor Drill):** place it on the spot, charge it, set it off (right-click with anything but glowstone). Charging follows the world's rules (vanilla up to 4, Delve up to 16); one charge is enough, more are allowed and only cost time.
+- **Anchor Drill arena:** stone, going down to the bottom of the world, with empty space beside it. A 9-wide, 1-high stone ledge right in front of the player, who stands below it and places on top of it, so the ledge covers their legs (in a real fight, a crucial habit). Anchors go only on top of the ledge, on any of its 9 blocks.
+- **Safe Anchor arena:** a 16×16 obsidian platform with empty space around it, the player in the middle. The anchor and the cover go anywhere on it; no distance rule (D-51). No target in either drill.
+- **One anchor (Anchor Drill):** place it, charge it, set it off (right-click with anything but glowstone). Charging follows the world's rules (vanilla up to 4, Delve up to 16); one charge is enough, more are allowed and only cost time. One anchor in play at a time: a second one is removed.
 - **One anchor (Safe Anchor):** the same, with a glowstone block placed between placing the anchor and setting it off, as cover.
-- **Safe:** the player is protected, but CC works out what each blast would have done to them after their armour (vanilla's armour and enchantments, or Delve's armour), and an anchor is safe when that is under 1 heart. Measured in the self test with the Tier Test kit: covered by one glowstone block on the floor between player and anchor, 0.1 hearts (vanilla) and 0 (Delve); uncovered, 3.2 and 2.3 hearts.
-- **After every blast** the arena is rebuilt at once (glowstone, fire, and in Delve the floor the crater took). Anchors placed off the spot, and glowstone blocks in Anchor Drill or outside the place-to-set-off window in Safe Anchor, are removed at once.
+- **Safe:** the player is protected, but CC works out what each blast would have done to them after their armour (vanilla's armour and enchantments, or Delve's armour), and an anchor is safe when that is under 1 heart. Measured in the self test with the Tier Test kit, the anchor two blocks away: covered by one glowstone block between player and anchor, 0.1 hearts (vanilla) and 0 (Delve); uncovered, 3.2 and 2.3 hearts. With no distance rule, an anchor set off far away is always safe: accepted, it's for practice.
+- **After every blast** everything within 7 blocks of it is rebuilt at once (the stone a vanilla anchor blows out, the ledge, glowstone, fire, dropped blocks, the obsidian a Delve crater takes); only that much, so the deep stone isn't walked block by block. The player is protected, and also never left burning. Anchors anywhere else (off the ledge, or a second one), and glowstone blocks in Anchor Drill or outside the place-to-set-off window in Safe Anchor, are removed at once.
 - **Misses** = clicks that did nothing useful. Useful: the steps, extra charges, extra cover blocks. An anchor off the spot is a miss.
 - **Score** (D-51), on anchors per second so extra charges or blocks can't raise it: Anchor Drill = 100 × min(1, anchors/s ÷ 3.33)^0.75 × accuracy (3.33 anchors/s = 10 actions/s with no misses is 100; 2/s = 68 Good; Unreal from 3.1/s). Safe Anchor = 100 × min(1, anchors/s ÷ 2)^0.75 × safe share × accuracy (2 anchors/s = 8 actions/s, all safe, is 100; 1/s = 59; Unreal from 1.86/s).
 - **Settings:** timer 10–120 s (default 30) or rounds 5–100 (default 15). The player is protected (no damage, no knockback).
 - **Items:** the selected kit, its anchor and glowstone slots kept full; with no kit, anchors in slot 1 and glowstone in slot 2 (an anchor in hand sets a charged one off).
 - **HUD:** time (or rounds), anchors, anchors/s (flashes on a new high; Anchor Drill) or safe % (Safe Anchor), misses.
 - **Results:** anchors, anchors/s, accuracy, misses, consistency and best anchor (Anchor Drill) or safe % and worst hit (Safe Anchor), time.
-- **Self test** `./gradlew :client:runAnchorTest` (30 checks): a bot plays through the real game paths in both rulesets. Perfect runs (an action a tick) are Unreal; a stray anchor off the spot is removed and is one miss; a sloppy run (an action every 3 ticks, an extra charge and 2 extra clicks an anchor, 5 rounds) shows exactly 10 misses and 67% accuracy; covered Safe Anchors are all safe, uncovered ones none (score 0); the player is never hurt or pushed.
+- **Self test** `./gradlew :client:runAnchorTest` (50 checks): a bot plays through the real game paths in both rulesets, Anchor Drill along the ledge, Safe Anchor on each side of the player. Perfect runs (an action a tick) are Unreal; an anchor off the ledge is removed and is one miss; the ledge, the floor and the stone below are whole after the blasts, nothing dropped lies around, and the stone reaches the bottom of the world; the platform is 16×16 and whole; the player isn't burning; a sloppy run (an action every 3 ticks, an extra charge and 2 extra clicks an anchor, 5 rounds) shows exactly 10 misses and 67% accuracy; covered Safe Anchors are all safe, uncovered ones none (score 0); the player is never hurt or pushed.
 
 ### AI Combat
 
@@ -675,7 +676,7 @@ Kit items are Minecraft's ItemStack JSON, one string per slot (D-27); a full def
 
 **v0.15 (Nov 18, 2026)**
 
-- M7 stage 2 as built: Anchor Drill and Safe Anchor; scored on anchors per second; safe = under 1 heart after armour; no target; charges follow the world's rules (D-51).
+- M7 stage 2 as built: Anchor Drill (a stone ledge you place on from below, stone down to the bottom of the world) and Safe Anchor (16×16 obsidian, place anywhere); scored on anchors per second; safe = under 1 heart after armour; no target, no distance rule; charges follow the world's rules (D-51).
 
 **v0.14 (Nov 17, 2026)**
 

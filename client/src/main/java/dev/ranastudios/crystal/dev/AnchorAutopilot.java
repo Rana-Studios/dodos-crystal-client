@@ -42,10 +42,9 @@ import java.util.List;
  */
 public final class AnchorAutopilot {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final BlockPos SPOT = DrillManager.ORIGIN.offset(0, 0, 2);
-    private static final BlockPos ANCHOR = SPOT.above();
-    /** Where the cover goes: on the floor between the player (z 0) and the anchor (z 2). */
-    private static final BlockPos COVER = DrillManager.ORIGIN.offset(0, 1, 1);
+    private static final BlockPos O = DrillManager.ORIGIN;
+    /** Safe Anchor: the anchor two blocks from the player in turn to each side, the cover in between. */
+    private static final int[][] SIDES = {{0, 2}, {2, 0}, {-2, 0}, {0, -2}};
 
     /** One world played start to finish. */
     private record Scenario(String name, String preset, String ruleset, JsonObject settings,
@@ -160,26 +159,39 @@ public final class AnchorAutopilot {
         ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
         var level = p.level();
         if (s.strayFirst() && botAction == 0 && "?".equals(strayResult)) {
-            // An anchor off the spot: removed by the end of the tick, and a miss
-            BlockPos off = DrillManager.ORIGIN.offset(3, 0, 3);
-            use(p, Items.RESPAWN_ANCHOR, off);
+            // An anchor on the floor behind the player, not on the ledge: removed by the end of the tick, and a miss
+            use(p, Items.RESPAWN_ANCHOR, O.offset(3, 0, -2));
             strayResult = "pending";
             return;
         }
         if ("pending".equals(strayResult)) {
-            strayResult = level.getBlockState(DrillManager.ORIGIN.offset(3, 1, 3)).getBlock().toString();
+            strayResult = level.getBlockState(O.offset(3, 1, -2)).getBlock().toString();
         }
+        int length = 3 + s.extraCharges() + (s.cover() ? 1 : 0);
+        int index = botAction / length;
+        // Where this anchor goes: along the ledge (Anchor Drill) or around the player (Safe Anchor)
+        BlockPos under;
+        BlockPos coverUnder;
+        if ("anchor_drill".equals(s.preset())) {
+            under = O.offset(index % 9 - 4, 1, 2);
+            coverUnder = under;
+        } else {
+            int[] side = SIDES[index % SIDES.length];
+            under = O.offset(side[0], 0, side[1]);
+            coverUnder = O.offset(side[0] / 2, 0, side[1] / 2);
+        }
+        BlockPos anchor = under.above();
         List<Runnable> cycle = new ArrayList<>();
-        cycle.add(() -> use(p, Items.RESPAWN_ANCHOR, SPOT));
+        cycle.add(() -> use(p, Items.RESPAWN_ANCHOR, under));
         for (int i = 0; i <= s.extraCharges(); i++) {
-            cycle.add(() -> use(p, Items.GLOWSTONE, ANCHOR));
+            cycle.add(() -> use(p, Items.GLOWSTONE, anchor));
         }
         if (s.cover()) {
-            cycle.add(() -> use(p, Items.GLOWSTONE, COVER.below()));
+            cycle.add(() -> use(p, Items.GLOWSTONE, coverUnder));
         }
         cycle.add(() -> {
             // Set it off with the anchor item in hand (not glowstone)
-            use(p, Items.RESPAWN_ANCHOR, ANCHOR);
+            use(p, Items.RESPAWN_ANCHOR, anchor);
             for (int i = 0; i < s.extraClicks(); i++) {
                 DrillClicks.click();
             }
@@ -257,10 +269,14 @@ public final class AnchorAutopilot {
         String n = s.name();
         String anchors = r.stat("crystal.stat.anchors");
         switch (s.check()) {
+            case "perfect", "sloppy" -> checkLedge(mc, n);
+            default -> checkPlatform(mc, n);
+        }
+        switch (s.check()) {
             case "perfect" -> {
                 check(n + ": Unreal (" + r.score() + ", " + r.stat("crystal.stat.anchors_per_s") + " anchors/s, " + anchors + " anchors)", r.score() >= 95);
                 if (s.strayFirst()) {
-                    check(n + ": an anchor off the spot is removed (" + strayResult + ")", strayResult.contains("air"));
+                    check(n + ": an anchor off the ledge is removed (" + strayResult + ")", strayResult.contains("air"));
                     check(n + ": and counts as a miss (" + r.stat("crystal.stat.misses") + ")", "1".equals(r.stat("crystal.stat.misses")));
                 } else {
                     check(n + ": no misses (" + r.stat("crystal.stat.misses") + ")", "0".equals(r.stat("crystal.stat.misses")));
@@ -285,8 +301,61 @@ public final class AnchorAutopilot {
             default -> {}
         }
         check(n + ": the player took no damage (health " + mc.player.getHealth() + ")", mc.player.getHealth() >= 20.0f);
+        check(n + ": the player isn't burning (" + mc.player.isOnFire() + ")", !mc.player.isOnFire());
         Vec3 pos = mc.player.position();
+        double startZ = "anchor_drill".equals(s.preset()) ? 1.5 : 0.5;
         check(String.format("%s: the player wasn't pushed (%.2f, %.2f, %.2f)", n, pos.x, pos.y, pos.z),
-            Math.abs(pos.x - 0.5) < 0.05 && Math.abs(pos.z - 0.5) < 0.05 && Math.abs(pos.y - 101.0) < 0.05);
+            Math.abs(pos.x - 0.5) < 0.05 && Math.abs(pos.z - startZ) < 0.05 && Math.abs(pos.y - 101.0) < 0.05);
+    }
+
+    /** After the run: the ledge, the floor and the stone below are whole again. */
+    private static void checkLedge(Minecraft mc, String n) {
+        MinecraftServer server = mc.getSingleplayerServer();
+        String r = server.submit(() -> {
+            var level = server.overworld();
+            int missing = 0;
+            for (int x = -4; x <= 4; x++) {
+                if (!level.getBlockState(O.offset(x, 1, 2)).is(net.minecraft.world.level.block.Blocks.STONE)) {
+                    missing++;
+                }
+                for (int z = -3; z <= 6; z++) {
+                    for (int y = -4; y <= 0; y++) {
+                        if (!level.getBlockState(O.offset(x, y, z)).is(net.minecraft.world.level.block.Blocks.STONE)) {
+                            missing++;
+                        }
+                    }
+                }
+            }
+            boolean deep = level.getBlockState(O.offset(0, -160, 0)).is(net.minecraft.world.level.block.Blocks.STONE);
+            boolean edge = level.getBlockState(O.offset(5, 0, 0)).isAir();
+            long items = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(O).inflate(12)).size();
+            return missing + " " + deep + " " + edge + " " + items;
+        }).join();
+        String[] v = r.split(" ");
+        check(n + ": the ledge and the stone floor are whole after the blasts (" + v[0] + " blocks missing)", "0".equals(v[0]));
+        check(n + ": the stone goes down to the bottom of the world (" + v[1] + "), with nothing beside it (" + v[2] + ")",
+            "true".equals(v[1]) && "true".equals(v[2]));
+        check(n + ": no dropped blocks lying around (" + v[3] + ")", "0".equals(v[3]));
+    }
+
+    /** The Safe Anchor platform: 16 by 16 obsidian, whole again after the blasts. */
+    private static void checkPlatform(Minecraft mc, String n) {
+        MinecraftServer server = mc.getSingleplayerServer();
+        String r = server.submit(() -> {
+            var level = server.overworld();
+            int missing = 0;
+            for (int x = -8; x <= 7; x++) {
+                for (int z = -8; z <= 7; z++) {
+                    if (!level.getBlockState(O.offset(x, 0, z)).is(net.minecraft.world.level.block.Blocks.OBSIDIAN)) {
+                        missing++;
+                    }
+                }
+            }
+            boolean edge = level.getBlockState(O.offset(8, 0, 0)).isAir() && level.getBlockState(O.offset(-9, 0, 0)).isAir();
+            return missing + " " + edge;
+        }).join();
+        String[] v = r.split(" ");
+        check(n + ": a 16 by 16 obsidian platform, whole after the blasts (" + v[0] + " missing, edge " + v[1] + ")",
+            "0".equals(v[0]) && "true".equals(v[1]));
     }
 }
