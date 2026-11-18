@@ -27,6 +27,8 @@ abstract class LivingEntityMixin {
     private boolean crystal$delveHurt(ServerLevel level, DamageSource source, float amount, Operation<Boolean> original) {
         // Drills like Obi Cycle train hands, not survival: no damage at all, in any ruleset
         if (DrillManager.protects(crystal$self())) {
+            // Safe Anchor wants to know what the blow would have done
+            DrillManager.damageBlocked(crystal$self(), source, amount);
             return false;
         }
         if (!DelveWorld.on(level)) {

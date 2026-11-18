@@ -82,4 +82,16 @@ public interface DrillRun {
     default void crystalPlaced(ServerLevel level, EndCrystal crystal) {}
 
     default void crystalBroken(ServerLevel level, EndCrystal crystal, Entity breaker) {}
+
+    /** A respawn anchor took a charge (glowstone), in either ruleset. */
+    default void anchorCharged(ServerLevel level, BlockPos pos) {}
+
+    /** A respawn anchor is about to go off; its blast follows in the same tick. */
+    default void anchorDetonated(ServerLevel level, BlockPos pos) {}
+
+    /**
+     * The drill protected its player from a blow: what it would have taken,
+     * after armour (Delve's or vanilla's armour and enchantments), in health.
+     */
+    default void damageBlocked(float wouldTake) {}
 }

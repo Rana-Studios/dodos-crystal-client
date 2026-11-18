@@ -162,9 +162,10 @@ public final class DelveCombat {
         double knockback = DelveRules.get().knockback;
         AABB box = new AABB(origin, origin).inflate(range + 2.0);
         for (Player p : level.getEntitiesOfClass(Player.class, box)) {
-            if (p.isDeadOrDying() || p.isCreative() || p.isSpectator() || DrillManager.protects(p)) {
+            if (p.isDeadOrDying() || p.isCreative() || p.isSpectator()) {
                 continue;
             }
+            boolean shielded = DrillManager.protects(p);
             double d = p.position().distanceTo(origin);
             double falloff = DelveMath.falloff(d, full, range);
             if (falloff <= 0.0) {
@@ -175,6 +176,13 @@ public final class DelveCombat {
                 continue;
             }
             float each = (float) (damage * falloff * cover);
+            if (shielded) {
+                // A drill protects them: no blows and no push, but the drill hears what they would have taken
+                for (int i = 0; i < hits; i++) {
+                    DrillManager.delveDamageBlocked(p, afterArmour(p, each));
+                }
+                continue;
+            }
             for (int i = 0; i < hits && !p.isDeadOrDying(); i++) {
                 dealing = each;
                 try {

@@ -103,6 +103,7 @@ public final class DelveAnchors {
         pin(level, pos, state);
         if (held.is(Items.GLOWSTONE) && charges < a.maxCharges) {
             set(level, pos, charges + 1);
+            dev.ranastudios.crystal.drills.DrillManager.anchorCharged(level, pos);
             if (!player.isCreative()) {
                 held.shrink(1);
             }
@@ -124,6 +125,7 @@ public final class DelveAnchors {
     public static void detonate(ServerLevel level, BlockPos pos, int charges, @Nullable Player detonator) {
         DelveRules.Anchor a = DelveRules.get().anchor;
         Vec3 origin = Vec3.atCenterOf(pos);
+        dev.ranastudios.crystal.drills.DrillManager.anchorDetonated(level, pos);
         clear(level, pos);
         level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
         int total = Math.max(1, Math.min(charges, a.maxCharges));
