@@ -29,6 +29,14 @@ public final class Arena {
     private float spawnYaw;
     private float spawnPitch;
     private int minX, minY, minZ, maxX, maxY, maxZ;
+    /** A patch of ground in a world that goes on around it: the box is the blocks' own bounds, no margin. */
+    private boolean ground;
+
+    /** Marks this arena as a patch of endless ground (Freeplay): reset never touches anything beside or below it. */
+    public Arena ground() {
+        ground = true;
+        return this;
+    }
 
     public Arena set(int x, int y, int z, BlockState state) {
         blocks.add(new Placed(new BlockPos(x, y, z), state));
@@ -82,6 +90,11 @@ public final class Arena {
 
     /** The cleared volume: the blocks' bounds plus headroom for what runs build or knock loose. */
     public AABB box(BlockPos origin) {
+        if (ground) {
+            return new AABB(
+                origin.getX() + minX, origin.getY() + minY, origin.getZ() + minZ,
+                origin.getX() + maxX + 1, origin.getY() + maxY + 13, origin.getZ() + maxZ + 1);
+        }
         return new AABB(
             origin.getX() + minX - 4, origin.getY() + minY - 2, origin.getZ() + minZ - 4,
             origin.getX() + maxX + 5, origin.getY() + maxY + 12, origin.getZ() + maxZ + 5);

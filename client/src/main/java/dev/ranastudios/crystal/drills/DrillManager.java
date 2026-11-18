@@ -91,6 +91,10 @@ public final class DrillManager {
                 () -> LOGGER.warn("Crystal: practice world {} has no built drill '{}'", s.worldId(), s.preset()));
         });
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            DrillManager m = instance;
+            if (m != null && m.server == server && m.run != null) {
+                m.run.stop(server.overworld());
+            }
             instance = null;
             DrillClicks.stop();
         });
@@ -105,6 +109,23 @@ public final class DrillManager {
             if (m != null && m.server == server) {
                 m.tick();
             }
+        });
+        // A drill that restarts on death: no death screen, no drops, the run starts again
+        net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
+            DrillManager m = instance;
+            if (m == null || m.run == null || !m.run.restartsOnDeath() || !(entity instanceof ServerPlayer p)
+                    || p.level().getServer() != m.server || p != m.player()) {
+                return true;
+            }
+            // This fires before Minecraft looks for a totem: with one in hand it's a pop, not a death
+            if (p.getMainHandItem().is(net.minecraft.world.item.Items.TOTEM_OF_UNDYING)
+                    || p.getOffhandItem().is(net.minecraft.world.item.Items.TOTEM_OF_UNDYING)) {
+                return true;
+            }
+            p.setHealth(p.getMaxHealth());
+            m.server.execute(() -> m.restart(null));
+            LOGGER.info("Crystal drill {}: the player died, restarting", m.drill.id());
+            return false;
         });
         // Hands still during the 3-2-1: nothing placed, used, hit or broken. Before this, obsidian placed
         // on the spot during the countdown stayed there and the drill could never count a cycle.
@@ -204,6 +225,9 @@ public final class DrillManager {
             return;
         }
         ServerLevel level = server.overworld();
+        if (run != null) {
+            run.stop(level);
+        }
         run = drill.newRun(settings);
         run.arena().reset(level, ORIGIN);
         player.setGameMode(GameType.SURVIVAL);
@@ -220,10 +244,18 @@ public final class DrillManager {
             KitStacks.apply(player, kit, false);
         }
         run.setup(level, player, ORIGIN, kit);
-        state = PracticeSession.Phase.COUNTDOWN;
         tick = 0;
+        if (run.countdown()) {
+            state = PracticeSession.Phase.COUNTDOWN;
+            LOGGER.info("Crystal drill {}: reset, countdown", drill.id());
+        } else {
+            // No score, no end (Freeplay): straight in
+            state = PracticeSession.Phase.RUNNING;
+            DrillClicks.start();
+            run.start(level, player, ORIGIN);
+            LOGGER.info("Crystal drill {}: reset, running (no countdown)", drill.id());
+        }
         publish();
-        LOGGER.info("Crystal drill {}: reset, countdown", drill.id());
     }
 
     private void tick() {

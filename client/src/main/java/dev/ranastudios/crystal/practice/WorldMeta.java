@@ -31,7 +31,7 @@ public final class WorldMeta {
     /** Oldest first, at most {@link #RECENT_RUNS}. */
     public List<Integer> recentScores = new ArrayList<>();
     public boolean pinned;
-    /** Invite Friends may open this world to the LAN (Invite Friends itself comes in M7). */
+    /** Invite Friends may open this world to the LAN (Invite Friends itself comes in M8). */
     public boolean friendsAllowed;
     /** Position among pinned worlds, ascending. Meaningless when not pinned. */
     public int order;

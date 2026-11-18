@@ -77,6 +77,13 @@ loom {
             property 'crystal.obiTest', 'true'
             programArgs '--width', '1280', '--height', '720'
         }
+        // M7 stage 1 self test: Freeplay and its dummy in both rulesets (skin, kit, head, pops, death, respawn, HUD)
+        freeplayTest {
+            client()
+            runDir 'run'
+            property 'crystal.freeplayTest', 'true'
+            programArgs '--width', '1280', '--height', '720', '--username', 'CrystalTest'
+        }
         // M5 self test: Crystal Options, desaturation by pixel, models, optimizers under 300 ms ping, dark GUIs, GPU cost
         visualTest {
             client()
