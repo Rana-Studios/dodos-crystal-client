@@ -24,6 +24,8 @@ import java.util.TreeMap;
  * off. Anchor Drill: the player stands below a 9-wide, 1-high stone ledge and
  * places on top of it, so the ledge covers their legs; the stone goes down to
  * the bottom of the world, and anchors anywhere but on the ledge are removed.
+ * Every anchor takes the whole arena down exactly one layer, keeping its shape:
+ * the floor one block lower, the ledge still one block above it (D-51).
  * Safe Anchor: a 16 by 16 obsidian platform, the anchor anywhere on it, a
  * glowstone block as cover first; safe when the blast would have done the
  * (protected) player less than a heart after armour. After every blast the
@@ -48,6 +50,10 @@ public final class AnchorDrill implements Drill {
     static final int PLATFORM_MAX = 7;
     /** How far around a blast the arena is rebuilt (a vanilla anchor is power 5). */
     static final int REPAIR = 7;
+    /** Anchor Drill: after this many layers the whole arena and the player go back up as many, unnoticed. */
+    static final int REBASE = 100;
+    /** Below the floor, how deep a blast can reach (power 5 from the ledge top): reshaped every time. */
+    static final int BLAST_DEPTH = 8;
 
     private final boolean safe;
     private final Setting.ChoiceSetting mode;
@@ -109,6 +115,8 @@ public final class AnchorDrill implements Drill {
         private BlockPos origin = BlockPos.ZERO;
         /** The anchor in play (placed, not yet set off); null = none. */
         private @Nullable BlockPos anchorPos;
+        /** Anchor Drill: layers the arena has gone down (0 at the start, back by REBASE at each rebase). */
+        private int sunk;
         private Next next = Next.ANCHOR;
         private boolean covered;
         private int tick;
@@ -160,7 +168,7 @@ public final class AnchorDrill implements Drill {
             if (safe) {
                 return y == 1 && x >= PLATFORM_MIN && x <= PLATFORM_MAX && z >= PLATFORM_MIN && z <= PLATFORM_MAX;
             }
-            return y == 2 && z == LEDGE_Z && Math.abs(x) <= LEDGE_HALF;
+            return y == 2 - sunk && z == LEDGE_Z && Math.abs(x) <= LEDGE_HALF;
         }
 
         @Override
@@ -177,6 +185,7 @@ public final class AnchorDrill implements Drill {
         public void setup(ServerLevel level, ServerPlayer player, BlockPos origin, @Nullable Map<Integer, ItemStack> kit) {
             this.origin = origin;
             anchorPos = null;
+            sunk = 0;
             refills.clear();
             if (kit == null) {
                 // No world kit: anchors in slot 1, glowstone in slot 2 (an anchor in hand sets a charged one off)
@@ -256,7 +265,7 @@ public final class AnchorDrill implements Drill {
             stray.clear();
             if (blastThisTick) {
                 blastThisTick = false;
-                finishAnchor(level, origin, blastAt);
+                finishAnchor(level, player, origin, blastAt);
             }
             if (roundsMode ? anchors >= rounds : tick >= durationTicks) {
                 endTick = roundsMode ? lastAnchorEnd : durationTicks;
@@ -266,7 +275,7 @@ public final class AnchorDrill implements Drill {
         }
 
         /** The anchor on the spot went off: count it, judge it (Safe Anchor), rebuild the arena. */
-        private void finishAnchor(ServerLevel level, BlockPos origin, BlockPos at) {
+        private void finishAnchor(ServerLevel level, ServerPlayer player, BlockPos origin, BlockPos at) {
             anchors++;
             anchorTicks.add(tick - lastAnchorEnd);
             lastAnchorEnd = tick;
@@ -280,9 +289,73 @@ public final class AnchorDrill implements Drill {
             covered = false;
             next = Next.ANCHOR;
             anchorPos = null;
-            // The blast broke stone (or in Delve the obsidian under it), glowstone and the ledge, and may
-            // have lit fires and dropped blocks: everything around it goes back at once
-            arena.resetAround(level, origin, at, REPAIR);
+            if (safe) {
+                // The blast broke glowstone (and in Delve obsidian under it), may have lit fires and
+                // dropped blocks: everything around it goes back at once
+                arena.resetAround(level, origin, at, REPAIR);
+            } else {
+                sink(level, player, origin);
+            }
+        }
+
+        /**
+         * Anchor Drill: the whole arena one layer down, its shape kept exactly, whatever
+         * the blast really broke. The player drops with the floor.
+         */
+        private void sink(ServerLevel level, ServerPlayer player, BlockPos origin) {
+            sunk++;
+            if (sunk >= REBASE) {
+                rebase(level, player, origin);
+                return;
+            }
+            shape(level, origin, -sunk - BLAST_DEPTH, -sunk + 1 + 14);
+        }
+
+        /**
+         * Rows {@code fromY..toY} (relative) of the column set to the arena at the current
+         * depth: stone up to the floor, the ledge one above it, air above that.
+         */
+        private void shape(ServerLevel level, BlockPos origin, int fromY, int toY) {
+            int floor = -sunk;
+            BlockState stone = Blocks.STONE.defaultBlockState(), air = Blocks.AIR.defaultBlockState();
+            BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+            for (int x = -LEDGE_HALF; x <= LEDGE_HALF; x++) {
+                for (int z = -3; z <= 6; z++) {
+                    for (int y = fromY; y <= toY; y++) {
+                        boolean solid = y <= floor || (y == floor + 1 && z == LEDGE_Z);
+                        BlockState want = solid ? stone : air;
+                        p.set(origin.getX() + x, origin.getY() + y, origin.getZ() + z);
+                        if (level.getBlockState(p) != want) {
+                            level.setBlock(p.immutable(), want, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
+                        }
+                    }
+                }
+            }
+            var box = new net.minecraft.world.phys.AABB(
+                origin.getX() - LEDGE_HALF - 2, origin.getY() + fromY, origin.getZ() - 5,
+                origin.getX() + LEDGE_HALF + 3, origin.getY() + toY + 1, origin.getZ() + 9);
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, box,
+                    e -> !(e instanceof net.minecraft.world.entity.player.Player))) {
+                e.discard();
+            }
+        }
+
+        /**
+         * After REBASE layers: the arena goes back up REBASE layers and the player with it,
+         * the same blocks around them, so the stone never runs out (the world's bottom is
+         * 164 below the start).
+         */
+        private void rebase(ServerLevel level, ServerPlayer player, BlockPos origin) {
+            int old = sunk;
+            sunk -= REBASE;
+            shape(level, origin, -old - BLAST_DEPTH, 2 + 14);
+            player.teleportTo(level, player.getX(), player.getY() + REBASE, player.getZ(),
+                java.util.Set.of(), player.getYRot(), player.getXRot(), false);
+        }
+
+        /** Anchor Drill: layers gone down since the start or the last rebase; for the self test. */
+        int sunkForTest() {
+            return sunk;
         }
 
         @Override
