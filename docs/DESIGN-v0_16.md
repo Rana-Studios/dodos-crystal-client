@@ -203,6 +203,7 @@ Freeplay, Refill, D-Tap, Hit-Crystal and AI Combat share one dummy (D-49):
 
 ### Refill (M7 stage 3)
 
+- **Minecraft CPVP only** (D-52): Delve totems stack to 16, so a pop never empties a slot and there is nothing to refill. In the Create screen Refill is greyed under Delve ("Minecraft CPVP only"); switching a new world to Delve with Refill picked moves it to the first drill Delve allows; editing a Refill world can't switch it to Delve. A Delve world set to Refill by hand in its crystal.json starts no drill, like a drill not built.
 - **World:** endless flat mushroom fields like Freeplay (D-50); no dummy. 3-2-1 countdown, then the run.
 - **The double pop** (D-52): at a random moment 2 to 4 s after the last one, the drill strikes the player twice, 0.2 s apart (fixed): two blows from nowhere that no armour survives, each popping the totem in hand (Minecraft takes the main hand's first, then the off-hand's). No totem in hand at a blow is a death: the run ends there, with its results, no death screen and no drops. Holding a sword, the first blow takes the off-hand totem, so the player has 0.2 s to get one into a hand (the hotbar totem, usually).
 - **Refill:** after the second pop, totems back in the off-hand and in the kit's hotbar totem slots (any hotbar slot when the kit keeps none there). Refill time runs from the second pop until both hold one. A totem put in a slot the kit never kept one in is a **wrong slot**. If the next double pop comes before the refill is done, that refill has no time.
@@ -210,7 +211,6 @@ Freeplay, Refill, D-Tap, Hit-Crystal and AI Combat share one dummy (D-49):
 - **Score** = 100 × min(1, 1 s ÷ average refill)^0.75 × refills ÷ (refills + wrong slots): an average under 1 s with no wrong slots is 100.
 - **Items:** the selected kit (Tier Test: 14 totems, so six double pops); with no kit, a totem in the off-hand, one in hotbar slot 9 and nine to refill with.
 - **HUD:** refills, average, last refill, wrong slots. **Results:** refills, average refill, best refill, wrong slots, double pops survived, how it ended, time.
-- **Delve:** Delve totems stack to 16, so a pop leaves the slot holding one and a refill is done at once. Open question for Edo.
 
 ### D-Tap and Hit-Crystal (M7 stage 3)
 
@@ -222,7 +222,7 @@ Freeplay, Refill, D-Tap, Hit-Crystal and AI Combat share one dummy (D-49):
 - **Ground:** obsidian, blast holes and dropped items stay until the player is 16 blocks away from them, then that ground goes back to plain mycelium on dirt on stone. Restarting or leaving cleans up the rest. Restart also repairs the 41×41 patch around the start, like Freeplay.
 - **Settings:** timer 10–120 s (default 30) or rounds 5–100 (default 10; D-Taps or combos).
 - **HUD:** time (or rounds), then D-Taps, D-Taps/s, misses (D-Tap) or crystals in the air, damage/s, pops/s (Hit-Crystal). **Results:** D-Taps, D-Taps/s, misses, accuracy (D-Tap) or crystals in the air, per second, combos, best combo (Hit-Crystal); damage/s, pops/s, time.
-- **Self test** `./gradlew :client:runStage3Test` (52 checks): a bot plays all three through the real game paths: real totem pops, inventory swaps like the F and number keys, sword hits, obsidian and crystals placed and broken. Refill: six refills of two swaps (0.10 s) and out of totems, Unreal; a totem in the crystal slot is one wrong slot; no swap to the hotbar totem ends the run at the second blow with no death screen. D-Tap in both rulesets: every try a D-Tap, Unreal; one crystal every other try gives misses and half accuracy. Hit-Crystal in both rulesets: the crystals in the air match what the bot broke while the dummy was up, it pops, Unreal; crystals on a dummy never hit up count 0. In Hit-Crystal the bot follows the dummy with fresh obsidian when the blasts push it more than 3 blocks away; crystals that no longer reach it don't count. The dummy stays where it was knocked; ground 16+ blocks behind the player is mycelium again with nothing dropped; the obsidian near the player is still there; the player is never hurt.
+- **Self test** `./gradlew :client:runStage3Test` (55 checks): a bot plays all three through the real game paths: real totem pops, inventory swaps like the F and number keys, sword hits, obsidian and crystals placed and broken. The Create screen greys Refill under Delve and not under Minecraft CPVP; a Delve world set to Refill by hand starts no drill. Refill: six refills of two swaps (0.10 s) and out of totems, Unreal; a totem in the crystal slot is one wrong slot; no swap to the hotbar totem ends the run at the second blow with no death screen. D-Tap in both rulesets: every try a D-Tap, Unreal; one crystal every other try gives misses and half accuracy. Hit-Crystal in both rulesets: the crystals in the air match what the bot broke while the dummy was up, it pops, Unreal; crystals on a dummy never hit up count 0. In Hit-Crystal the bot follows the dummy with fresh obsidian when the blasts push it more than 3 blocks away; crystals that no longer reach it don't count. The dummy stays where it was knocked; ground 16+ blocks behind the player is mycelium again with nothing dropped; the obsidian near the player is still there; the player is never hurt.
 
 ### AI Combat
 
@@ -699,7 +699,7 @@ Kit items are Minecraft's ItemStack JSON, one string per slot (D-27); a full def
 
 **v0.16 (Nov 18, 2026)**
 
-- M7 stage 3 as built: Refill (a double pop 0.2 s apart at a random moment, refill off-hand and hotbar, ends when out of totems or dead; D-52), D-Tap and Hit-Crystal (tries start with a hit that sends the dummy up and end when it lands; the dummy stays where it lands; ground cleaned once 16 blocks behind; D-53). Refill, D-Tap and Hit-Crystal worlds are flat mushroom fields like Freeplay.
+- M7 stage 3 as built: Refill (a double pop 0.2 s apart at a random moment, refill off-hand and hotbar, ends when out of totems or dead, Minecraft CPVP only; D-52), D-Tap and Hit-Crystal (tries start with a hit that sends the dummy up and end when it lands; the dummy stays where it lands; ground cleaned once 16 blocks behind; D-53). Refill, D-Tap and Hit-Crystal worlds are flat mushroom fields like Freeplay.
 
 **v0.15 (Nov 18, 2026)**
 

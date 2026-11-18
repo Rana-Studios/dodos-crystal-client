@@ -86,9 +86,10 @@ public final class DrillManager {
             }
             // Worlds made before M4 too: no "has made the advancement" lines in a practice world's chat
             server.overworld().getGameRules().set(net.minecraft.world.level.gamerules.GameRules.SHOW_ADVANCEMENT_MESSAGES, false, server);
-            Drills.get(s.preset()).filter(Drill::built).ifPresentOrElse(
+            // A drill its ruleset doesn't allow (a hand-edited crystal.json) is treated like one not built
+            Drills.get(s.preset()).filter(Drill::built).filter(d -> d.allows(s.ruleset())).ifPresentOrElse(
                 d -> instance = new DrillManager(server, d, Drills.clean(d, s.settings())),
-                () -> LOGGER.warn("Crystal: practice world {} has no built drill '{}'", s.worldId(), s.preset()));
+                () -> LOGGER.warn("Crystal: practice world {} has no built drill '{}' for ruleset {}", s.worldId(), s.preset(), s.ruleset()));
         });
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             DrillManager m = instance;

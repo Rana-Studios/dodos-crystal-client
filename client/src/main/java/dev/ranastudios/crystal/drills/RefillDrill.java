@@ -49,6 +49,15 @@ public final class RefillDrill implements Drill {
         return Items.TOTEM_OF_UNDYING;
     }
 
+    /**
+     * Minecraft CPVP only (D-52): Delve totems stack to 16, so a pop never empties
+     * a slot and there is nothing to refill.
+     */
+    @Override
+    public boolean allows(String ruleset) {
+        return dev.ranastudios.crystal.practice.WorldMeta.VANILLA.equals(ruleset);
+    }
+
     @Override
     public DrillRun newRun(JsonObject settings) {
         return new Run();

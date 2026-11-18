@@ -96,6 +96,8 @@ public final class Stage3Autopilot {
         SCENARIOS.add(new Scenario("Autopilot Refill vanilla", "refill", WorldMeta.VANILLA, new JsonObject(), "refill"));
         SCENARIOS.add(new Scenario("Autopilot Refill wrong slot", "refill", WorldMeta.VANILLA, new JsonObject(), "refill_wrong"));
         SCENARIOS.add(new Scenario("Autopilot Refill no swap", "refill", WorldMeta.VANILLA, new JsonObject(), "refill_die"));
+        // Refill is Minecraft CPVP only (D-52): a Delve world set to it by hand starts no drill
+        SCENARIOS.add(new Scenario("Autopilot Refill delve", "refill", WorldMeta.DELVE, new JsonObject(), "refused"));
         SCENARIOS.add(new Scenario("Autopilot D-Tap vanilla", "d_tap", WorldMeta.VANILLA, timer(15), "dtap"));
         SCENARIOS.add(new Scenario("Autopilot D-Tap misses", "d_tap", WorldMeta.VANILLA, rounds(5), "dtap_half"));
         SCENARIOS.add(new Scenario("Autopilot D-Tap delve", "d_tap", WorldMeta.DELVE, timer(15), "dtap"));
@@ -339,6 +341,7 @@ public final class Stage3Autopilot {
                     if (!CrystalMode.on()) {
                         CrystalMode.toggle();
                     }
+                    createScreen(mc);
                     next(now);
                 }
             }
@@ -355,6 +358,20 @@ public final class Stage3Autopilot {
                 }
             }
             case 2 -> {
+                Scenario sc = SCENARIOS.get(scenario);
+                if ("refused".equals(sc.bot())) {
+                    if (mc.player != null && t > 5.0) {
+                        var refill = dev.ranastudios.crystal.drills.Drills.get("refill").orElseThrow();
+                        check(sc.name() + ": Refill allows Minecraft CPVP, not Delve (" + refill.allows(WorldMeta.VANILLA) + ", "
+                            + refill.allows(WorldMeta.DELVE) + ")", refill.allows(WorldMeta.VANILLA) && !refill.allows(WorldMeta.DELVE));
+                        boolean none = mc.getSingleplayerServer().submit(() -> DrillManager.get() == null).join();
+                        check(sc.name() + ": a Delve world set to Refill by hand starts no drill (" + none + ", "
+                            + PracticeSession.hud().phase() + ")", none && PracticeSession.hud().phase() != PracticeSession.Phase.RUNNING);
+                        step = 4;
+                        stepStart = now;
+                    }
+                    return;
+                }
                 if (mc.player != null && PracticeSession.hud().phase() == PracticeSession.Phase.RUNNING) {
                     Scenario s = SCENARIOS.get(scenario);
                     MinecraftServer server = mc.getSingleplayerServer();
@@ -393,6 +410,22 @@ public final class Stage3Autopilot {
             }
             default -> {}
         }
+    }
+
+    /** The Create screen: the Refill tile is greyed under Delve and pickable under Minecraft CPVP. */
+    private static void createScreen(Minecraft mc) {
+        String[] state = new String[2];
+        String[] rulesets = {WorldMeta.VANILLA, WorldMeta.DELVE};
+        for (int i = 0; i < 2; i++) {
+            mc.setScreen(dev.ranastudios.crystal.ui.WorldEditScreen.create(new TitleScreen(), rulesets[i]));
+            state[i] = mc.screen.children().stream()
+                .filter(w -> w instanceof net.minecraft.client.gui.components.AbstractWidget a && "Refill".equals(a.getMessage().getString()))
+                .map(w -> Boolean.toString(((net.minecraft.client.gui.components.AbstractWidget) w).active))
+                .findFirst().orElse("missing");
+        }
+        mc.setScreen(new TitleScreen());
+        check("Create screen: Refill can be picked under Minecraft CPVP (" + state[0] + ") and is greyed under Delve (" + state[1] + ")",
+            "true".equals(state[0]) && "false".equals(state[1]));
     }
 
     private static void judge(Minecraft mc, ResultsScreen r, Scenario s) {
