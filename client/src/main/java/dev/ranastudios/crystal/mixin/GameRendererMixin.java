@@ -30,6 +30,7 @@ abstract class GameRendererMixin {
         DelveAutopilot.onFrame();
         ObiAutopilot.onFrame();
         dev.ranastudios.crystal.dev.FreeplayAutopilot.onFrame();
+        dev.ranastudios.crystal.dev.AnchorAutopilot.onFrame();
         dev.ranastudios.crystal.dev.KitAutopilot.onFrame();
     }
 
