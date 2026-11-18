@@ -84,6 +84,8 @@ public final class AnchorAutopilot {
         SCENARIOS.add(new Scenario("Autopilot Anchor vanilla", "anchor_drill", WorldMeta.VANILLA, timer(10), 1, 0, 0, false, true, "perfect"));
         SCENARIOS.add(new Scenario("Autopilot Anchor sloppy", "anchor_drill", WorldMeta.VANILLA, rounds(5), 3, 2, 1, false, false, "sloppy"));
         SCENARIOS.add(new Scenario("Autopilot Anchor delve", "anchor_drill", WorldMeta.DELVE, timer(10), 1, 0, 0, false, false, "perfect"));
+        // Long enough to go down past 100 layers, where the arena and the player go back up
+        SCENARIOS.add(new Scenario("Autopilot Anchor long", "anchor_drill", WorldMeta.VANILLA, timer(30), 1, 0, 0, false, false, "perfect"));
         SCENARIOS.add(new Scenario("Autopilot Safe vanilla", "safe_anchor", WorldMeta.VANILLA, timer(10), 1, 0, 0, true, false, "safe"));
         SCENARIOS.add(new Scenario("Autopilot Safe uncovered", "safe_anchor", WorldMeta.VANILLA, rounds(5), 2, 0, 0, false, false, "unsafe"));
         SCENARIOS.add(new Scenario("Autopilot Safe delve", "safe_anchor", WorldMeta.DELVE, timer(10), 1, 0, 0, true, false, "safe"));
@@ -173,7 +175,8 @@ public final class AnchorAutopilot {
         BlockPos under;
         BlockPos coverUnder;
         if ("anchor_drill".equals(s.preset())) {
-            under = O.offset(index % 9 - 4, 1, 2);
+            // Every anchor takes the arena down a layer; every 100 it goes back up 100
+            under = O.offset(index % 9 - 4, 1 - index % 100, 2);
             coverUnder = under;
         } else {
             int[] side = SIDES[index % SIDES.length];
@@ -269,7 +272,7 @@ public final class AnchorAutopilot {
         String n = s.name();
         String anchors = r.stat("crystal.stat.anchors");
         switch (s.check()) {
-            case "perfect", "sloppy" -> checkLedge(mc, n);
+            case "perfect", "sloppy" -> checkLedge(mc, n, Integer.parseInt(anchors));
             default -> checkPlatform(mc, n);
         }
         switch (s.check()) {
@@ -303,36 +306,52 @@ public final class AnchorAutopilot {
         check(n + ": the player took no damage (health " + mc.player.getHealth() + ")", mc.player.getHealth() >= 20.0f);
         check(n + ": the player isn't burning (" + mc.player.isOnFire() + ")", !mc.player.isOnFire());
         Vec3 pos = mc.player.position();
-        double startZ = "anchor_drill".equals(s.preset()) ? 1.5 : 0.5;
-        check(String.format("%s: the player wasn't pushed (%.2f, %.2f, %.2f)", n, pos.x, pos.y, pos.z),
-            Math.abs(pos.x - 0.5) < 0.05 && Math.abs(pos.z - startZ) < 0.05 && Math.abs(pos.y - 101.0) < 0.05);
+        boolean ledge = "anchor_drill".equals(s.preset());
+        double startZ = ledge ? 1.5 : 0.5;
+        // Anchor Drill: the player goes down with the floor, a layer an anchor
+        double startY = ledge ? 101.0 - Integer.parseInt(anchors) % 100 : 101.0;
+        check(String.format("%s: the player wasn't pushed, only taken down with the floor (%.2f, %.2f, %.2f)", n, pos.x, pos.y, pos.z),
+            Math.abs(pos.x - 0.5) < 0.05 && Math.abs(pos.z - startZ) < 0.05 && Math.abs(pos.y - startY) < 0.05);
     }
 
-    /** After the run: the ledge, the floor and the stone below are whole again. */
-    private static void checkLedge(Minecraft mc, String n) {
+    /**
+     * After the run: {@code anchors} layers down (past 100, back up 100), the arena keeps
+     * its exact shape: stone floor, the ledge one above it, air above; stone to the bottom.
+     */
+    private static void checkLedge(Minecraft mc, String n, int anchors) {
+        int sunk = anchors % 100;
         MinecraftServer server = mc.getSingleplayerServer();
         String r = server.submit(() -> {
             var level = server.overworld();
-            int missing = 0;
+            var stone = net.minecraft.world.level.block.Blocks.STONE;
+            int wrong = 0;
+            StringBuilder which = new StringBuilder();
             for (int x = -4; x <= 4; x++) {
-                if (!level.getBlockState(O.offset(x, 1, 2)).is(net.minecraft.world.level.block.Blocks.STONE)) {
-                    missing++;
-                }
                 for (int z = -3; z <= 6; z++) {
-                    for (int y = -4; y <= 0; y++) {
-                        if (!level.getBlockState(O.offset(x, y, z)).is(net.minecraft.world.level.block.Blocks.STONE)) {
-                            missing++;
+                    for (int y = -sunk - 6; y <= -sunk + 4; y++) {
+                        boolean solid = y <= -sunk || (y == 1 - sunk && z == 2);
+                        var state = level.getBlockState(O.offset(x, y, z));
+                        // The anchor in play when the time ran out may still sit on the ledge
+                        boolean lastAnchor = y == 2 - sunk && z == 2 && state.is(net.minecraft.world.level.block.Blocks.RESPAWN_ANCHOR);
+                        if (!lastAnchor && (solid ? !state.is(stone) : !state.isAir())) {
+                            wrong++;
+                            which.append(String.format("[%d,%d,%d %s]", x, y + sunk, z, state.getBlock()));
                         }
                     }
                 }
             }
-            boolean deep = level.getBlockState(O.offset(0, -160, 0)).is(net.minecraft.world.level.block.Blocks.STONE);
-            boolean edge = level.getBlockState(O.offset(5, 0, 0)).isAir();
-            long items = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(O).inflate(12)).size();
-            return missing + " " + deep + " " + edge + " " + items;
+            if (wrong > 0) {
+                LOGGER.info("Crystal anchor: wrong blocks (y from the floor): {}", which);
+            }
+            boolean deep = level.getBlockState(O.offset(0, -160, 0)).is(stone);
+            boolean edge = level.getBlockState(O.offset(5, -sunk, 0)).isAir();
+            long items = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                new net.minecraft.world.phys.AABB(O.offset(0, -sunk, 0)).inflate(12)).size();
+            return wrong + " " + deep + " " + edge + " " + items;
         }).join();
         String[] v = r.split(" ");
-        check(n + ": the ledge and the stone floor are whole after the blasts (" + v[0] + " blocks missing)", "0".equals(v[0]));
+        check(n + ": " + anchors + " anchors took the arena down " + sunk + " layers (after going back up "
+            + (anchors / 100 * 100) + "), its shape exact (" + v[0] + " blocks wrong)", "0".equals(v[0]));
         check(n + ": the stone goes down to the bottom of the world (" + v[1] + "), with nothing beside it (" + v[2] + ")",
             "true".equals(v[1]) && "true".equals(v[2]));
         check(n + ": no dropped blocks lying around (" + v[3] + ")", "0".equals(v[3]));
