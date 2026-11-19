@@ -147,7 +147,7 @@ public final class ObiCycleDrill implements Drill {
             refill(player);
             int first = refills.keySet().stream().filter(slot -> slot < 9 && refills.get(slot).is(Items.OBSIDIAN))
                 .findFirst().orElse(0);
-            player.getInventory().setSelectedSlot(first);
+            DrillManager.select(player, first);
         }
 
         /** The kit is already in the inventory: keep its own obsidian and crystal slots full (D-28). */

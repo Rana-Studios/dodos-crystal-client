@@ -271,6 +271,16 @@ public final class DrillManager {
         return protects(entity) && m != null && m.state == PracticeSession.Phase.RUNNING ? m.run : null;
     }
 
+    /**
+     * Puts {@code slot} in the player's hand on the server and on their screen. Setting it on
+     * the server alone leaves the screen showing the old slot while the server uses the new
+     * one: in Refill that killed a player holding a totem the server thought was a sword.
+     */
+    public static void select(ServerPlayer player, int slot) {
+        player.getInventory().setSelectedSlot(slot);
+        player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetHeldSlotPacket(slot));
+    }
+
     /** A kit was loaded on this server (the Kits screen or the hotkey); the running drill hears about it. */
     public static void kitLoaded(ServerPlayer player, Map<Integer, ItemStack> kit) {
         DrillManager m = instance;

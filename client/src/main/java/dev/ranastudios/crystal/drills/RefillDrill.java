@@ -145,7 +145,7 @@ public final class RefillDrill implements Drill {
             }
             current = this;
             followKit(player);
-            inv(player).setSelectedSlot(0);
+            // The held slot stays whatever the player holds (D-52)
         }
 
         @Override

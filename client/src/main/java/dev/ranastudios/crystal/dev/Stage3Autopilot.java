@@ -75,6 +75,8 @@ public final class Stage3Autopilot {
     private static volatile int refillRound;
     private static volatile int pops;
     private static volatile String deathScreen = "?";
+    /** After the "no swap" run: the totem slot held, then Restart; the screen and the server must still agree. */
+    private static boolean restartCheck;
 
     private Stage3Autopilot() {}
 
@@ -163,7 +165,7 @@ public final class Stage3Autopilot {
     }
 
     private static void use(ServerPlayer p, Item item, BlockPos on) {
-        p.getInventory().setSelectedSlot(slot(p, item));
+        DrillManager.select(p, slot(p, item));
         p.gameMode.useItemOn(p, p.level(), p.getMainHandItem(), InteractionHand.MAIN_HAND,
             new BlockHitResult(Vec3.atCenterOf(on).add(0, 0.5, 0), Direction.UP, on, false));
         DrillClicks.click();
@@ -208,7 +210,7 @@ public final class Stage3Autopilot {
         Inventory inv = p.getInventory();
         if ("SECOND".equals(phase)) {
             if (!"refill_die".equals(how) && inv.getSelectedSlot() != 8) {
-                inv.setSelectedSlot(8);
+                DrillManager.select(p, 8);
                 pops++;
             }
         } else if ("REFILL".equals(phase)) {
@@ -226,7 +228,7 @@ public final class Stage3Autopilot {
                 p.inventoryMenu.clicked(menuSlot(spare), 8, ClickType.SWAP, p);
             }
         } else if ("WAIT".equals(phase) && inv.getSelectedSlot() != 0) {
-            inv.setSelectedSlot(0);
+            DrillManager.select(p, 0);
             refillRound++;
         }
     }
@@ -269,7 +271,7 @@ public final class Stage3Autopilot {
                 phase = ground ? 2 : 1;
             }
             case 1 -> {
-                p.getInventory().setSelectedSlot(slot(p, Items.NETHERITE_SWORD));
+                DrillManager.select(p, slot(p, Items.NETHERITE_SWORD));
                 p.attack(d);
                 p.resetAttackStrengthTicker();
                 DrillClicks.click();
@@ -396,6 +398,17 @@ public final class Stage3Autopilot {
                 }
             }
             case 4 -> {
+                if (restartCheck) {
+                    if (t < 2.0) {
+                        return;
+                    }
+                    restartCheck = false;
+                    int serverSlot = mc.getSingleplayerServer().submit(() ->
+                        mc.getSingleplayerServer().getPlayerList().getPlayers().getFirst().getInventory().getSelectedSlot()).join();
+                    int screenSlot = mc.player.getInventory().getSelectedSlot();
+                    check("Refill restart: the held totem slot stays held, on screen and on the server (" + screenSlot + ", " + serverSlot + ")",
+                        screenSlot == 8 && serverSlot == 8);
+                }
                 bot = null;
                 scenario++;
                 step = 1;
@@ -472,6 +485,13 @@ public final class Stage3Autopilot {
                 check(n + ": with no death screen (" + deathScreen + ") and the player alive (" + mc.player.getHealth() + ")",
                     "?".equals(deathScreen) && mc.player.getHealth() > 0.0f);
                 check(n + ": scores 0 (" + r.score() + ")", r.score() == 0);
+                // The bug Edo hit: after a restart the server held slot 1 while the screen showed the totem
+                bot = null;
+                server.submit(() -> {
+                    DrillManager.select(server.getPlayerList().getPlayers().getFirst(), 8);
+                    DrillManager.get().restart(null);
+                }).join();
+                restartCheck = true;
             }
             case "dtap" -> {
                 String taps = r.stat("crystal.stat.d_taps");
