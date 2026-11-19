@@ -36,4 +36,26 @@ public final class DrillProbe {
         AirDrill.Run r = AirDrill.current();
         return r == null ? -1 : r.changedForTest();
     }
+
+    /** AI Combat: the bot. */
+    public static @Nullable Dummy aiBot() {
+        AiCombatDrill.Run r = AiCombatDrill.current();
+        return r == null ? null : r.botForTest();
+    }
+
+    /** AI Combat: crystals the bot broke, and the fight's ticks. */
+    public static int[] aiCrystals() {
+        AiCombatDrill.Run r = AiCombatDrill.current();
+        return r == null ? new int[]{0, 0} : new int[]{r.botCrystalsForTest(), r.tickForTest()};
+    }
+
+    /** AI Combat: the bot stops fighting, one totem left after the one in hand, 4 health. */
+    public static void aiWeaken() {
+        AiCombatDrill.Run r = AiCombatDrill.current();
+        if (r != null && r.botForTest() != null) {
+            r.disarmed = true;
+            r.botForTest().setTotemsLeft(1);
+            r.botForTest().setHealth(4.0f);
+        }
+    }
 }

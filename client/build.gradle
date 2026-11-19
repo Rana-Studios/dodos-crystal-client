@@ -98,6 +98,13 @@ loom {
             property 'crystal.stage3Test', 'true'
             programArgs '--width', '1280', '--height', '720', '--username', 'CrystalTest'
         }
+        // M7 stage 4 self test: AI Combat v1, a bot fight in both rulesets
+        aiTest {
+            client()
+            runDir 'run'
+            property 'crystal.aiTest', 'true'
+            programArgs '--width', '1280', '--height', '720', '--username', 'CrystalTest'
+        }
         // M5 self test: Crystal Options, desaturation by pixel, models, optimizers under 300 ms ping, dark GUIs, GPU cost
         visualTest {
             client()

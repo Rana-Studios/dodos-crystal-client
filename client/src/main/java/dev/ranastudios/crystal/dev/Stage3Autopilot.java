@@ -73,6 +73,8 @@ public final class Stage3Autopilot {
     private static volatile int botCrystalsInAir;
     private static volatile int botCrystals;
     private static volatile int refillRound;
+    /** "refill_wrong": the one wrong slot has been made. */
+    private static boolean wrongDone;
     private static volatile int pops;
     private static volatile String deathScreen = "?";
     /** After the "no swap" run: the totem slot held, then Restart; the screen and the server must still agree. */
@@ -147,6 +149,7 @@ public final class Stage3Autopilot {
         botCrystalsInAir = 0;
         botCrystals = 0;
         refillRound = 0;
+        wrongDone = false;
         pops = 0;
         bot = s;
         if (!registered) {
@@ -218,7 +221,8 @@ public final class Stage3Autopilot {
             if (spare < 0) {
                 return;
             }
-            if ("refill_wrong".equals(how) && refillRound == 0 && !inv.getItem(3).is(Items.TOTEM_OF_UNDYING)) {
+            if ("refill_wrong".equals(how) && !wrongDone && !inv.getItem(3).is(Items.TOTEM_OF_UNDYING)) {
+                wrongDone = true;
                 // Number key 4 on a spare: a totem in hotbar slot 3, where the kit keeps crystals
                 p.inventoryMenu.clicked(menuSlot(spare), 3, ClickType.SWAP, p);
             } else if (!inv.getItem(Inventory.SLOT_OFFHAND).is(Items.TOTEM_OF_UNDYING)) {

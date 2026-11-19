@@ -22,7 +22,7 @@ public final class Drills {
         ALL.add(new RefillDrill());
         ALL.add(AirDrill.dTap());
         ALL.add(AirDrill.hitCrystal());
-        planned("ai_combat", Items.NETHERITE_HELMET);
+        ALL.add(new AiCombatDrill());
         planned("custom", Items.PAPER);
         if (FabricLoader.getInstance().isDevelopmentEnvironment()) {
             ALL.add(new StandStillDrill());

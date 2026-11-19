@@ -59,6 +59,13 @@ public final class Dummy extends ServerPlayer {
     private int blastHits;
     /** Hits from a player's own hand (not a blast). */
     private int meleeHits;
+    /** Ticks from a pop to the next totem in the off-hand; 0 = at once (AI Combat: 5, D-54). */
+    private int retotemDelay;
+    /** When the next totem goes in, -1 = none waiting. */
+    private int retotemAt = -1;
+    private int popTick = -1;
+    /** Ticks the last re-totem took, -1 = none yet; for the self test. */
+    private int lastRetotemTicks = -1;
 
     private Dummy(ServerLevel level, Vec3 home, float yaw, int totems, boolean doubleBlast) {
         super(level.getServer(), level, new GameProfile(ID, NAME), ClientInformation.createDefault());
@@ -78,6 +85,35 @@ public final class Dummy extends ServerPlayer {
      */
     public static Dummy spawn(ServerLevel level, Vec3 home, float yaw, int totems) {
         return spawn(level, home, yaw, totems, false);
+    }
+
+    /**
+     * The AI Combat bot (D-54): the kit's armour and sword (any sword in its hotbar), a totem in
+     * the off-hand and the kit's other totems to come, each {@code retotemTicks} after a pop.
+     */
+    public static Dummy fighter(ServerLevel level, Vec3 home, float yaw, Map<Integer, ItemStack> kit, int retotemTicks) {
+        int totems = 0;
+        for (ItemStack s : kit.values()) {
+            if (s.is(Items.TOTEM_OF_UNDYING)) {
+                totems += s.getCount();
+            }
+        }
+        Dummy d = spawn(level, home, yaw, Math.max(1, totems), false);
+        EquipmentSlot[] armour = {EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD};
+        for (int i = 0; i < armour.length; i++) {
+            ItemStack worn = kit.get(36 + i);
+            d.setItemSlot(armour[i], worn == null ? ItemStack.EMPTY : worn.copy());
+        }
+        ItemStack sword = ItemStack.EMPTY;
+        for (int s = 0; s < 9 && sword.isEmpty(); s++) {
+            ItemStack k = kit.get(s);
+            if (k != null && k.is(net.minecraft.tags.ItemTags.SWORDS)) {
+                sword = k.copy();
+            }
+        }
+        d.setItemSlot(EquipmentSlot.MAINHAND, sword);
+        d.retotemDelay = retotemTicks;
+        return d;
     }
 
     /** {@code doubleBlast}: Blast Protection IV on the leggings and the boots, as the kit has it (D-Tap, D-53). */
@@ -145,6 +181,21 @@ public final class Dummy extends ServerPlayer {
         return pops;
     }
 
+    /** Totems still to come after the one in the off-hand; -1 = infinite. */
+    public int totemsLeft() {
+        return totemsLeft;
+    }
+
+    /** Dev only: how many totems are still to come. */
+    public void setTotemsLeft(int n) {
+        totemsLeft = n;
+    }
+
+    /** Ticks the last re-totem took, -1 = none yet. */
+    public int lastRetotemTicks() {
+        return lastRetotemTicks;
+    }
+
     /** Damage taken in this life (a pop counts what it had left). */
     public float damageTaken() {
         return damage;
@@ -179,7 +230,13 @@ public final class Dummy extends ServerPlayer {
             }
             setYBodyRot(getYRot());
         }
-        retotem();
+        if (retotemAt < 0 || tickCount >= retotemAt) {
+            if (retotemAt >= 0 && getOffhandItem().isEmpty() && totemsLeft != 0) {
+                lastRetotemTicks = tickCount - popTick;
+            }
+            retotemAt = -1;
+            retotem();
+        }
         // Still means it never walks: knockback leaves it wherever it lands, like a player
         // standing still, however far; only Restart puts it back on its spot (D-49)
     }
@@ -216,9 +273,15 @@ public final class Dummy extends ServerPlayer {
         boolean popped = hadTotem && !getOffhandItem().is(Items.TOTEM_OF_UNDYING) && !isDeadOrDying();
         if (popped) {
             pops++;
-            // The next totem goes in at once: a second blow in the same tick (two crystals, a
-            // multi-hit blast) would otherwise find the off-hand empty and kill it
-            retotem();
+            if (retotemDelay > 0) {
+                // A fighter needs a moment, like a player: a blow before then finds the off-hand empty
+                popTick = tickCount;
+                retotemAt = tickCount + retotemDelay;
+            } else {
+                // The next totem goes in at once: a second blow in the same tick (two crystals, a
+                // multi-hit blast) would otherwise find the off-hand empty and kill it
+                retotem();
+            }
         }
         // A pop or a death took everything it had; otherwise what it lost
         float dealt = popped || isDeadOrDying() ? before : Math.max(0.0f, before - getHealth() - getAbsorptionAmount());

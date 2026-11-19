@@ -49,6 +49,8 @@ public final class ResultsScreen extends Screen {
     private final int previousBest;
     /** Last runs, oldest first, this one included. */
     private final List<Integer> recent;
+    /** AI Combat: a win or a loss in place of the score (D-48); null for drills with a score. */
+    private final @org.jspecify.annotations.Nullable Boolean won;
 
     private final Spring card = new Spring(0.0);
     private final long opened = Util.getMillis();
@@ -61,6 +63,11 @@ public final class ResultsScreen extends Screen {
     private final List<CButton> locked = new ArrayList<>();
 
     public ResultsScreen(String drill, int score, List<DrillRun.Stat> stats, int previousBest, List<Integer> recent) {
+        this(drill, score, stats, previousBest, recent, null);
+    }
+
+    public ResultsScreen(String drill, int score, List<DrillRun.Stat> stats, int previousBest, List<Integer> recent,
+                         @org.jspecify.annotations.Nullable Boolean won) {
         super(Component.translatable("crystal.results.title"));
         this.drillKey = "crystal.drill." + drill;
         this.score = score;
@@ -68,12 +75,18 @@ public final class ResultsScreen extends Screen {
         this.stats = List.copyOf(stats);
         this.previousBest = previousBest;
         this.recent = List.copyOf(recent);
+        this.won = won;
         card.setTarget(1.0);
     }
 
     // Read by the dev self test
     public int score() {
         return score;
+    }
+
+    /** AI Combat: true = win, false = loss, null = a scored drill. */
+    public @org.jspecify.annotations.Nullable Boolean won() {
+        return won;
     }
 
     public int previousBest() {
@@ -137,6 +150,12 @@ public final class ResultsScreen extends Screen {
         shown = score;
         for (CButton b : locked) {
             b.active = true;
+        }
+        if (won != null) {
+            minecraft.getSoundManager().play(won
+                ? SimpleSoundInstance.forUI(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, 0.8f)
+                : SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BASS, 0.6f));
+            return;
         }
         var sound = switch (rank) {
             case BAD -> SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BASS, 0.8f);
@@ -215,6 +234,10 @@ public final class ResultsScreen extends Screen {
         lastFrame = nanos;
         long t = now - opened;
 
+        // A fight has no count-up: the outcome lands when the card is up
+        if (won != null && !stamped() && t >= COUNT_START) {
+            stamp(now);
+        }
         // Count-up, ease-out; ticks rise in pitch every 5 points
         if (!stamped()) {
             float c = Math.clamp((t - COUNT_START) / (float) COUNT_MS, 0f, 1f);
@@ -248,11 +271,18 @@ public final class ResultsScreen extends Screen {
         pose.pushMatrix();
         pose.translate(left + 14, top + 42);
         pose.scale(4f, 4f);
-        g.drawString(font, Integer.toString(shown), 0, 0, ARGB.color(a, Style.TEXT), false);
+        if (won != null) {
+            String outcome = Component.translatable(won ? "crystal.results.win" : "crystal.results.loss").getString().toUpperCase(Locale.ROOT);
+            g.drawString(font, outcome, 0, 0, ARGB.color(a, won ? Style.ACCENT : 0xFFE5484D), false);
+        } else {
+            g.drawString(font, Integer.toString(shown), 0, 0, ARGB.color(a, Style.TEXT), false);
+        }
         pose.popMatrix();
-        g.drawString(font, Component.translatable("crystal.results.score"), left + 14, top + 78, ARGB.color(a, Style.TEXT_FAINT), false);
+        if (won == null) {
+            g.drawString(font, Component.translatable("crystal.results.score"), left + 14, top + 78, ARGB.color(a, Style.TEXT_FAINT), false);
+        }
 
-        if (stamped()) {
+        if (stamped() && won == null) {
             renderStamp(g, left + W - 82, top + 56, now);
             renderParticles(g, left + W - 82, top + 56, now);
         }
@@ -271,8 +301,10 @@ public final class ResultsScreen extends Screen {
                 g.drawString(font, s.value(), sx + colW - 10 - font.width(s.value()), yy, ARGB.color(sa, Style.TEXT), false);
             }
             // Below the four stat rows (last one at +132): best on the left, last runs on the right
-            renderBest(g, left + 14, top + 162, sa);
-            renderSparkline(g, left + W - 14 - 90, top + 152, 90, 22, sa);
+            if (won == null) {
+                renderBest(g, left + 14, top + 162, sa);
+                renderSparkline(g, left + W - 14 - 90, top + 152, 90, 22, sa);
+            }
         }
         Style.widgets(g, children(), mx, my, partialTick);
     }
