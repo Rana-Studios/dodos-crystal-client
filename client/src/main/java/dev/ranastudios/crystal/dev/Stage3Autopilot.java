@@ -435,15 +435,28 @@ public final class Stage3Autopilot {
             server.submit(DrillProbe::refillState).join(), server.submit(DrillProbe::airState).join());
         switch (s.bot()) {
             case "refill" -> {
-                // Tier Test: 14 totems, two a round: six full refills, then nothing to refill with
-                check(n + ": six refills, then out of totems (" + r.stat("crystal.stat.refills") + ", " + r.stat("crystal.stat.ended") + ")",
-                    "6".equals(r.stat("crystal.stat.refills")) && "out of totems".equals(r.stat("crystal.stat.ended")));
-                check(n + ": two swaps in two ticks = 0.10 s average (" + r.stat("crystal.stat.refill_avg") + ")",
-                    "0.10 s".equals(r.stat("crystal.stat.refill_avg")));
+                // Tier Test: 14 totems; two a double pop, one a third pop, until nothing is left to refill with
+                int doubles = Integer.parseInt(r.stat("crystal.stat.double_pops"));
+                int triples = Integer.parseInt(r.stat("crystal.stat.triple_pops"));
+                int left = 0;
+                for (int i = 0; i <= Inventory.SLOT_OFFHAND; i++) {
+                    if (mc.player.getInventory().getItem(i).is(Items.TOTEM_OF_UNDYING)) {
+                        left += mc.player.getInventory().getItem(i).getCount();
+                    }
+                }
+                check(n + ": every pop took a totem: 2 x " + doubles + " double + " + triples + " third pops = 14 - " + left + " left",
+                    2 * doubles + triples == 14 - left);
+                // The last pops can leave too few totems for a full refill: that one ends the run without a time
+                int refills = Integer.parseInt(r.stat("crystal.stat.refills"));
+                check(n + ": a refill after every double and third pop but perhaps the last, then out of totems (" + refills + " refills, "
+                    + (doubles + triples) + " pops, " + r.stat("crystal.stat.ended") + ")",
+                    (refills == doubles + triples || refills == doubles + triples - 1 && left < 2)
+                    && "out of totems".equals(r.stat("crystal.stat.ended")));
+                check(n + ": two swaps in two ticks, one after a third pop: 0.10 s average or less (" + r.stat("crystal.stat.refill_avg") + ")",
+                    Double.parseDouble(r.stat("crystal.stat.refill_avg").replace(" s", "")) <= 0.10);
                 check(n + ": no wrong slots (" + r.stat("crystal.stat.wrong_slots") + ")", "0".equals(r.stat("crystal.stat.wrong_slots")));
                 check(n + ": Unreal (" + r.score() + ")", r.score() >= 95);
-                check(n + ": each double pop really popped two totems (" + pops + " survived first pops, "
-                    + r.stat("crystal.stat.double_pops") + " double pops)", "6".equals(r.stat("crystal.stat.double_pops")) && pops == 6);
+                check(n + ": the bot saw every double pop (" + pops + " first pops, " + doubles + " double pops)", pops == doubles && doubles >= 4);
             }
             case "refill_wrong" -> {
                 check(n + ": the totem put in the crystal slot is one wrong slot (" + r.stat("crystal.stat.wrong_slots") + ")",
@@ -465,6 +478,7 @@ public final class Stage3Autopilot {
                 check(n + ": every try is a D-Tap (" + taps + " D-Taps, " + tries + " tries, " + r.stat("crystal.stat.misses") + " misses)",
                     Integer.parseInt(taps) >= tries - 1 && Integer.parseInt(taps) >= 5 && "0".equals(r.stat("crystal.stat.misses")));
                 check(n + ": Unreal (" + r.score() + ", " + r.stat("crystal.stat.d_taps_per_s") + " D-Taps/s)", r.score() >= 95);
+                check(n + ": the dummy wears double blast (" + boots(mc) + ")", boots(mc).contains("blast_protection"));
                 checkAir(mc, n);
             }
             case "dtap_half" -> {
@@ -483,6 +497,7 @@ public final class Stage3Autopilot {
                 check(n + ": it popped (" + r.stat("crystal.stat.pps") + " pops/s, " + r.stat("crystal.stat.dps") + " damage/s)",
                     !"0.00".equals(r.stat("crystal.stat.pps")));
                 check(n + ": Unreal (" + r.score() + ", " + r.stat("crystal.stat.air_crystals_per_s") + "/s)", r.score() >= 95);
+                check(n + ": the dummy wears single blast (" + boots(mc) + ")", !boots(mc).contains("blast_protection") && boots(mc).contains("protection"));
                 checkAir(mc, n);
             }
             case "ground" -> {
@@ -494,6 +509,16 @@ public final class Stage3Autopilot {
         }
         check(n + ": the player took no damage from their own crystals (health " + mc.player.getHealth() + ")",
             s.preset().equals("refill") || mc.player.getHealth() >= 20.0f);
+    }
+
+    /** The dummy's boots' enchantments. */
+    private static String boots(Minecraft mc) {
+        MinecraftServer server = mc.getSingleplayerServer();
+        return server.submit(() -> {
+            Dummy d = DrillProbe.airDummy();
+            return d == null ? "none" : d.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.FEET)
+                .getEnchantments().keySet().stream().map(h -> h.getRegisteredName()).toList().toString();
+        }).join();
     }
 
     /**

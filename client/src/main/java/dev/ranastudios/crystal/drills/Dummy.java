@@ -60,7 +60,7 @@ public final class Dummy extends ServerPlayer {
     /** Hits from a player's own hand (not a blast). */
     private int meleeHits;
 
-    private Dummy(ServerLevel level, Vec3 home, float yaw, int totems) {
+    private Dummy(ServerLevel level, Vec3 home, float yaw, int totems, boolean doubleBlast) {
         super(level.getServer(), level, new GameProfile(ID, NAME), ClientInformation.createDefault());
         this.connection = new Silent(this);
         this.home = home;
@@ -69,7 +69,7 @@ public final class Dummy extends ServerPlayer {
         snapTo(home.x, home.y, home.z, yaw, 0.0f);
         setYHeadRot(yaw);
         setYBodyRot(yaw);
-        dress(level, totems != 0);
+        dress(level, totems != 0, doubleBlast);
     }
 
     /**
@@ -77,7 +77,12 @@ public final class Dummy extends ServerPlayer {
      * {@code totems}: how many it has in total, -1 = infinite.
      */
     public static Dummy spawn(ServerLevel level, Vec3 home, float yaw, int totems) {
-        Dummy d = new Dummy(level, home, yaw, totems);
+        return spawn(level, home, yaw, totems, false);
+    }
+
+    /** {@code doubleBlast}: Blast Protection IV on the leggings and the boots, as the kit has it (D-Tap, D-53). */
+    public static Dummy spawn(ServerLevel level, Vec3 home, float yaw, int totems, boolean doubleBlast) {
+        Dummy d = new Dummy(level, home, yaw, totems, doubleBlast);
         // The client needs the player info before the entity arrives, or it won't spawn it; unlisted = no tab entry
         var info = new ClientboundPlayerInfoUpdatePacket(EnumSet.of(ClientboundPlayerInfoUpdatePacket.Action.ADD_PLAYER), List.of(d));
         for (ServerPlayer p : level.getServer().getPlayerList().getPlayers()) {
@@ -104,7 +109,7 @@ public final class Dummy extends ServerPlayer {
      * has any. Always "single blast" (D-49): Blast Protection on the leggings only, so
      * the boots get Protection IV in place of the kit's Blast Protection IV.
      */
-    private void dress(ServerLevel level, boolean totem) {
+    private void dress(ServerLevel level, boolean totem, boolean doubleBlast) {
         Map<Integer, ItemStack> kit = KitStacks.stacks(DefaultKits.get("tt"), level.registryAccess(), false);
         EquipmentSlot[] armour = {EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD};
         for (int i = 0; i < armour.length; i++) {
@@ -115,7 +120,7 @@ public final class Dummy extends ServerPlayer {
         var enchantments = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
         var protection = enchantments.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.PROTECTION);
         ItemStack boots = getItemBySlot(EquipmentSlot.FEET);
-        if (!boots.isEmpty()) {
+        if (!boots.isEmpty() && !doubleBlast) {
             net.minecraft.world.item.enchantment.EnchantmentHelper.updateEnchantments(boots, e -> {
                 e.removeIf(h -> h.is(net.minecraft.world.item.enchantment.Enchantments.BLAST_PROTECTION));
                 e.set(protection, 4);

@@ -18,12 +18,13 @@ import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * Refill (M7 stage 3, D-52). At a random moment, 2 to 4 seconds after the last
- * one, the drill pops the player twice, 0.2 s apart: two lethal blows from
- * nowhere, each taking the totem in hand. No totem in hand at a blow is a
- * death, which ends the run. After the second pop the player puts totems back
- * in the off-hand and the kit's hotbar totem slots; refill time runs from the
- * second pop until both hold one. A totem put in a slot the kit never had one
+ * Refill (M7 stage 3, D-52). At a random moment the drill pops the player twice, 0.2 s apart: two lethal blows from
+ * nowhere, each taking the totem in hand; one time in three a third follows
+ * 0.4 s after the second. No totem in hand at a blow is a death, which ends
+ * the run. After the pops the player puts totems back in the off-hand and the
+ * kit's hotbar totem slots; refill time runs from the last pop until both hold
+ * one. The next double pop comes 0.5 to 1.5 s after the refill is done (3 s
+ * after the last pop if it never is). A totem put in a slot the kit never had one
  * in is a wrong slot. The run ends when there is nothing left to refill with,
  * or at a death.
  */
@@ -31,11 +32,23 @@ public final class RefillDrill implements Drill {
     /** An average refill under a second scores 100 (Edo). */
     static final double TOP_SECONDS = 1.0;
     static final double CURVE = 0.75;
+    private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
     /** The double pop: the second blow 0.2 s after the first (Edo: fixed, no setting). */
     static final int GAP_TICKS = 4;
-    /** The next double pop comes 2 to 4 seconds after the last one. */
-    static final int WAIT_MIN = 40;
-    static final int WAIT_MAX = 80;
+    /**
+     * The next double pop comes 0.5 to 1.5 seconds after the refill is done (Edo: 2 to 4 s was
+     * far too easy; counted from the last pop instead, it landed before a human could refill).
+     */
+    static final int WAIT_MIN = 10;
+    static final int WAIT_MAX = 30;
+    /** Never refilled: the next double pop comes this long after the last pop anyway (3 s). */
+    static final int STALL_TICKS = 60;
+    /** The first double pop of a run: 1 to 2 seconds after the start. */
+    static final int FIRST_MIN = 20;
+    static final int FIRST_MAX = 40;
+    /** One double pop in three gets a third pop, 0.4 s after the second (Edo). */
+    static final int TRIPLE_ONE_IN = 3;
+    static final int THIRD_TICKS = 8;
     /** A blow no armour, enchantment or absorption survives: only a totem does. */
     static final float BLOW = 1000.0f;
 
@@ -88,6 +101,9 @@ public final class RefillDrill implements Drill {
         private int nextBlow;
         private int secondPopTick;
         private int rounds;
+        /** When the third pop comes, -1 = none pending. */
+        private int thirdAt = -1;
+        private int triples;
         private int wrongSlots;
         private boolean died;
         private boolean outOfTotems;
@@ -166,7 +182,7 @@ public final class RefillDrill implements Drill {
 
         @Override
         public void start(ServerLevel level, ServerPlayer player, BlockPos origin) {
-            nextBlow = wait(level);
+            nextBlow = FIRST_MIN + level.getRandom().nextInt(FIRST_MAX - FIRST_MIN + 1);
             snapshot(inv(player));
         }
 
@@ -211,10 +227,16 @@ public final class RefillDrill implements Drill {
             return n;
         }
 
-        private void blow(ServerLevel level, ServerPlayer player) {
-            // No hit protection between the two blows: each one must take a totem
+        private void blow(ServerLevel level, ServerPlayer player, String which) {
+            boolean main = player.getMainHandItem().is(Items.TOTEM_OF_UNDYING);
+            boolean off = player.getOffhandItem().is(Items.TOTEM_OF_UNDYING);
+            // No hit protection between the blows: each one must take a totem
             player.invulnerableTime = 0;
             player.hurtServer(level, level.damageSources().generic(), BLOW);
+            String took = died ? "nothing in hand: died"
+                : main && !player.getMainHandItem().is(Items.TOTEM_OF_UNDYING) ? "popped the main-hand totem"
+                : off && !player.getOffhandItem().is(Items.TOTEM_OF_UNDYING) ? "popped the off-hand totem" : "popped a totem";
+            LOGGER.info("Crystal refill: {} pop at {} s: {}", which, String.format(Locale.ROOT, "%.2f", tick / 20.0), took);
         }
 
         @Override
@@ -233,31 +255,50 @@ public final class RefillDrill implements Drill {
                 }
                 hadTotem[s] = has;
             }
+            if (thirdAt >= 0 && tick >= thirdAt) {
+                // The third pop, whether the refill is done or not: refill again, timed from this pop
+                thirdAt = -1;
+                blow(level, player, "third");
+                if (died) {
+                    endTick = tick;
+                    return true;
+                }
+                triples++;
+                phase = Phase.REFILL;
+                secondPopTick = tick;
+                nextBlow = tick + STALL_TICKS;
+            }
             switch (phase) {
                 case WAIT -> {
                     if (tick >= nextBlow) {
-                        blow(level, player);
+                        blow(level, player, "first");
                         phase = Phase.SECOND;
                         nextBlow = tick + GAP_TICKS;
                     }
                 }
                 case SECOND -> {
                     if (tick >= nextBlow) {
-                        blow(level, player);
+                        blow(level, player, "second");
                         if (died) {
                             endTick = tick;
                             return true;
                         }
+                        rounds++;
                         phase = Phase.REFILL;
                         secondPopTick = tick;
-                        nextBlow = tick + wait(level);
+                        if (level.getRandom().nextInt(TRIPLE_ONE_IN) == 0) {
+                            thirdAt = tick + THIRD_TICKS;
+                        }
+                        // The next double pop is timed from the refill being done; this is only for a refill that never ends
+                        nextBlow = tick + STALL_TICKS;
                     }
                 }
                 case REFILL -> {
                     if (filled(inv)) {
                         refillTicks.add(tick - secondPopTick);
-                        rounds++;
                         phase = Phase.WAIT;
+                        // 0.5 to 1.5 s after the refill is done (a pending third pop comes first and starts a new refill)
+                        nextBlow = tick + wait(level);
                         if (spare(inv) == 0) {
                             // Nothing left to refill with after the next double pop
                             outOfTotems = true;
@@ -271,8 +312,7 @@ public final class RefillDrill implements Drill {
                         return true;
                     } else if (tick >= nextBlow) {
                         // Too slow: the next double pop comes anyway
-                        rounds++;
-                        blow(level, player);
+                        blow(level, player, "first (refill not done)");
                         phase = Phase.SECOND;
                         nextBlow = tick + GAP_TICKS;
                     }
@@ -313,6 +353,7 @@ public final class RefillDrill implements Drill {
             out.add(new Stat("crystal.stat.refill_best", best < 0 ? "-" : seconds(best / 20.0)));
             out.add(new Stat("crystal.stat.wrong_slots", Integer.toString(wrongSlots)));
             out.add(new Stat("crystal.stat.double_pops", Integer.toString(rounds)));
+            out.add(new Stat("crystal.stat.triple_pops", Integer.toString(triples)));
             out.add(new Stat("crystal.stat.ended", died ? "died" : "out of totems"));
             out.add(new Stat("crystal.stat.time", String.format(Locale.ROOT, "%.1f s", Math.max(0, endTick) / 20.0)));
             return out;

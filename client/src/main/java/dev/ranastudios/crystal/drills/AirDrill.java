@@ -183,7 +183,8 @@ public final class AirDrill implements Drill {
                 pastDamage += dummy.damageTaken();
                 dummy.despawn();
             }
-            dummy = Dummy.spawn(level, FreeplayDrill.DUMMY.add(Vec3.atLowerCornerOf(origin)), 180.0f, -1);
+            // D-Tap: double blast, Blast Protection IV on leggings and boots (Edo); Hit-Crystal: single blast like Freeplay
+            dummy = Dummy.spawn(level, FreeplayDrill.DUMMY.add(Vec3.atLowerCornerOf(origin)), 180.0f, -1, dtap);
             seenMelee = 0;
             air = Air.IDLE;
         }

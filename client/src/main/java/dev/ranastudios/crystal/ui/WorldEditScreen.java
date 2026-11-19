@@ -110,6 +110,9 @@ public final class WorldEditScreen extends Screen {
         if (form != null && !form.isEmpty()) {
             form.layout(left, y, colW).forEach(this::addRenderableWidget);
             y += form.height();
+        } else {
+            // "This drill has no settings" takes a line of its own
+            y += 14;
         }
         advancedY = y + 8;
         addRenderableWidget(new CButton(left + colW - 64, advancedY + 12, 64, 16,
