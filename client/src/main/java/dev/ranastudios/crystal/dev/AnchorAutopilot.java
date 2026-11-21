@@ -143,7 +143,7 @@ public final class AnchorAutopilot {
     }
 
     private static void use(ServerPlayer p, Item item, BlockPos on) {
-        p.getInventory().setSelectedSlot(slot(p, item));
+        DrillManager.select(p, slot(p, item));
         p.gameMode.useItemOn(p, p.level(), p.getMainHandItem(), InteractionHand.MAIN_HAND,
             new BlockHitResult(Vec3.atCenterOf(on).add(0, 0.5, 0), Direction.UP, on, false));
         DrillClicks.click();
@@ -305,6 +305,9 @@ public final class AnchorAutopilot {
         }
         check(n + ": the player took no damage (health " + mc.player.getHealth() + ")", mc.player.getHealth() >= 20.0f);
         check(n + ": the player isn't burning (" + mc.player.isOnFire() + ")", !mc.player.isOnFire());
+        int serverSlot = mc.getSingleplayerServer().submit(() -> mc.getSingleplayerServer().getPlayerList().getPlayers().getFirst().getInventory().getSelectedSlot()).join();
+        check(n + ": the held slot on screen matches the server's (" + mc.player.getInventory().getSelectedSlot() + ", " + serverSlot + ")",
+            mc.player.getInventory().getSelectedSlot() == serverSlot);
         Vec3 pos = mc.player.position();
         boolean ledge = "anchor_drill".equals(s.preset());
         double startZ = ledge ? 1.5 : 0.5;

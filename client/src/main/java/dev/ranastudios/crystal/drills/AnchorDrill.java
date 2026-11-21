@@ -197,7 +197,7 @@ public final class AnchorDrill implements Drill {
             }
             refill(player);
             int first = refills.keySet().stream().filter(s -> s < 9 && refills.get(s).is(Items.RESPAWN_ANCHOR)).findFirst().orElse(0);
-            player.getInventory().setSelectedSlot(first);
+            DrillManager.select(player, first);
         }
 
         private void followKit(ServerPlayer player, Map<Integer, ItemStack> kit) {

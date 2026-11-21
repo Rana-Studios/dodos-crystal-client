@@ -25,6 +25,11 @@ public interface Drill {
         return true;
     }
 
+    /** False when the drill can't be played under this ruleset ("vanilla" or "delve"): Refill is Minecraft CPVP only (D-52). */
+    default boolean allows(String ruleset) {
+        return true;
+    }
+
     /** Settings schema; the Create and Edit screens are generated from it. */
     default List<Setting<?>> settings() {
         return List.of();

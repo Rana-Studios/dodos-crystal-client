@@ -96,8 +96,13 @@ public final class WorldEditScreen extends Screen {
         int half = (colW - 4) / 2;
         addRenderableWidget(new CButton(left, 74, half, 18, Component.translatable("crystal.practice.tab.vanilla"),
             b -> setRuleset(WorldMeta.VANILLA)).selected(ruleset.equals(WorldMeta.VANILLA)));
-        addRenderableWidget(new CButton(left + half + 4, 74, colW - half - 4, 18, Component.translatable("crystal.practice.tab.delve"),
+        CButton delve = addRenderableWidget(new CButton(left + half + 4, 74, colW - half - 4, 18, Component.translatable("crystal.practice.tab.delve"),
             b -> setRuleset(WorldMeta.DELVE)).selected(ruleset.equals(WorldMeta.DELVE)));
+        if (editing != null && drill() != null && !drill().allows(WorldMeta.DELVE)) {
+            // A world keeps its drill, and this one can't be played under Delve's rules (Refill, D-52)
+            delve.active = false;
+            delve.setTooltip(Tooltip.create(Component.translatable("crystal.edit.vanilla_only")));
+        }
 
         Drill drill = drill();
         int y = 112;
@@ -105,6 +110,9 @@ public final class WorldEditScreen extends Screen {
         if (form != null && !form.isEmpty()) {
             form.layout(left, y, colW).forEach(this::addRenderableWidget);
             y += form.height();
+        } else {
+            // "This drill has no settings" takes a line of its own
+            y += 14;
         }
         advancedY = y + 8;
         addRenderableWidget(new CButton(left + colW - 64, advancedY + 12, 64, 16,
@@ -125,6 +133,9 @@ public final class WorldEditScreen extends Screen {
             if (!d.built()) {
                 tile.active = false;
                 tile.setTooltip(Tooltip.create(Component.translatable("crystal.soon.drill")));
+            } else if (editing == null && !d.allows(ruleset)) {
+                tile.active = false;
+                tile.setTooltip(Tooltip.create(Component.translatable("crystal.edit.vanilla_only")));
             }
         }
 
@@ -138,6 +149,12 @@ public final class WorldEditScreen extends Screen {
     private void setRuleset(String r) {
         keepEdits();
         ruleset = r;
+        Drill d = drill();
+        if (editing == null && d != null && !d.allows(r)) {
+            // Refill under Delve: the first drill this ruleset allows instead
+            preset = Drills.all().stream().filter(Drill::built).filter(x -> x.allows(r)).map(Drill::id).findFirst().orElse(null);
+            settings = new JsonObject();
+        }
         rebuildWidgets();
     }
 
@@ -158,13 +175,13 @@ public final class WorldEditScreen extends Screen {
 
     private void updateDone() {
         Drill d = drill();
-        done.active = !name.isBlank() && d != null && d.built();
+        done.active = !name.isBlank() && d != null && d.built() && d.allows(ruleset);
     }
 
     private void commit() {
         keepEdits();
         Drill d = drill();
-        if (name.isBlank() || d == null || !d.built()) {
+        if (name.isBlank() || d == null || !d.built() || !d.allows(ruleset)) {
             return;
         }
         try {

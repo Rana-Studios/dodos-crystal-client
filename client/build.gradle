@@ -91,6 +91,13 @@ loom {
             property 'crystal.anchorTest', 'true'
             programArgs '--width', '1280', '--height', '720', '--username', 'CrystalTest'
         }
+        // M7 stage 3 self test: Refill, D-Tap and Hit-Crystal played by a bot
+        stage3Test {
+            client()
+            runDir 'run'
+            property 'crystal.stage3Test', 'true'
+            programArgs '--width', '1280', '--height', '720', '--username', 'CrystalTest'
+        }
         // M5 self test: Crystal Options, desaturation by pixel, models, optimizers under 300 ms ping, dark GUIs, GPU cost
         visualTest {
             client()

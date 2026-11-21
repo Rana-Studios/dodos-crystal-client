@@ -86,9 +86,10 @@ public final class DrillManager {
             }
             // Worlds made before M4 too: no "has made the advancement" lines in a practice world's chat
             server.overworld().getGameRules().set(net.minecraft.world.level.gamerules.GameRules.SHOW_ADVANCEMENT_MESSAGES, false, server);
-            Drills.get(s.preset()).filter(Drill::built).ifPresentOrElse(
+            // A drill its ruleset doesn't allow (a hand-edited crystal.json) is treated like one not built
+            Drills.get(s.preset()).filter(Drill::built).filter(d -> d.allows(s.ruleset())).ifPresentOrElse(
                 d -> instance = new DrillManager(server, d, Drills.clean(d, s.settings())),
-                () -> LOGGER.warn("Crystal: practice world {} has no built drill '{}'", s.worldId(), s.preset()));
+                () -> LOGGER.warn("Crystal: practice world {} has no built drill '{}' for ruleset {}", s.worldId(), s.preset(), s.ruleset()));
         });
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             DrillManager m = instance;
@@ -113,7 +114,7 @@ public final class DrillManager {
         // A drill that restarts on death: no death screen, no drops, the run starts again
         net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
             DrillManager m = instance;
-            if (m == null || m.run == null || !m.run.restartsOnDeath() || !(entity instanceof ServerPlayer p)
+            if (m == null || m.run == null || !(m.run.restartsOnDeath() || m.run.endsOnDeath()) || !(entity instanceof ServerPlayer p)
                     || p.level().getServer() != m.server || p != m.player()) {
                 return true;
             }
@@ -123,6 +124,14 @@ public final class DrillManager {
                 return true;
             }
             p.setHealth(p.getMaxHealth());
+            if (!m.run.restartsOnDeath()) {
+                // Refill: a failed refill ends the run, with its results, and no death screen
+                if (m.state == PracticeSession.Phase.RUNNING) {
+                    m.run.playerDied();
+                }
+                LOGGER.info("Crystal drill {}: the player died, the run ends", m.drill.id());
+                return false;
+            }
             m.server.execute(() -> m.restart(null));
             LOGGER.info("Crystal drill {}: the player died, restarting", m.drill.id());
             return false;
@@ -260,6 +269,16 @@ public final class DrillManager {
     private static @Nullable DrillRun protectedRun(Entity entity) {
         DrillManager m = instance;
         return protects(entity) && m != null && m.state == PracticeSession.Phase.RUNNING ? m.run : null;
+    }
+
+    /**
+     * Puts {@code slot} in the player's hand on the server and on their screen. Setting it on
+     * the server alone leaves the screen showing the old slot while the server uses the new
+     * one: in Refill that killed a player holding a totem the server thought was a sword.
+     */
+    public static void select(ServerPlayer player, int slot) {
+        player.getInventory().setSelectedSlot(slot);
+        player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetHeldSlotPacket(slot));
     }
 
     /** A kit was loaded on this server (the Kits screen or the hotkey); the running drill hears about it. */
