@@ -88,33 +88,26 @@ public final class Dummy extends ServerPlayer {
     }
 
     /**
-     * The AI Combat bot (D-54): the kit's armour and sword (any sword in its hotbar), a totem in
-     * the off-hand and the kit's other totems to come, each {@code retotemTicks} after a pop.
+     * The AI Combat bot (D-55): the whole kit in its real inventory, like a player (armour, hotbar,
+     * inventory, off-hand). It uses up what it places and eats, and its totems never come back by
+     * themselves: the drill swaps and refills them as a player would.
      */
-    public static Dummy fighter(ServerLevel level, Vec3 home, float yaw, Map<Integer, ItemStack> kit, int retotemTicks) {
-        int totems = 0;
-        for (ItemStack s : kit.values()) {
-            if (s.is(Items.TOTEM_OF_UNDYING)) {
-                totems += s.getCount();
+    public static Dummy fighter(ServerLevel level, Vec3 home, float yaw, Map<Integer, ItemStack> kit) {
+        Dummy d = spawn(level, home, yaw, 0, false);
+        d.manualTotems = true;
+        d.totemsLeft = 0;
+        KitStacks.apply(d, kit, false);
+        for (int s = 0; s < 9; s++) {
+            if (d.getInventory().getItem(s).is(net.minecraft.tags.ItemTags.SWORDS)) {
+                d.getInventory().setSelectedSlot(s);
+                break;
             }
         }
-        Dummy d = spawn(level, home, yaw, Math.max(1, totems), false);
-        EquipmentSlot[] armour = {EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD};
-        for (int i = 0; i < armour.length; i++) {
-            ItemStack worn = kit.get(36 + i);
-            d.setItemSlot(armour[i], worn == null ? ItemStack.EMPTY : worn.copy());
-        }
-        ItemStack sword = ItemStack.EMPTY;
-        for (int s = 0; s < 9 && sword.isEmpty(); s++) {
-            ItemStack k = kit.get(s);
-            if (k != null && k.is(net.minecraft.tags.ItemTags.SWORDS)) {
-                sword = k.copy();
-            }
-        }
-        d.setItemSlot(EquipmentSlot.MAINHAND, sword);
-        d.retotemDelay = retotemTicks;
         return d;
     }
+
+    /** The AI Combat bot: totems are its own business (the drill's), nothing comes back by itself. */
+    private boolean manualTotems;
 
     /** {@code doubleBlast}: Blast Protection IV on the leggings and the boots, as the kit has it (D-Tap, D-53). */
     public static Dummy spawn(ServerLevel level, Vec3 home, float yaw, int totems, boolean doubleBlast) {
@@ -213,14 +206,24 @@ public final class Dummy extends ServerPlayer {
 
     /** Each tick: looks at {@code target} and re-totems. */
     public void follow(@Nullable ServerPlayer target) {
+        follow(target == null ? null : target.getEyePosition(), 360.0f);
+    }
+
+    /**
+     * Each tick: turns its head toward {@code look} by at most {@code maxStep} degrees (the AI
+     * Combat bot turns like a person, not in a snap) and re-totems.
+     */
+    public void follow(@Nullable Vec3 look, float maxStep) {
         if (isDeadOrDying()) {
             return;
         }
-        if (target != null) {
-            Vec3 d = target.getEyePosition().subtract(getEyePosition());
+        if (look != null) {
+            Vec3 d = look.subtract(getEyePosition());
             double flat = Math.sqrt(d.x * d.x + d.z * d.z);
-            float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
-            float pitch = (float) -Math.toDegrees(Math.atan2(d.y, flat));
+            float wantYaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+            float wantPitch = (float) -Math.toDegrees(Math.atan2(d.y, flat));
+            float yaw = getYHeadRot() + Mth.clamp(Mth.wrapDegrees(wantYaw - getYHeadRot()), -maxStep, maxStep);
+            float pitch = getXRot() + Mth.clamp(wantPitch - getXRot(), -maxStep, maxStep);
             setYHeadRot(yaw);
             setXRot(pitch);
             // The body stays put: it only turns when the head would twist past a person's 75 degrees
@@ -230,7 +233,7 @@ public final class Dummy extends ServerPlayer {
             }
             setYBodyRot(getYRot());
         }
-        if (retotemAt < 0 || tickCount >= retotemAt) {
+        if (!manualTotems && (retotemAt < 0 || tickCount >= retotemAt)) {
             if (retotemAt >= 0 && getOffhandItem().isEmpty() && totemsLeft != 0) {
                 lastRetotemTicks = tickCount - popTick;
             }
@@ -273,7 +276,9 @@ public final class Dummy extends ServerPlayer {
         boolean popped = hadTotem && !getOffhandItem().is(Items.TOTEM_OF_UNDYING) && !isDeadOrDying();
         if (popped) {
             pops++;
-            if (retotemDelay > 0) {
+            if (manualTotems) {
+                // The AI Combat bot: the drill puts the next one in, a reaction time later (D-55)
+            } else if (retotemDelay > 0) {
                 // A fighter needs a moment, like a player: a blow before then finds the off-hand empty
                 popTick = tickCount;
                 retotemAt = tickCount + retotemDelay;

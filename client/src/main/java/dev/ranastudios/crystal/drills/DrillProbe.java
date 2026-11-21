@@ -49,13 +49,17 @@ public final class DrillProbe {
         return r == null ? new int[]{0, 0} : new int[]{r.botCrystalsForTest(), r.tickForTest()};
     }
 
-    /** AI Combat: the bot stops fighting, one totem left after the one in hand, 4 health. */
+    /** AI Combat: the bot's numbers, see {@code AiCombatDrill.Run.botStatsForTest}. */
+    public static int[] aiBotStats() {
+        AiCombatDrill.Run r = AiCombatDrill.current();
+        return r == null ? new int[16] : r.botStatsForTest();
+    }
+
+    /** AI Combat: the bot stops fighting, a totem in hand and one in the hotbar, none in its inventory, 4 health. */
     public static void aiWeaken() {
         AiCombatDrill.Run r = AiCombatDrill.current();
-        if (r != null && r.botForTest() != null) {
-            r.disarmed = true;
-            r.botForTest().setTotemsLeft(1);
-            r.botForTest().setHealth(4.0f);
+        if (r != null) {
+            r.weakenForTest();
         }
     }
 }

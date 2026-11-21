@@ -1,0 +1,9 @@
+{
+  "required": true,
+  "package": "dev.ranastudios.recorder.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["ClientPacketListenerMixin", "ClientLevelMixin"],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

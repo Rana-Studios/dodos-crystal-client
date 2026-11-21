@@ -32,6 +32,11 @@ dependencies {
     productionRuntimeMods "net.fabricmc.fabric-api:fabric-api:$fabric_api_version"
     productionRuntimeMods "maven.modrinth:sodium:$sodium_version"
 
+    // The temporary Fight Recorder (D-56) rides along only in its own self test, never in CC's jar
+    if (gradle.startParameter.taskNames.any { it.toLowerCase().contains('recordertest') } || project.hasProperty('withRecorder')) {
+        localRuntime project(path: ':recorder', configuration: 'namedElements')
+    }
+
     testImplementation 'org.yaml:snakeyaml:2.3'
     testImplementation platform("org.junit:junit-bom:$junit_version")
     testImplementation 'org.junit.jupiter:junit-jupiter'
@@ -105,6 +110,14 @@ loom {
             property 'crystal.aiTest', 'true'
             programArgs '--width', '1280', '--height', '720', '--username', 'CrystalTest'
         }
+        // Temporary Fight Recorder self test (D-56): real clicks in a Minecraft CPVP Freeplay world are recorded exactly; Delve records nothing
+        recorderTest {
+            client()
+            runDir 'run'
+            property 'crystal.recorderTest', 'true'
+            property 'crystal.recorder.idleTicks', '100'
+            programArgs '--width', '1280', '--height', '720', '--username', 'CrystalTest'
+        }
         // M5 self test: Crystal Options, desaturation by pixel, models, optimizers under 300 ms ping, dark GUIs, GPU cost
         visualTest {
             client()
@@ -118,6 +131,10 @@ loom {
             runDir 'run'
             property 'crystal.mpTest', 'true'
             property 'crystal.mpServer', project.findProperty('mpServer')?.toString() ?: 'localhost:25599'
+            // tools/mp_server_test.py --recorder: the Fight Recorder records the whole session on the real server
+            if (project.hasProperty('withRecorder')) {
+                property 'crystal.recorder.always', 'true'
+            }
             programArgs '--width', '1280', '--height', '720', '--username', 'CrystalTest'
         }
         // Kit self test: default kits decode, world kit + Obi Cycle, load/refill, Delve kits, screenshots.

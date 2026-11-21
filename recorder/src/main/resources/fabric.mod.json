@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "crystal_recorder",
+  "version": "${version}",
+  "name": "Crystal Fight Recorder (temporary)",
+  "description": "Records Minecraft CPVP fights to crystal-recordings/ for tuning Crystal Client's AI Combat bot. Local files only.",
+  "authors": ["Rana Studios"],
+  "license": "All-Rights-Reserved",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["dev.ranastudios.recorder.FightRecorder"]
+  },
+  "mixins": ["crystal_recorder.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.18.4",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
