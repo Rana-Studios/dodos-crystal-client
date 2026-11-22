@@ -109,7 +109,10 @@ public final class WorldEditScreen extends Screen {
 
         Drill drill = drill();
         viewBottom = height - 36;
-        form = drill != null && drill.built() ? new SettingsForm(drill.settings(), settings) : null;
+        form = drill != null && drill.built() ? new SettingsForm(drill.settings(), settings).onChange(() -> {
+            keepEdits();
+            rebuildWidgets();
+        }) : null;
         int content = (form != null && !form.isEmpty() ? form.height() : 14) + 8 + 32;
         maxScroll = Math.max(0, 112 + content - viewBottom);
         scroll = Math.clamp(scroll, 0, maxScroll);

@@ -29,6 +29,15 @@ import java.util.Map;
  */
 public final class AiCombatDrill implements Drill {
     private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
+    /** The bot's tier (D-56, D-58): LT5 to HT1 (provisional, HT4 from Edo's recordings), or Custom with the sliders. */
+    static final Setting.ChoiceSetting TIER = new Setting.ChoiceSetting("tier", "crystal.drill.ai_combat.tier", "ht4", tiers());
+
+    private static List<String> tiers() {
+        List<String> t = new java.util.ArrayList<>(Engine.Limits.TIERS);
+        t.add("custom");
+        return t;
+    }
+
     /** Clicks in its busiest second (HT4: 12, Edo's recordings). */
     static final Setting.IntSetting CLICKS =
         new Setting.IntSetting("clicks", "crystal.drill.ai_combat.clicks", 12, 2, 20, 1, "/s");
@@ -53,11 +62,16 @@ public final class AiCombatDrill implements Drill {
 
     @Override
     public List<Setting<?>> settings() {
-        return List.of(CLICKS, REACTION, TURN);
+        return List.of(TIER, new Setting.Conditional<>(CLICKS, "tier", "custom"), new Setting.Conditional<>(REACTION, "tier", "custom"),
+            new Setting.Conditional<>(TURN, "tier", "custom"));
     }
 
     @Override
     public DrillRun newRun(JsonObject settings) {
+        String tier = TIER.read(settings);
+        if (!tier.equals("custom")) {
+            return new Run(Engine.Limits.tier(tier));
+        }
         Engine.Limits ht4 = Engine.Limits.tier("ht4");
         return new Run(new Engine.Limits(CLICKS.read(settings), REACTION.read(settings), TURN.read(settings), ht4.mistakes(), ht4.cover()));
     }

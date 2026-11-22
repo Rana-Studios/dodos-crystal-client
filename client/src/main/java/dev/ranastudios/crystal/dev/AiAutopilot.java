@@ -48,7 +48,7 @@ import java.util.Set;
 public final class AiAutopilot {
     private static final Logger LOGGER = LogUtils.getLogger();
 
-    private record Scenario(String name, String ruleset, String preset, String plan, int clicks, int reaction, int turn) {}
+    private record Scenario(String name, String ruleset, String preset, String plan, String tier, int clicks, int reaction, int turn) {}
 
     private static boolean enabled = Boolean.getBoolean("crystal.aiTest");
     private static int step;
@@ -56,10 +56,11 @@ public final class AiAutopilot {
     private static int scenario;
     private static final List<String> results = new ArrayList<>();
     private static final List<Scenario> SCENARIOS = List.of(
-        new Scenario("Autopilot AI passive delve", WorldMeta.DELVE, "ai_combat", "passive", 12, 250, 90),
-        new Scenario("Autopilot AI passive vanilla", WorldMeta.VANILLA, "ai_combat", "steal", 12, 250, 90),
-        new Scenario("Autopilot AI slow then win", WorldMeta.VANILLA, "ai_combat", "win", 4, 450, 25),
-        new Scenario("Autopilot CCC", WorldMeta.VANILLA, "ccc", "ccc", 0, 0, 0));
+        // One AI Combat fight per opener: LT5 aggressive (Delve), LT3 defensive (Minecraft CPVP), Custom
+        new Scenario("Autopilot AI passive delve", WorldMeta.DELVE, "ai_combat", "passive", "lt5", 0, 0, 0),
+        new Scenario("Autopilot AI passive vanilla", WorldMeta.VANILLA, "ai_combat", "steal", "lt3", 0, 0, 0),
+        new Scenario("Autopilot AI slow then win", WorldMeta.VANILLA, "ai_combat", "win", "custom", 4, 450, 25),
+        new Scenario("Autopilot CCC", WorldMeta.VANILLA, "ccc", "ccc", "", 0, 0, 0));
 
     // Server thread
     private static volatile Scenario bot;
@@ -101,6 +102,7 @@ public final class AiAutopilot {
             m.settings.addProperty("fights", 4);
             m.settings.addProperty("fast", true);
         } else {
+            m.settings.addProperty("tier", s.tier());
             m.settings.addProperty("clicks", s.clicks());
             m.settings.addProperty("reaction", s.reaction());
             m.settings.addProperty("turn", s.turn());
@@ -312,6 +314,10 @@ public final class AiAutopilot {
             return;
         }
         check(n + ": a player who never fights back loses (" + r.won() + ")", Boolean.FALSE.equals(r.won()));
+        String opener = "lt5".equals(s.tier()) ? "opener aggressive" : "opener defensive";
+        check(n + ": the " + s.tier().toUpperCase(java.util.Locale.ROOT) + " bot plays its tier's opener (" + opener + ": "
+            + st.modes.keySet().stream().filter(k -> k.startsWith("opener")).toList() + ")",
+            st.modes.keySet().stream().anyMatch(k -> k.startsWith(opener)));
         check(n + ": never idle for more than 2 s with the player in range (longest " + st.idleMax + " ticks)", st.idleMax <= 40);
         check(n + ": it crystals (" + st.crystalsPlaced + " placed, " + st.crystalsBroken + " broken)", st.crystalsBroken >= 3);
         check(n + ": it anchors (" + st.anchorsPlaced + " placed, " + st.anchorsSetOff + " set off)", st.anchorsSetOff >= 1);

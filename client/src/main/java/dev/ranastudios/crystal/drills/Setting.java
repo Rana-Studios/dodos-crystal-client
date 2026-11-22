@@ -78,6 +78,43 @@ public sealed interface Setting<T> {
         }
     }
 
+    /**
+     * {@code inner}, shown only while the choice {@code when} is {@code is} (AI Combat's sliders under
+     * Custom). Stored and read like {@code inner} whether shown or not.
+     */
+    record Conditional<T>(Setting<T> inner, String when, String is) implements Setting<T> {
+        @Override
+        public String id() {
+            return inner.id();
+        }
+
+        @Override
+        public String label() {
+            return inner.label();
+        }
+
+        @Override
+        public T fallback() {
+            return inner.fallback();
+        }
+
+        @Override
+        public T read(JsonObject values) {
+            return inner.read(values);
+        }
+
+        @Override
+        public JsonElement toJson(T value) {
+            return inner.toJson(value);
+        }
+
+        /** Shown with these values. */
+        public boolean shown(JsonObject values) {
+            JsonElement e = values.get(when);
+            return e != null && e.isJsonPrimitive() && is.equals(e.getAsString());
+        }
+    }
+
     /** Options are ids; each label is "<label>.<option>". */
     record ChoiceSetting(String id, String label, String defaultValue, List<String> options) implements Setting<String> {
         public ChoiceSetting {
