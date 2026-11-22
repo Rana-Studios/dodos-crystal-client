@@ -142,6 +142,11 @@ public final class PracticeAutopilot {
             case 8 -> {
                 if (t > 1.0) {
                     check("Esc menu open", mc.screen instanceof PauseScreen);
+                    // Invite Friends was dropped: the slot is vanilla's Open to LAN again (D-60)
+                    boolean lan = mc.screen != null && mc.screen.children().stream().anyMatch(c -> c instanceof net.minecraft.client.gui.components.AbstractWidget w
+                        && w.getMessage().getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents tc && tc.getKey().equals("menu.shareToLan")
+                        && w.active);
+                    check("the Esc menu has vanilla's Open to LAN, usable", lan);
                     shot("pause_menu");
                     mc.setScreen(new DrillScreen(mc.screen));
                     next(now);

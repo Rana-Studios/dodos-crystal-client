@@ -6,3 +6,5 @@ run/
 .idea/
 .vscode/
 run-prod/
+run-setup/
+run-mods/

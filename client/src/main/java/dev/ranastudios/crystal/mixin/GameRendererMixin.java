@@ -33,9 +33,10 @@ abstract class GameRendererMixin {
         dev.ranastudios.crystal.dev.AnchorAutopilot.onFrame();
         dev.ranastudios.crystal.dev.Stage3Autopilot.onFrame();
         dev.ranastudios.crystal.dev.AiAutopilot.onFrame();
-        dev.ranastudios.crystal.dev.RecorderAutopilot.onFrame();
         dev.ranastudios.crystal.dev.CustomAutopilot.onFrame();
         dev.ranastudios.crystal.dev.KitAutopilot.onFrame();
+        dev.ranastudios.crystal.dev.SetupAutopilot.onFrame();
+        dev.ranastudios.crystal.dev.ModsAutopilot.onFrame();
     }
 
     // The hand and screen effects keep their colour: after the world's leftovers are flushed, draw with the keep fog

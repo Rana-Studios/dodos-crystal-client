@@ -1,6 +1,7 @@
 {
   "required": true,
   "package": "dev.ranastudios.crystal.mixin",
+  "plugin": "dev.ranastudios.crystal.mixin.CrystalMixinPlugin",
   "compatibilityLevel": "JAVA_21",
   "client": [
     "ai.LivingEntityHurtAccessor",

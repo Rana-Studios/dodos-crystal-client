@@ -2,6 +2,7 @@ package dev.ranastudios.crystal.mixin;
 
 import dev.ranastudios.crystal.mode.CrystalMode;
 import dev.ranastudios.crystal.ui.EssentialTitle;
+import dev.ranastudios.crystal.ui.ModsScreen;
 import dev.ranastudios.crystal.ui.PracticeScreen;
 import dev.ranastudios.crystal.ui.TitleArrange;
 import net.minecraft.client.gui.GuiGraphics;
@@ -49,7 +50,6 @@ abstract class TitleScreenMixin extends Screen implements TitleArrange.Target {
     @Unique private static final int SLIDE = 24;
     @Unique private static final Set<String> SHARED = Set.of("menu.options", "menu.quit", "options.accessibility",
         "accessibility.onboarding.accessibility.button");
-    @Unique private static final Component SOON = Component.translatable("crystal.menu.soon");
 
     @Unique private final List<AbstractWidget> crystal$vanilla = new ArrayList<>();
     @Unique private final List<AbstractWidget> crystal$crystal = new ArrayList<>();
@@ -98,9 +98,9 @@ abstract class TitleScreenMixin extends Screen implements TitleArrange.Target {
         crystal$crystal.add(addRenderableWidget(Button.builder(Component.translatable("menu.multiplayer"), b ->
                 minecraft.setScreen(minecraft.options.skipMultiplayerWarning ? new JoinMultiplayerScreen(this) : new SafetyScreen(this)))
             .bounds(x, topY + 24, 200, 20).build()));
-        crystal$crystal.add(addRenderableWidget(Button.builder(Component.translatable("crystal.menu.mods"), b -> {})
-            .bounds(x, topY + 48, 200, 20).tooltip(Tooltip.create(SOON)).build()));
-        crystal$crystal.get(2).active = false;
+        crystal$crystal.add(addRenderableWidget(Button.builder(Component.translatable("crystal.menu.mods"),
+                b -> minecraft.setScreen(new ModsScreen(this)))
+            .bounds(x, topY + 48, 200, 20).build()));
 
         SpriteIconButton toggle = SpriteIconButton.builder(Component.translatable("crystal.menu.toggle"), b -> CrystalMode.toggle(), true)
             .width(20)

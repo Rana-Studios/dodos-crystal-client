@@ -451,3 +451,38 @@ Crystal optimizer is new as its own switch: before, "fast crystal" was the only 
 - The fight recorder jar is removed from Edo's mods folder (moved to the Recycle Bin).
 
 **Why:** Edo: "id say m7 is finished, i cant see anything else to add to the bot. Lets do M8". The doc assumed a Delve rules plugin for Paper ("CrystalRules-Delve") that was never built; porting the Delve rules is roughly M2-sized, and Delve already has its own live server, so Edo chose "Only cpvp, dpvp says Play on delvepvp.mc.ranastudios.dev". The test server runs offline, where anyone could log in under the host's name; online mode closes that ("ok"). Plugins: "both. Plugins screen similar to the resource pack one", with a "shared library". SimpleWarps: option (a), a release jar. Clicking the delvepvp tile joins directly: the recommendation, Edo didn't pick otherwise.
+
+## D-60 — M8 closed: Invite Friends dropped, Open to LAN back; Fight Recorder deleted (Nov 22, 2026)
+
+**Decision:** M8 ends after stage 1. Invite Friends (D-04) is not built: in crystal mode the Esc menu keeps vanilla's **Open to LAN** in that slot, and the greyed "Friends can join" row in Create world, Advanced and the `friendsAllowed` field in crystal.json are removed (old files with it still load). Custom worlds stay bound to 127.0.0.1, host only. The temporary Fight Recorder (D-56) is deleted: the `recorder/` module, `runRecorderTest`, `--recorder` in `tools/mp_server_test.py`, and `tools/analyze_recording.py`. Next is M9.
+
+**Why:** Edo, shown the Invite Friends audit (drills are single-player, a Custom world restart kicks the host, friends' CC can't tell a Delve world): "lets not make it its not that important". For the empty slot he chose Open to LAN back over removing it: friends on the same network can still join a normal world the vanilla way. The recorder was only there to tune the bot; M7 is closed and its numbers are in D-57.
+
+## D-61 — M9 stage 1: the optimization pack on first launch, a setup window, Mod Menu in the pack (Nov 22, 2026)
+
+**Decision:** M9 is built in stages, each played by Edo: 1. the optimization pack downloads on first launch; 2. the Mods screen; 3. polish. Stage 1:
+- **The pack:** Sodium, Lithium, FerriteCore, ImmediatelyFast, EntityCulling, MoreCulling, BadOptimizations, Krypton, Mod Menu, plus Cloth Config (MoreCulling needs it). ModernFix is left out: it has no 1.21.11 build. Pinned by `tools/pin_modpack.py`, downloaded from Modrinth, each file checked by its sha512 (D-01 stays: downloading avoids redistributing mods whose licences forbid it, like EntityCulling's).
+- **A setup window** while it downloads: "Setting up Crystal Client", "Downloading [mod] (n of 9)", a progress bar.
+- **Sodium becomes optional for Fabric** ("recommends"), and CC's Sodium patches apply only with a Sodium they fit.
+- **Mod Menu is in the pack**, so the Mods screen (stage 2) can open other mods' settings; when CC adds it, its own buttons and update checker are switched off in its config.
+- **The player's own copies win**; a CC file the player deletes stays deleted; updates swap in when the game closes.
+
+**Why:** Edo, on the first-launch wait: "id put a 'setting up CC: Downloading [mod]'" rather than nothing on screen. On opening mods' settings: option (a), the Config button needs Mod Menu, and "include MM in the optimization pack", so it is always there.
+
+The audit before building found that the plan couldn't work as the code stood: `fabric.mod.json` *depended* on Sodium, and Fabric checks dependencies before any mod's code runs, so a player without Sodium would get Fabric's "missing dependency" error and CC would never get to download it. Hence "recommends". Building it found three more holes, each fixed and covered by the self test: MoreCulling needs Cloth Config (the pin tool now fails on any dependency outside the pack); Mod Menu would add its own buttons with crystal mode off (Off = no trace), so CC writes its config off when it adds it; and on Windows an update could never replace CC's old jar while the game has it open, so the new file waits and a helper swaps it in after the game closes. The setup window first opened behind the focused window, so it is on top while it's up (a few seconds).
+
+## D-62 — M9 stage 2: the Mods screen (Nov 22, 2026)
+
+**Decision:** The crystal title screen's Mods button opens CC's Mods screen:
+- **Sections:** Performance (the pack, badged Bundled or Your own copy), Your mods, and Libraries, a separate section folded shut.
+- **Rows:** icon, name, version, description, a gear for the mod's settings (through Mod Menu, Sodium's own screen, Crystal Options) and a switch. CC and Fabric API are locked on.
+- **Switching** renames to `.jar.disabled`; a running mod's rename waits for the game to close (the stage 1 exit helper). Pack mods switched off aren't downloaded again; one switched on whose file is gone downloads at once.
+- **Confirm:** switching off a mod others need lists them and switches them off too; switching on a mod that needs one that's off offers both; the first performance mod switched off warns once.
+- **Restart now** in a banner that counts the changes: the game closes and the exit helper starts it again with the same launch command, leaving the launcher.
+
+**Why:** Edo, asked how Restart now should work: "restart button. It starts a second instance and leave the launcher, i think the logs are still written even tho the launcher doesnt see it. Apart from that opening two instances with the vanilla launcher works anyways". His other two answers: "confirm", and "yes" to libraries in a separate, folded section.
+
+The self test found a hole in the first version: a pack mod whose file was gone was only marked to download at the next start. If a mod switched on with it needs it, Fabric refuses to start the game before CC can download anything, so Restart now ended in a game that never opened, and the relaunch argfile (it holds the session token) stayed behind. Fixed: the screen downloads it at once, and argfiles are deleted by the helper when the game dies early and by the next start when they're over two minutes old. The test also showed that Cloth Config's settings screens ask "quit without saving?" on Escape even when nothing changed; that is More Culling's screen, not CC's. And CC's test hook that skips Minecraft's first-launch accessibility screen never ran in a fresh game folder (it ran after `options.txt` was read, and a fresh folder has none), so a self test on a new folder could hang on that screen; it now runs either way.
+
+Not built: the "Replaced by X" and "Incompatible" badges from the design, which need the capability map that stage 1 didn't build either.
+

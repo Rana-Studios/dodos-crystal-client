@@ -75,11 +75,13 @@ class CrystalConfigTest {
     }
 
     @Test
-    void settingsFromLaterMilestonesCantBeChangedYet() {
+    void everySettingIsLiveSinceM8() {
+        // Custom world RAM and pre-warm were the last greyed settings; Custom worlds came in M8 stage 1 (D-59)
+        for (var o : Settings.all()) {
+            assertNull(o.later(), o.id() + " is still marked for a later milestone");
+        }
         CrystalConfig.set(Settings.SERVER_RAM, 4096);
-        assertEquals(1536, CrystalConfig.i(Settings.SERVER_RAM));
-        assertEquals("M8", Settings.SERVER_RAM.later());
-        assertNull(Settings.RECONNECT_DELAY.later(), "auto-reconnect is built in M6");
+        assertEquals(4096, CrystalConfig.i(Settings.SERVER_RAM));
         CrystalConfig.set(Settings.RECONNECT_DELAY, 9);
         assertEquals(9, CrystalConfig.i(Settings.RECONNECT_DELAY));
     }

@@ -21,8 +21,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.util.List;
 
 /**
- * Crystal mode Esc menu: Give Feedback → Kits, Report Bugs → Drill, Open to
- * LAN → Invite Friends, in the same slots. Off mode: untouched.
+ * Crystal mode Esc menu: Give Feedback → Kits, Report Bugs → Drill, in the
+ * same slots; Open to LAN stays vanilla's (D-60). Off mode: untouched.
  */
 @Mixin(PauseScreen.class)
 abstract class PauseScreenMixin extends Screen {
@@ -46,8 +46,6 @@ abstract class PauseScreenMixin extends Screen {
                 case "menu.reportBugs" -> crystal$swap(w, Component.translatable("crystal.pause.drill"),
                     PracticeWorlds.playing() != null ? () -> minecraft.setScreen(new DrillScreen(this)) : null,
                     Component.translatable("crystal.pause.drill.none"));
-                case "menu.shareToLan" -> crystal$swap(w, Component.translatable("crystal.pause.invite"), null,
-                    Component.translatable("crystal.soon.invite"));
                 default -> {}
             }
         }

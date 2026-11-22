@@ -34,7 +34,6 @@ public final class WorldEditScreen extends Screen {
     private String ruleset;
     private @Nullable String preset;
     private JsonObject settings;
-    private boolean friendsAllowed;
 
     private EditBox nameBox;
     private @Nullable SettingsForm form;
@@ -54,7 +53,6 @@ public final class WorldEditScreen extends Screen {
             this.ruleset = m.ruleset;
             preset = m.preset;
             settings = m.settings.deepCopy();
-            friendsAllowed = m.friendsAllowed;
         } else {
             name = "";
             this.ruleset = ruleset;
@@ -113,7 +111,9 @@ public final class WorldEditScreen extends Screen {
             keepEdits();
             rebuildWidgets();
         }) : null;
-        int content = (form != null && !form.isEmpty() ? form.height() : 14) + 8 + 32 + 20;
+        // Advanced (the Plugins button) only for an existing Custom world
+        boolean advanced = editing != null && dev.ranastudios.crystal.practice.custom.CustomWorlds.isCustom(editing);
+        int content = (form != null && !form.isEmpty() ? form.height() : 14) + (advanced ? 8 + 32 : 0) + 20;
         maxScroll = Math.max(0, 112 + content - viewBottom);
         scroll = Math.clamp(scroll, 0, maxScroll);
         int y = 112 - scroll;
@@ -125,16 +125,11 @@ public final class WorldEditScreen extends Screen {
             // "This drill has no settings" takes a line of its own
             y += 14;
         }
-        advancedY = y + 8;
-        // Friends joining practice worlds is Invite Friends, M8: shown, greyed, not yet switchable
-        CButton friends = new CButton(left + colW - 64, advancedY + 12, 64, 16, Component.translatable("options.off"), b -> {});
-        friends.active = false;
-        friends.setTooltip(Tooltip.create(Component.translatable("crystal.soon.invite")));
-        column.add(friends);
-        if (editing != null && dev.ranastudios.crystal.practice.custom.CustomWorlds.isCustom(editing)) {
+        advancedY = advanced ? y + 8 : Integer.MIN_VALUE;
+        if (advanced) {
             // A Custom world's plugins: the shared library and what this world loads (D-59)
             WorldStore.Entry e = editing;
-            column.add(new CButton(left + colW - 100, advancedY + 32, 100, 16, Component.translatable("crystal.plugins.button"),
+            column.add(new CButton(left, advancedY + 12, 100, 16, Component.translatable("crystal.plugins.button"),
                 b -> minecraft.setScreen(new PluginsScreen(this, e))));
         }
         for (var w : column) {
@@ -230,7 +225,6 @@ public final class WorldEditScreen extends Screen {
                 meta.ruleset = ruleset;
                 meta.preset = d.id();
                 meta.settings = Drills.clean(d, settings);
-                meta.friendsAllowed = friendsAllowed;
                 WorldStore.Entry e = PracticeWorlds.store().create(meta, System.currentTimeMillis());
                 // Like vanilla's Create: straight into the new world
                 PracticeWorlds.play(e, () -> new PracticeScreen(parentOf(parent), e.id()));
@@ -239,7 +233,6 @@ public final class WorldEditScreen extends Screen {
                 m.name = name.strip();
                 m.ruleset = ruleset;
                 m.settings = Drills.clean(d, settings);
-                m.friendsAllowed = friendsAllowed;
                 PracticeWorlds.store().save(editing);
                 minecraft.setScreen(new PracticeScreen(parentOf(parent), editing.id()));
             }
@@ -283,8 +276,9 @@ public final class WorldEditScreen extends Screen {
         } else {
             form.render(g);
         }
-        label(g, "crystal.edit.advanced", left, advancedY);
-        g.drawString(font, Component.translatable("crystal.edit.friends"), left, advancedY + 16, Style.TEXT_FAINT, false);
+        if (advancedY != Integer.MIN_VALUE) {
+            label(g, "crystal.edit.advanced", left, advancedY);
+        }
         g.disableScissor();
         if (maxScroll > 0) {
             // A thin scrollbar: there's more below (or above)

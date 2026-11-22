@@ -3,7 +3,6 @@ package dev.ranastudios.crystal.dev;
 import com.mojang.logging.LogUtils;
 import dev.ranastudios.crystal.mode.CrystalMode;
 import dev.ranastudios.crystal.render.compat.sodium.TerrainSaturation;
-import net.caffeinemc.mods.sodium.client.render.SodiumWorldRenderer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.NarratorStatus;
 import net.minecraft.client.Options;
@@ -56,7 +55,8 @@ public final class Autopilot {
     public static void onOptionsLoaded(Options options) {
         if (Boolean.getBoolean("crystal.autopilot") || Boolean.getBoolean("crystal.practiceTest")
                 || Boolean.getBoolean("crystal.delveTest") || Boolean.getBoolean("crystal.obiTest") || Boolean.getBoolean("crystal.freeplayTest") || Boolean.getBoolean("crystal.anchorTest") || Boolean.getBoolean("crystal.stage3Test") || Boolean.getBoolean("crystal.aiTest")
-                || Boolean.getBoolean("crystal.kitTest") || Boolean.getBoolean("crystal.visualTest") || Boolean.getBoolean("crystal.mpTest")) {
+                || Boolean.getBoolean("crystal.kitTest") || Boolean.getBoolean("crystal.visualTest") || Boolean.getBoolean("crystal.mpTest")
+                || Boolean.getBoolean("crystal.setupTest") || Boolean.getBoolean("crystal.modsTest")) {
             // A fresh run folder opens the accessibility onboarding, which blocks the
             // title screen and starts the narrator; skip it and mute the game
             options.onboardAccessibility = false;
@@ -142,8 +142,8 @@ public final class Autopilot {
             case 6 -> {
                 hold(mc);
                 // Measure only once every chunk in view is built, so the scene is identical across runs
-                SodiumWorldRenderer sodium = SodiumWorldRenderer.instanceNullable();
-                if (sodium == null || !sodium.isTerrainRenderComplete()) {
+                if (!dev.ranastudios.crystal.render.compat.SodiumCompat.usable()
+                        || !dev.ranastudios.crystal.render.compat.sodium.SodiumTerrain.complete()) {
                     terrainCompleteSince = 0;
                 } else if (terrainCompleteSince == 0) {
                     terrainCompleteSince = now;
