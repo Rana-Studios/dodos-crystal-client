@@ -23,7 +23,7 @@ public final class Drills {
         ALL.add(AirDrill.dTap());
         ALL.add(AirDrill.hitCrystal());
         ALL.add(new AiCombatDrill());
-        planned("custom", Items.PAPER);
+        ALL.add(new CustomDrill());
         if (FabricLoader.getInstance().isDevelopmentEnvironment()) {
             // CCC takes Stand Still's place in the list; Stand Still stays for the self tests (D-57)
             ALL.add(new CccDrill());

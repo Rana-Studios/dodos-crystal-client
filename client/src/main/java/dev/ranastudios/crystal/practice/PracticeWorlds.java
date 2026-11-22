@@ -56,6 +56,17 @@ public final class PracticeWorlds {
         return store;
     }
 
+    /** After leaving a Custom world: back to the Practice list with it selected, once the title screen shows. */
+    public static void returnToList(String worldId) {
+        returnTo = worldId;
+    }
+
+    /** A Custom world was joined: it was just played. */
+    public static void touch(WorldStore.Entry entry) {
+        entry.meta().lastPlayed = System.currentTimeMillis();
+        store().save(entry);
+    }
+
     public static WorldStore.@Nullable Entry playing() {
         return playing;
     }
@@ -80,6 +91,11 @@ public final class PracticeWorlds {
      * loading is cancelled.
      */
     public static void play(WorldStore.Entry entry, Supplier<Screen> back) {
+        if (dev.ranastudios.crystal.practice.custom.CustomWorlds.isCustom(entry)) {
+            // A Custom world is a Paper server, not a singleplayer save (D-59)
+            dev.ranastudios.crystal.practice.custom.CustomWorlds.play(entry, back);
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         playing = entry;
         lastTick = 0;
@@ -146,8 +162,10 @@ public final class PracticeWorlds {
     }
 
     private static void tick(Minecraft mc) {
-        if (returnTo != null && mc.screen instanceof TitleScreen title) {
-            mc.setScreen(new PracticeScreen(title, returnTo));
+        if (returnTo != null && mc.level == null && (mc.screen instanceof TitleScreen || mc.screen instanceof dev.ranastudios.crystal.ui.ServersScreen
+                || mc.screen instanceof net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen)) {
+            // Leaving a singleplayer world lands on the title screen, leaving a Custom world's server on the server list
+            mc.setScreen(new PracticeScreen(new TitleScreen(), returnTo));
             returnTo = null;
         }
         if (playing == null) {

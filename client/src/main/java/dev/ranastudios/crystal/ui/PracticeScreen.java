@@ -8,6 +8,7 @@ import dev.ranastudios.crystal.practice.Trash;
 import dev.ranastudios.crystal.practice.WorldMeta;
 import dev.ranastudios.crystal.practice.WorldStore;
 import dev.ranastudios.crystal.practice.WorldZip;
+import dev.ranastudios.crystal.practice.custom.CustomWorlds;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
@@ -180,17 +181,24 @@ public final class PracticeScreen extends Screen {
         });
     }
 
+    /** "Stopping the server..." while a Custom world's server closes its files first, else "Working...". */
+    private void sayWorking(WorldStore.Entry e) {
+        say(Component.translatable(CustomWorlds.runningFor(e) ? "crystal.practice.stopping" : "crystal.practice.working"), false);
+    }
+
     private void duplicate(WorldStore.Entry e) {
-        say(Component.translatable("crystal.practice.working"), false);
+        sayWorking(e);
         Util.ioPool().execute(() -> {
             try {
-                WorldStore.Entry copy = PracticeWorlds.store().duplicate(e, System.currentTimeMillis());
+                WorldStore.Entry[] out = new WorldStore.Entry[1];
+                CustomWorlds.withStopped(e, () -> out[0] = PracticeWorlds.store().duplicate(e, System.currentTimeMillis()));
+                WorldStore.Entry copy = out[0];
                 minecraft.execute(() -> {
                     selected = copy.id();
                     reload();
                     say(Component.translatable("crystal.practice.duplicated"), false);
                 });
-            } catch (RuntimeException ex) {
+            } catch (Exception ex) {
                 LOGGER.warn("Crystal: duplicate failed", ex);
                 minecraft.execute(() -> say(Component.translatable("crystal.practice.error.duplicate"), true));
             }
@@ -204,10 +212,10 @@ public final class PracticeScreen extends Screen {
             Component.translatable("crystal.practice.delete.confirm"),
             () -> {
                 minecraft.setScreen(this);
-                say(Component.translatable("crystal.practice.working"), false);
+                sayWorking(e);
                 Util.ioPool().execute(() -> {
                     try {
-                        Trash.move(e.dir());
+                        CustomWorlds.withStopped(e, () -> Trash.move(e.dir()));
                         minecraft.execute(() -> {
                             reload();
                             say(Component.translatable("crystal.practice.deleted", e.meta().name), false);
@@ -224,7 +232,8 @@ public final class PracticeScreen extends Screen {
         String suggested = PracticeWorlds.store().root().getParent().resolve(e.id() + ".zip").toString();
         FileDialogs.saveZip(Component.translatable("crystal.practice.export").getString(), suggested, path -> {
             try {
-                WorldZip.export(e.dir(), path);
+                minecraft.execute(() -> sayWorking(e));
+                CustomWorlds.withStopped(e, () -> WorldZip.export(e.dir(), path));
                 minecraft.execute(() -> say(Component.translatable("crystal.practice.exported", path.getFileName().toString()), false));
             } catch (Exception ex) {
                 LOGGER.warn("Crystal: export failed", ex);
@@ -320,6 +329,8 @@ public final class PracticeScreen extends Screen {
         }
         selected = e.id();
         updateButtons();
+        // A Custom world starts booting as soon as it's selected (Crystal Options: pre-warm)
+        CustomWorlds.selected(e);
         if (doubleClick) {
             play();
             return true;
@@ -458,5 +469,11 @@ public final class PracticeScreen extends Screen {
             g.fill(x + 1, y + CARD_H - 2, x + 1 + (cardW - 2) * m.bestScore / 100, y + CARD_H - 1, Style.ACCENT);
         }
         Style.pin(g, x + cardW - 8, y + 8, m.pinned, pinHovered);
+    }
+
+    @Override
+    public void removed() {
+        super.removed();
+        CustomWorlds.stopIdle();
     }
 }
