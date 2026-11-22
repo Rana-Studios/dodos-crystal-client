@@ -118,6 +118,13 @@ loom {
             property 'crystal.recorder.idleTicks', '100'
             programArgs '--width', '1280', '--height', '720', '--username', 'CrystalTest'
         }
+        // M8 stage 1 self test against a real Paper server: create, EULA, boot, join, CrystalCore, SimpleWarps, stop, crash clean-up
+        customTest {
+            client()
+            runDir 'run'
+            property 'crystal.customTest', 'true'
+            programArgs '--width', '1280', '--height', '720', '--username', 'CrystalTest'
+        }
         // M5 self test: Crystal Options, desaturation by pixel, models, optimizers under 300 ms ping, dark GUIs, GPU cost
         visualTest {
             client()
@@ -171,11 +178,49 @@ tasks.register('prodTitleTest', net.fabricmc.loom.task.prod.ClientProductionRunT
     programArgs.addAll('--width', '1920', '--height', '1080')
 }
 
+// Custom worlds (D-59): CrystalCore and SimpleWarps ride inside CC's jar, copied into each world's plugins/.
+// SimpleWarps comes from Edo's release (simplewarps_url + simplewarps_sha256 in gradle.properties), checked by
+// its hash; until a release exists, a local build in build/simplewarps/src (dev only) stands in.
+def serverJars = layout.buildDirectory.dir('generated/serverJars')
+tasks.register('bundleServerJars') {
+    dependsOn ':core:jar'
+    def coreJar = project(':core').tasks.named('jar').flatMap { it.archiveFile }
+    inputs.file coreJar
+    inputs.property 'simplewarps', (project.findProperty('simplewarps_url') ?: 'local').toString()
+    outputs.dir serverJars
+    doLast {
+        def out = serverJars.get().dir('crystal/server').asFile
+        out.mkdirs()
+        java.nio.file.Files.copy(coreJar.get().asFile.toPath(), new File(out, 'crystal-core.jar').toPath(),
+            java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        def sw = new File(out, 'SimpleWarps.jar')
+        def url = project.findProperty('simplewarps_url')?.toString()
+        def sha = project.findProperty('simplewarps_sha256')?.toString()
+        if (url) {
+            def bytes = new URL(url).bytes
+            def got = java.security.MessageDigest.getInstance('SHA-256').digest(bytes).encodeHex().toString()
+            if (got != sha) {
+                throw new GradleException("SimpleWarps from ${url}: sha256 ${got}, expected ${sha}")
+            }
+            sw.bytes = bytes
+        } else {
+            def local = rootProject.file('build/simplewarps/src/build/libs').listFiles()?.find { it.name.endsWith('.jar') }
+            if (local == null) {
+                throw new GradleException('No SimpleWarps: set simplewarps_url and simplewarps_sha256, or build it in build/simplewarps/src')
+            }
+            logger.warn("SimpleWarps: using the local dev build ${local.name}, not a release")
+            sw.bytes = local.bytes
+        }
+    }
+}
+
 processResources {
     inputs.property 'version', project.version
     filesMatching('fabric.mod.json') {
         expand 'version': project.version
     }
+    dependsOn 'bundleServerJars'
+    from(serverJars)
 }
 
 test {

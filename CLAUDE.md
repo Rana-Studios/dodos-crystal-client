@@ -11,7 +11,7 @@ memory of a previous session.
 
 | File | Covers |
 |---|---|
-| `docs/DESIGN-v0_21.md` | everything: toggle, practice, kits, HUD, multiplayer, options, visuals, bundled mods, architecture, milestones |
+| `docs/DESIGN-v0_22.md` | everything: toggle, practice, kits, HUD, multiplayer, options, visuals, bundled mods, architecture, milestones |
 | `docs/DECISIONS.md` | resolved decisions with reasoning — check before re-opening anything |
 | `docs/ai-combat-fight-script.md` | how the AI Combat bot decides what to do (Edo's fight script, D-58); `python tools/ai_situations.py` lists every situation |
 
@@ -51,7 +51,8 @@ lines). M7 stage 1 self test (Freeplay and its dummy, both rulesets):
 (Anchor Drill and Safe Anchor, a bot in both rulesets): `./gradlew :client:runAnchorTest`
 ("Crystal anchor check" lines). M7 stage 3 (Refill, D-Tap, Hit-Crystal, a bot in both
 rulesets): `./gradlew :client:runStage3Test` ("Crystal stage3 check" lines). M7 stage 4 (AI Combat v1, both rulesets):
-`./gradlew :client:runAiTest` ("Crystal ai check" lines). Fight Recorder (temporary, D-56): build with `./gradlew :recorder:build`
+`./gradlew :client:runAiTest` ("Crystal ai check" lines). M8 stage 1 (Custom worlds against a real Paper server: EULA, boot, join, CrystalCore,
+SimpleWarps, stop, crash clean-up): `./gradlew :client:runCustomTest` ("Crystal custom check" lines). Fight Recorder (temporary, D-56): build with `./gradlew :recorder:build`
 (jar in `recorder/build/libs`, Edo copies it to `%APPDATA%\.minecraft\mods`); self test
 `./gradlew :client:runRecorderTest` ("Crystal recorder check" lines), on a real Paper server
 `python tools/mp_server_test.py --recorder`; numbers from fights: `python tools/analyze_recording.py <files or folder>`. The title

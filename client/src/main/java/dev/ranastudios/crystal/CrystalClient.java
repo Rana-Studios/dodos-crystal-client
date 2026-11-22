@@ -29,6 +29,7 @@ public final class CrystalClient implements ClientModInitializer {
         PanoramaPass.init();
         BridgeClient.init();
         PracticeWorlds.init();
+        dev.ranastudios.crystal.practice.custom.CustomWorlds.init();
         dev.ranastudios.crystal.kits.KitLoader.init();
         DrillManager.init();
         DelveAnchors.init();

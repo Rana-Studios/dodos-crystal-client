@@ -34,6 +34,7 @@ abstract class GameRendererMixin {
         dev.ranastudios.crystal.dev.Stage3Autopilot.onFrame();
         dev.ranastudios.crystal.dev.AiAutopilot.onFrame();
         dev.ranastudios.crystal.dev.RecorderAutopilot.onFrame();
+        dev.ranastudios.crystal.dev.CustomAutopilot.onFrame();
         dev.ranastudios.crystal.dev.KitAutopilot.onFrame();
     }
 

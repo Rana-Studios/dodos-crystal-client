@@ -113,7 +113,7 @@ public final class WorldEditScreen extends Screen {
             keepEdits();
             rebuildWidgets();
         }) : null;
-        int content = (form != null && !form.isEmpty() ? form.height() : 14) + 8 + 32;
+        int content = (form != null && !form.isEmpty() ? form.height() : 14) + 8 + 32 + 20;
         maxScroll = Math.max(0, 112 + content - viewBottom);
         scroll = Math.clamp(scroll, 0, maxScroll);
         int y = 112 - scroll;
@@ -131,6 +131,12 @@ public final class WorldEditScreen extends Screen {
         friends.active = false;
         friends.setTooltip(Tooltip.create(Component.translatable("crystal.soon.invite")));
         column.add(friends);
+        if (editing != null && dev.ranastudios.crystal.practice.custom.CustomWorlds.isCustom(editing)) {
+            // A Custom world's plugins: the shared library and what this world loads (D-59)
+            WorldStore.Entry e = editing;
+            column.add(new CButton(left + colW - 100, advancedY + 32, 100, 16, Component.translatable("crystal.plugins.button"),
+                b -> minecraft.setScreen(new PluginsScreen(this, e))));
+        }
         for (var w : column) {
             // Only what's fully inside the column's view is shown (and clickable)
             w.visible = w.getY() >= VIEW_TOP && w.getY() + w.getHeight() <= viewBottom;
@@ -144,6 +150,13 @@ public final class WorldEditScreen extends Screen {
             Drill d = drills.get(i);
             int tx = rightX + (i % 2) * (tileW + 4);
             int ty = 40 + (i / 2) * (TILE_H + 4);
+            if (editing == null && d.id().equals("custom") && !d.allows(ruleset)) {
+                // Delve CPVP has no Custom worlds: the live Delve server instead (D-59)
+                CButton delvepvp = addRenderableWidget(new PresetTile(tx, ty, tileW, TILE_H, d, false, false,
+                    Component.translatable("crystal.edit.delvepvp"), () -> dev.ranastudios.crystal.practice.custom.CustomWorlds.joinDelve(this)));
+                delvepvp.setTooltip(Tooltip.create(Component.translatable("crystal.edit.delvepvp.tip")));
+                continue;
+            }
             PresetTile tile = addRenderableWidget(new PresetTile(tx, ty, tileW, TILE_H, d, d.id().equals(preset), editing == null));
             if (!d.built()) {
                 tile.active = false;
@@ -311,6 +324,13 @@ public final class WorldEditScreen extends Screen {
                     setPreset(drill.id());
                 }
             });
+            this.drill = drill;
+            selected(selected);
+        }
+
+        /** A tile with its own label and click (the Delve CPVP Custom tile). */
+        PresetTile(int x, int y, int w, int h, Drill drill, boolean selected, boolean selectable, Component label, Runnable action) {
+            super(x, y, w, h, label, b -> action.run());
             this.drill = drill;
             selected(selected);
         }
