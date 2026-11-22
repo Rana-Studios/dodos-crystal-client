@@ -77,6 +77,11 @@ public interface DrillRun {
     /** Every running tick; {@code tick} counts from 0. True = the drill is over. */
     boolean tick(ServerLevel level, ServerPlayer player, BlockPos origin, int tick);
 
+    /** CCC: a translation key shown big in place of WIN/LOSS (the winner), or null. */
+    default java.lang.@org.jspecify.annotations.Nullable String headline() {
+        return null;
+    }
+
     /** AI Combat: true = the player won, false = lost, null = a drill with a score (D-48). */
     default java.lang.@org.jspecify.annotations.Nullable Boolean won() {
         return null;

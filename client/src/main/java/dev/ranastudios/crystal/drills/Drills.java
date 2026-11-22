@@ -25,6 +25,8 @@ public final class Drills {
         ALL.add(new AiCombatDrill());
         planned("custom", Items.PAPER);
         if (FabricLoader.getInstance().isDevelopmentEnvironment()) {
+            // CCC takes Stand Still's place in the list; Stand Still stays for the self tests (D-57)
+            ALL.add(new CccDrill());
             ALL.add(new StandStillDrill());
         }
     }
@@ -33,6 +35,11 @@ public final class Drills {
 
     public static List<Drill> all() {
         return List.copyOf(ALL);
+    }
+
+    /** What the Create screen offers: every drill but the ones kept only for self tests. */
+    public static List<Drill> listed() {
+        return ALL.stream().filter(Drill::listed).toList();
     }
 
     public static Optional<Drill> get(String id) {

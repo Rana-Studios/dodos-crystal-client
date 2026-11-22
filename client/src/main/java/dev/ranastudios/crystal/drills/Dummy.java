@@ -67,8 +67,16 @@ public final class Dummy extends ServerPlayer {
     /** Ticks the last re-totem took, -1 = none yet; for the self test. */
     private int lastRetotemTicks = -1;
 
+    /** CCC's second bot (D-57): its own player, so two can fight; Minecraft's own skin and a name tag tell it apart. */
+    public static final UUID ID_B = UUID.nameUUIDFromBytes("crystal-dummy-b".getBytes(StandardCharsets.UTF_8));
+    public static final String NAME_B = "Bot B";
+
     private Dummy(ServerLevel level, Vec3 home, float yaw, int totems, boolean doubleBlast) {
-        super(level.getServer(), level, new GameProfile(ID, NAME), ClientInformation.createDefault());
+        this(level, home, yaw, totems, doubleBlast, new GameProfile(ID, NAME));
+    }
+
+    private Dummy(ServerLevel level, Vec3 home, float yaw, int totems, boolean doubleBlast, GameProfile profile) {
+        super(level.getServer(), level, profile, ClientInformation.createDefault());
         this.connection = new Silent(this);
         this.home = home;
         this.totemsLeft = totems < 0 ? -1 : Math.max(0, totems - 1);
@@ -93,7 +101,12 @@ public final class Dummy extends ServerPlayer {
      * themselves: the drill swaps and refills them as a player would.
      */
     public static Dummy fighter(ServerLevel level, Vec3 home, float yaw, Map<Integer, ItemStack> kit) {
-        Dummy d = spawn(level, home, yaw, 0, false);
+        return fighter(level, home, yaw, kit, false);
+    }
+
+    /** {@code second}: CCC's Bot B, a different player from the dummy. */
+    public static Dummy fighter(ServerLevel level, Vec3 home, float yaw, Map<Integer, ItemStack> kit, boolean second) {
+        Dummy d = second ? add(level, new Dummy(level, home, yaw, 0, false, new GameProfile(ID_B, NAME_B))) : spawn(level, home, yaw, 0, false);
         d.manualTotems = true;
         d.totemsLeft = 0;
         KitStacks.apply(d, kit, false);
@@ -111,7 +124,10 @@ public final class Dummy extends ServerPlayer {
 
     /** {@code doubleBlast}: Blast Protection IV on the leggings and the boots, as the kit has it (D-Tap, D-53). */
     public static Dummy spawn(ServerLevel level, Vec3 home, float yaw, int totems, boolean doubleBlast) {
-        Dummy d = new Dummy(level, home, yaw, totems, doubleBlast);
+        return add(level, new Dummy(level, home, yaw, totems, doubleBlast));
+    }
+
+    private static Dummy add(ServerLevel level, Dummy d) {
         // The client needs the player info before the entity arrives, or it won't spawn it; unlisted = no tab entry
         var info = new ClientboundPlayerInfoUpdatePacket(EnumSet.of(ClientboundPlayerInfoUpdatePacket.Action.ADD_PLAYER), List.of(d));
         for (ServerPlayer p : level.getServer().getPlayerList().getPlayers()) {

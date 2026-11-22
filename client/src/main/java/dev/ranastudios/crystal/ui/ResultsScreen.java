@@ -45,6 +45,7 @@ public final class ResultsScreen extends Screen {
     private final int score;
     private final Rank rank;
     private final List<DrillRun.Stat> stats;
+    private final @org.jspecify.annotations.Nullable String headline;
     /** Best before this run; -1 = first finished run. */
     private final int previousBest;
     /** Last runs, oldest first, this one included. */
@@ -68,7 +69,14 @@ public final class ResultsScreen extends Screen {
 
     public ResultsScreen(String drill, int score, List<DrillRun.Stat> stats, int previousBest, List<Integer> recent,
                          @org.jspecify.annotations.Nullable Boolean won) {
+        this(drill, score, stats, previousBest, recent, won, null);
+    }
+
+    /** {@code headline}: a translation key shown big in place of WIN/LOSS (CCC's winner). */
+    public ResultsScreen(String drill, int score, List<DrillRun.Stat> stats, int previousBest, List<Integer> recent,
+                         @org.jspecify.annotations.Nullable Boolean won, @org.jspecify.annotations.Nullable String headline) {
         super(Component.translatable("crystal.results.title"));
+        this.headline = headline;
         this.drillKey = "crystal.drill." + drill;
         this.score = score;
         this.rank = Rank.of(score);
@@ -271,7 +279,13 @@ public final class ResultsScreen extends Screen {
         pose.pushMatrix();
         pose.translate(left + 14, top + 42);
         pose.scale(4f, 4f);
-        if (won != null) {
+        if (headline != null) {
+            String text = Component.translatable(headline).getString().toUpperCase(Locale.ROOT);
+            // Scaled down until it fits the card
+            float fit = Math.min(1.0f, (W - 28) / (4.0f * font.width(text)));
+            pose.scale(fit, fit);
+            g.drawString(font, text, 0, 0, ARGB.color(a, Style.ACCENT), false);
+        } else if (won != null) {
             String outcome = Component.translatable(won ? "crystal.results.win" : "crystal.results.loss").getString().toUpperCase(Locale.ROOT);
             g.drawString(font, outcome, 0, 0, ARGB.color(a, won ? Style.ACCENT : 0xFFE5484D), false);
         } else {
@@ -293,10 +307,20 @@ public final class ResultsScreen extends Screen {
         if (sa > 4) {
             int sy = top + 96;
             int colW = (W - 28) / 2;
+            // Two columns, unless a label and its value don't fit half the card: then one per row
+            int cols = 2;
+            for (DrillRun.Stat s : stats) {
+                if (font.width(Component.translatable(s.label())) + font.width(s.value()) + 18 > colW) {
+                    cols = 1;
+                }
+            }
+            if (cols == 1) {
+                colW = W - 28;
+            }
             for (int i = 0; i < stats.size(); i++) {
                 DrillRun.Stat s = stats.get(i);
-                int sx = left + 14 + (i % 2) * colW;
-                int yy = sy + (i / 2) * 12;
+                int sx = left + 14 + (i % cols) * colW;
+                int yy = sy + (i / cols) * 12;
                 g.drawString(font, Component.translatable(s.label()), sx, yy, ARGB.color(sa, Style.TEXT_DIM), false);
                 g.drawString(font, s.value(), sx + colW - 10 - font.width(s.value()), yy, ARGB.color(sa, Style.TEXT), false);
             }

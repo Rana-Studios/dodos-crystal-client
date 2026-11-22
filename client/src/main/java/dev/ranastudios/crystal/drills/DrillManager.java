@@ -376,7 +376,7 @@ public final class DrillManager {
                     DrillClicks.stop();
                     lastScore = Math.clamp(run.score(), 0, 100);
                     state = PracticeSession.Phase.RESULTS;
-                    PracticeSession.post(new PracticeSession.Event.Finished(drill.id(), lastScore, run.results(), run.won()));
+                    PracticeSession.post(new PracticeSession.Event.Finished(drill.id(), lastScore, run.results(), run.won(), run.headline()));
                     LOGGER.info("Crystal drill {}: finished, score {}", drill.id(), lastScore);
                     publish();
                 } else if (tick % HUD_INTERVAL == 0) {

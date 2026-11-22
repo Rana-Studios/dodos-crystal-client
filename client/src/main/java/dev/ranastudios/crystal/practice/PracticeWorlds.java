@@ -100,7 +100,7 @@ public final class PracticeWorlds {
     }
 
     /** Drills played on endless flat mushroom fields (D-50, D-52). */
-    private static final java.util.Set<String> FLAT_PRESETS = java.util.Set.of("freeplay", "refill", "d_tap", "hit_crystal", "ai_combat");
+    private static final java.util.Set<String> FLAT_PRESETS = java.util.Set.of("freeplay", "refill", "d_tap", "hit_crystal", "ai_combat", "ccc");
 
     private static LevelSettings levelSettings(WorldMeta meta) {
         GameRules rules = new GameRules(FeatureFlags.DEFAULT_FLAGS, new GameRuleMap.Builder()
@@ -161,7 +161,7 @@ public final class PracticeWorlds {
                 }
                 // A fight (AI Combat) is a win or a loss: no score, no best (D-48)
                 save();
-                mc.setScreen(new ResultsScreen(f.drill(), f.score(), f.stats(), previousBest, List.copyOf(playing.meta().recentScores), f.won()));
+                mc.setScreen(new ResultsScreen(f.drill(), f.score(), f.stats(), previousBest, List.copyOf(playing.meta().recentScores), f.won(), f.headline()));
             }
         }
         long now = System.nanoTime();

@@ -38,7 +38,7 @@ public final class PracticeSession {
     /** Server to client. */
     public sealed interface Event {
         /** {@code won}: AI Combat's win (true) or loss (false); null for drills with a score. */
-        record Finished(String drill, int score, List<DrillRun.Stat> stats, @Nullable Boolean won) implements Event {
+        record Finished(String drill, int score, List<DrillRun.Stat> stats, @Nullable Boolean won, @Nullable String headline) implements Event {
             public Finished {
                 stats = List.copyOf(stats);
             }

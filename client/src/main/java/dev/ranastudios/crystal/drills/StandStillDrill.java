@@ -24,6 +24,11 @@ final class StandStillDrill implements Drill {
     }
 
     @Override
+    public boolean listed() {
+        return false;
+    }
+
+    @Override
     public Item icon() {
         return Items.CRYING_OBSIDIAN;
     }
