@@ -10,7 +10,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Options.class)
 abstract class OptionsMixin {
 
-    @Inject(method = "load", at = @At("TAIL"))
+    // RETURN, not TAIL: with no options.txt yet (a fresh test folder) load returns early
+    @Inject(method = "load", at = @At("RETURN"))
     private void crystal$loaded(CallbackInfo ci) {
         Autopilot.onOptionsLoaded((Options) (Object) this);
     }

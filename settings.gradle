@@ -6,4 +6,4 @@ pluginManagement {
 }
 
 rootProject.name = 'crystal'
-include 'protocol', 'client', 'core', 'recorder'
+include 'protocol', 'client', 'core'

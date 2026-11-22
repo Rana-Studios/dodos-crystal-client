@@ -1,0 +1,105 @@
+"""Pins CC's optimization pack (M9, D-01, D-61): for each mod, the Modrinth version for Minecraft
+1.21.11 on Fabric, its file, size and sha512, and the mod id inside the jar. Writes
+client/src/main/resources/crystal/modpack.json, which CC reads on first launch to download the pack.
+
+Run it when a pinned version should move:  python -I tools/pin_modpack.py
+Every jar is downloaded once into build/modpack-check/ (its own folder, read as data only) to read
+its fabric.mod.json: the mod id CC looks for, and its required dependencies, which must all be in
+the pack, in Minecraft or in Fabric (a mod needing something else would crash the game).
+"""
+import hashlib
+import json
+import pathlib
+import sys
+import urllib.request
+import zipfile
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+OUT = ROOT / "client" / "src" / "main" / "resources" / "crystal" / "modpack.json"
+CHECK = ROOT / "build" / "modpack-check"
+GAME = "1.21.11"
+UA = {"User-Agent": "crystal-client-build (modpack pin)"}
+
+# Modrinth project, and an exact version number when CC needs one (its Sodium mixins target 0.8.14)
+PACK = [
+    ("sodium", "mc1.21.11-0.8.14-fabric", "Faster rendering"),
+    ("lithium", None, "Faster game logic (practice worlds run on your computer)"),
+    ("ferrite-core", None, "Less memory"),
+    ("immediatelyfast", None, "Faster HUD, text and GUI drawing"),
+    ("entityculling", None, "Skips entities you can't see"),
+    ("moreculling", None, "Skips block faces you can't see"),
+    ("cloth-config", None, "Settings library MoreCulling needs"),
+    ("badoptimizations", None, "Small speed-ups all over"),
+    ("krypton", None, "Faster networking"),
+    ("modmenu", None, "Opens other mods' settings from CC's Mods screen"),
+]
+# Ids every Fabric game has: Minecraft, Java, the loader, Fabric API and its modules
+PROVIDED = {"minecraft", "java", "fabricloader", "fabric", "fabric-api"}
+
+
+def get(url):
+    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
+        return r.read()
+
+
+def main():
+    CHECK.mkdir(parents=True, exist_ok=True)
+    out = []
+    ids = set()
+    needs = {}
+    for slug, exact, job in PACK:
+        project = json.loads(get(f"https://api.modrinth.com/v2/project/{slug}"))
+        versions = json.loads(get(f"https://api.modrinth.com/v2/project/{slug}/version"
+                                  f"?game_versions=%5B%22{GAME}%22%5D&loaders=%5B%22fabric%22%5D"))
+        if exact:
+            versions = [v for v in versions if v["version_number"] == exact]
+        else:
+            versions = [v for v in versions if v["version_type"] == "release"] or versions
+        if not versions:
+            sys.exit(f"{slug}: no Fabric version for {GAME}")
+        v = versions[0]  # newest first
+        f = next(x for x in v["files"] if x["primary"])
+        jar = CHECK / f["filename"]
+        if not jar.exists() or hashlib.sha512(jar.read_bytes()).hexdigest() != f["hashes"]["sha512"]:
+            jar.write_bytes(get(f["url"]))
+        data = jar.read_bytes()
+        assert hashlib.sha512(data).hexdigest() == f["hashes"]["sha512"], f"{slug}: hash mismatch"
+        with zipfile.ZipFile(jar) as z:
+            meta = json.loads(z.read("fabric.mod.json").decode("utf-8"), strict=False)
+            nested = []
+            for n in meta.get("jars", []):
+                try:
+                    with zipfile.ZipFile(z.open(n["file"])) as inner:
+                        m2 = json.loads(inner.read("fabric.mod.json").decode("utf-8"), strict=False)
+                        nested.append(m2["id"])
+                        nested.extend(m2.get("provides", []))
+                except (KeyError, zipfile.BadZipFile):
+                    pass
+        mod_id = meta["id"]
+        ids.update([mod_id, *meta.get("provides", []), *nested])
+        needs[mod_id] = sorted(k for k in meta.get("depends", {}) if not k.startswith("fabric-"))
+        out.append({
+            "id": mod_id,
+            "name": meta.get("name", project["title"]),
+            "job": job,
+            "project": slug,
+            "version": v["version_number"],
+            "versionId": v["id"],
+            "file": f["filename"],
+            "url": f["url"],
+            "size": f["size"],
+            "sha512": f["hashes"]["sha512"],
+            "license": project["license"]["id"],
+        })
+        print(f"{mod_id:18} {v['version_number']:32} {f['size'] / 1e6:5.2f} MB  {project['license']['id']}  needs {needs[mod_id]}")
+    missing = {m: [d for d in deps if d not in ids | PROVIDED] for m, deps in needs.items()}
+    missing = {m: d for m, d in missing.items() if d}
+    if missing:
+        sys.exit(f"required dependencies outside the pack: {missing}")
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    OUT.write_text(json.dumps({"minecraft": GAME, "mods": out}, indent=2) + "\n", encoding="utf-8")
+    print(f"wrote {OUT.relative_to(ROOT)}: {len(out)} mods, {sum(m['size'] for m in out) / 1e6:.1f} MB")
+
+
+if __name__ == "__main__":
+    main()

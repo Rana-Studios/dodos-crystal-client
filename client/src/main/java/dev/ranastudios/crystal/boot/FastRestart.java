@@ -25,20 +25,28 @@ import java.util.Optional;
  */
 public final class FastRestart implements PreLaunchEntrypoint {
     private static final Logger LOGGER = LogManager.getLogger("Crystal");
-    private static final String ENV_CHILD = "CRYSTAL_RELAUNCHED";
-    private static final String ENV_ARGFILE = "CRYSTAL_ARGFILE";
-    private static final String ENV_T0 = "CRYSTAL_RELAUNCH_T0";
+    static final String ENV_CHILD = "CRYSTAL_RELAUNCHED";
+    static final String ENV_ARGFILE = "CRYSTAL_ARGFILE";
+    static final String ENV_T0 = "CRYSTAL_RELAUNCH_T0";
     private static final String KNOT_CLIENT = "net.fabricmc.loader.impl.launch.knot.KnotClient";
 
     @Override
     public void onPreLaunch() {
         Map<String, String> env = System.getenv();
+        cleanTmp();
         if (env.containsKey(ENV_CHILD)) {
             onChild(env);
             return;
         }
-        // M0: the trigger is a dev flag; the mod sync (M6) decides this for real
-        if (Boolean.getBoolean("crystal.testRelaunch")) {
+        if (env.containsKey(ENV_ARGFILE)) {
+            // Started by the exit helper after Restart now on the Mods screen (D-62): same rule for the argfile
+            deleteQuietly(Path.of(env.get(ENV_ARGFILE)));
+            LOGGER.info("Crystal: started again by the Mods screen's Restart now");
+        }
+        // Mods turned off on the Mods screen that the exit helper couldn't rename, then the
+        // optimization pack (M9, D-61): a changed mods folder needs one restart; the dev flag forces one
+        boolean toggled = ModToggles.leftovers();
+        if (ModSync.run() | toggled || Boolean.getBoolean("crystal.testRelaunch")) {
             relaunch();
         }
     }
@@ -109,6 +117,29 @@ public final class FastRestart implements PreLaunchEntrypoint {
     }
 
     /**
+     * Restart now on the Mods screen (D-62): the exit helper starts the game again with the same
+     * launch command once it has closed and the mods folder is changed. The launcher sees the game
+     * close; the new one runs on its own (its log still goes to logs/). False if it can't be done.
+     */
+    public static boolean restartAfterExit() {
+        if (!FileSwap.available()) {
+            return false;
+        }
+        try {
+            Path tmp = FabricLoader.getInstance().getGameDir().resolve(".crystal").resolve("tmp");
+            Files.createDirectories(tmp);
+            Path argfile = Files.createTempFile(tmp, "restart", ".args");
+            ownerOnly(argfile);
+            Files.writeString(argfile, toArgfile(childArguments()));
+            FileSwap.relaunchFrom(argfile);
+            return true;
+        } catch (IOException | RuntimeException e) {
+            LOGGER.error("Crystal: couldn't prepare the restart", e);
+            return false;
+        }
+    }
+
+    /**
      * Same JVM flags, classpath and game arguments, but always started through
      * Knot: launchers that wrap the game (Prism reads its launch script from
      * stdin) would hang if re-entered through their own main class.
@@ -143,6 +174,28 @@ public final class FastRestart implements PreLaunchEntrypoint {
             sb.append('"').append(a.replace("\\", "\\\\").replace("\"", "\\\"")).append("\"\n");
         }
         return sb.toString();
+    }
+
+    /**
+     * Argfiles (they hold the session token) and helper step files a game that died early never
+     * got to delete: anything over two minutes old. A launch in progress is younger than that.
+     */
+    private static void cleanTmp() {
+        Path tmp = FabricLoader.getInstance().getGameDir().resolve(".crystal").resolve("tmp");
+        if (!Files.isDirectory(tmp)) {
+            return;
+        }
+        long old = System.currentTimeMillis() - 120_000;
+        try (var files = Files.list(tmp)) {
+            for (Path f : files.toList()) {
+                String n = f.getFileName().toString();
+                if ((n.endsWith(".args") || n.endsWith(".ops")) && Files.getLastModifiedTime(f).toMillis() < old) {
+                    deleteQuietly(f);
+                }
+            }
+        } catch (IOException ignored) {
+            // Next launch
+        }
     }
 
     private static void ownerOnly(Path file) {

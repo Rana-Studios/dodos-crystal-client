@@ -7,7 +7,7 @@ import net.minecraft.util.FormattedCharSequence;
 
 import java.util.List;
 
-/** CC-styled yes/no dialog. The confirm button is red: only used for destructive actions. */
+/** CC-styled yes/no dialog. The confirm button is red unless another kind is given (red: destructive actions). */
 public final class ConfirmDialog extends Screen {
     private static final int W = 260;
 
@@ -15,11 +15,17 @@ public final class ConfirmDialog extends Screen {
     private final Component body;
     private final Component confirm;
     private final Runnable onConfirm;
+    private final CButton.Kind kind;
     private List<FormattedCharSequence> lines = List.of();
     private int top;
 
     public ConfirmDialog(Screen parent, Component title, Component body, Component confirm, Runnable onConfirm) {
+        this(parent, title, body, confirm, CButton.Kind.DANGER, onConfirm);
+    }
+
+    public ConfirmDialog(Screen parent, Component title, Component body, Component confirm, CButton.Kind kind, Runnable onConfirm) {
         super(title);
+        this.kind = kind;
         this.parent = parent;
         this.body = body;
         this.confirm = confirm;
@@ -33,7 +39,7 @@ public final class ConfirmDialog extends Screen {
         top = (height - h) / 2;
         int left = (width - W) / 2;
         int by = top + h - 30;
-        addRenderableWidget(new CButton(left + 12, by, (W - 28) / 2, 20, confirm, CButton.Kind.DANGER, b -> onConfirm.run()));
+        addRenderableWidget(new CButton(left + 12, by, (W - 28) / 2, 20, confirm, kind, b -> onConfirm.run()));
         addRenderableWidget(new CButton(left + 16 + (W - 28) / 2, by, (W - 28) / 2, 20, Component.translatable("gui.cancel"), b -> onClose()));
     }
 
@@ -53,6 +59,11 @@ public final class ConfirmDialog extends Screen {
             g.drawString(font, lines.get(i), left + 12, top + 30 + i * 10, Style.TEXT_DIM, false);
         }
         Style.widgets(g, children(), mx, my, partialTick);
+    }
+
+    /** Dev self tests only: press the confirm button. */
+    public void testConfirm() {
+        onConfirm.run();
     }
 
     @Override

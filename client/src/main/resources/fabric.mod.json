@@ -17,7 +17,9 @@
     "fabricloader": ">=0.18.4",
     "minecraft": "~1.21.11",
     "java": ">=21",
-    "fabric-api": "*",
+    "fabric-api": "*"
+  },
+  "recommends": {
     "sodium": ">=0.8.14 <0.9"
   }
 }

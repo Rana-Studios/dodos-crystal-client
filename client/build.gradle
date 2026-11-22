@@ -14,6 +14,9 @@ configurations {
     productionRuntimeMods {
         transitive = false
     }
+    setupTestMods {
+        transitive = false
+    }
 }
 
 dependencies {
@@ -22,8 +25,10 @@ dependencies {
     mappings loom.officialMojangMappings()
     modImplementation "net.fabricmc:fabric-loader:$loader_version"
     modImplementation "net.fabricmc.fabric-api:fabric-api:$fabric_api_version"
-    // Terrain desaturation patches Sodium's shader, so Sodium is required
-    modImplementation "maven.modrinth:sodium:$sodium_version"
+    // Terrain desaturation patches Sodium's shader. CC compiles against it and dev runs load it; players get it
+    // from CC's optimization pack on first launch (M9, D-61), so it is not part of CC's own dependencies
+    modCompileOnly "maven.modrinth:sodium:$sodium_version"
+    modLocalRuntime "maven.modrinth:sodium:$sodium_version"
 
     implementation project(':protocol')
     include project(':protocol')
@@ -31,11 +36,8 @@ dependencies {
     // The launcher-like test run (prodTitleTest) loads these as ordinary mod jars
     productionRuntimeMods "net.fabricmc.fabric-api:fabric-api:$fabric_api_version"
     productionRuntimeMods "maven.modrinth:sodium:$sodium_version"
-
-    // The temporary Fight Recorder (D-56) rides along only in its own self test, never in CC's jar
-    if (gradle.startParameter.taskNames.any { it.toLowerCase().contains('recordertest') } || project.hasProperty('withRecorder')) {
-        localRuntime project(path: ':recorder', configuration: 'namedElements')
-    }
+    // The first-launch setup test (M9, D-61) starts with CC and Fabric API only: CC downloads the rest
+    setupTestMods "net.fabricmc.fabric-api:fabric-api:$fabric_api_version"
 
     testImplementation 'org.yaml:snakeyaml:2.3'
     testImplementation platform("org.junit:junit-bom:$junit_version")
@@ -110,14 +112,6 @@ loom {
             property 'crystal.aiTest', 'true'
             programArgs '--width', '1280', '--height', '720', '--username', 'CrystalTest'
         }
-        // Temporary Fight Recorder self test (D-56): real clicks in a Minecraft CPVP Freeplay world are recorded exactly; Delve records nothing
-        recorderTest {
-            client()
-            runDir 'run'
-            property 'crystal.recorderTest', 'true'
-            property 'crystal.recorder.idleTicks', '100'
-            programArgs '--width', '1280', '--height', '720', '--username', 'CrystalTest'
-        }
         // M8 stage 1 self test against a real Paper server: create, EULA, boot, join, CrystalCore, SimpleWarps, stop, crash clean-up
         customTest {
             client()
@@ -138,10 +132,6 @@ loom {
             runDir 'run'
             property 'crystal.mpTest', 'true'
             property 'crystal.mpServer', project.findProperty('mpServer')?.toString() ?: 'localhost:25599'
-            // tools/mp_server_test.py --recorder: the Fight Recorder records the whole session on the real server
-            if (project.hasProperty('withRecorder')) {
-                property 'crystal.recorder.always', 'true'
-            }
             programArgs '--width', '1280', '--height', '720', '--username', 'CrystalTest'
         }
         // Kit self test: default kits decode, world kit + Obi Cycle, load/refill, Delve kits, screenshots.
@@ -176,6 +166,37 @@ tasks.register('prodTitleTest', net.fabricmc.loom.task.prod.ClientProductionRunT
     runDir = file('run-prod')
     jvmArgs.addAll('-Dcrystal.autopilot=true', '-Dcrystal.bench=false')
     programArgs.addAll('--width', '1920', '--height', '1080')
+}
+
+// M9 stage 1 (D-61): a first launch the way a launcher runs it, CC and Fabric API only; CC downloads its
+// optimization pack into run-setup/mods and restarts. tools/setup_test.py runs it several times with a fresh folder.
+tasks.register('prodSetupTest', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+    // setFrom: Loom's default list (productionRuntimeMods) has Sodium, which the player doesn't start with
+    mods.setFrom(tasks.named('remapJar'), configurations.setupTestMods)
+    runDir = file('run-setup')
+    outputs.upToDateWhen { false }
+    jvmArgs.addAll('-Dcrystal.setupTest=true')
+    if (project.hasProperty('setupShot')) {
+        jvmArgs.add('-Dcrystal.setupShot=' + project.property('setupShot'))
+    }
+    programArgs.addAll('--width', '1280', '--height', '720')
+}
+
+// M9 stage 2 (D-62): the Mods screen in the same launcher-like run, driven by tools/mods_test.py. Restart now
+// starts the next games outside Gradle, so the driver follows client/run-mods/mods-test.log
+tasks.register('prodModsTest', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+    mods.setFrom(tasks.named('remapJar'), configurations.setupTestMods)
+    runDir = file('run-mods')
+    outputs.upToDateWhen { false }
+    jvmArgs.addAll('-Dcrystal.modsTest=true')
+    programArgs.addAll('--width', '1280', '--height', '720')
+}
+
+// The same launcher-like run on client/run-mods/ with no test driving it, for playing it by hand
+tasks.register('prodPlay', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+    mods.setFrom(tasks.named('remapJar'), configurations.setupTestMods)
+    runDir = file('run-mods')
+    outputs.upToDateWhen { false }
 }
 
 // Custom worlds (D-59): CrystalCore and SimpleWarps ride inside CC's jar, copied into each world's plugins/.

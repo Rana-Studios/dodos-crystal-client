@@ -64,24 +64,6 @@ class Server:
                 self.proc.kill()
 
 
-def check_recordings(files):
-    """The Fight Recorder on a real server: every session saved, as multiplayer, with tick frames, no names."""
-    import json
-    def check(what, ok):
-        print(f"Crystal recorder check: {'PASS' if ok else 'FAIL'} real server: {what}")
-    check(f"sessions saved ({len(files)} files)", len(files) >= 1)
-    for f in files:
-        lines = [json.loads(l) for l in f.read_text(encoding="utf-8").splitlines() if l.strip()]
-        start = next((e for e in lines if e["e"] == "start"), {})
-        ticks = sum(1 for e in lines if e["e"] == "tick")
-        end = next((e for e in lines if e["e"] == "end"), {})
-        text = f.read_text(encoding="utf-8")
-        check(f"{f.name}: multiplayer, Minecraft CPVP ({start.get('where')}, {start.get('ruleset')}), "
-              f"{ticks} tick frames, ended by {end.get('why')}, no names",
-              start.get("where") == "multiplayer" and start.get("ruleset") == "cpvp" and ticks > 20
-              and end.get("why") is not None and kst.PLAYER not in text)
-
-
 def main():
     kst.setup()
     server = Server(kst.paper_jar())
@@ -94,12 +76,6 @@ def main():
         log_path = kst.DIR / "client-mp.log"
         cmd = [str(kst.ROOT / ("gradlew.bat" if sys.platform == "win32" else "gradlew")), ":client:runMpTest",
                f"-PmpServer=localhost:{kst.PORT}", "--console=plain"]
-        # --recorder: the temporary Fight Recorder (D-56) rides along and records every session on the server
-        recorder = "--recorder" in sys.argv
-        rec_dir = kst.ROOT / "client" / "run" / "crystal-recordings"
-        rec_before = set(rec_dir.glob("*.jsonl")) if rec_dir.is_dir() else set()
-        if recorder:
-            cmd.append("-PwithRecorder")
         with open(log_path, "w", encoding="utf-8") as log:
             client = subprocess.Popen(cmd, cwd=kst.ROOT, stdout=log, stderr=subprocess.STDOUT)
             done = set()
@@ -124,8 +100,6 @@ def main():
             if m and m.group(1) not in seen:
                 seen.add(m.group(1))
                 print(m.group(1))
-        if recorder:
-            check_recordings(sorted(set(rec_dir.glob("*.jsonl")) - rec_before))
     finally:
         server.stop()
 
