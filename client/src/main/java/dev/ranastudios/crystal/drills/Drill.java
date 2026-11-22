@@ -25,6 +25,11 @@ public interface Drill {
         return true;
     }
 
+    /** False for dev drills kept only for self tests: not in the Create screen's preset list (Stand Still, D-57). */
+    default boolean listed() {
+        return true;
+    }
+
     /** False when the drill can't be played under this ruleset ("vanilla" or "delve"): Refill is Minecraft CPVP only (D-52). */
     default boolean allows(String ruleset) {
         return true;

@@ -36,4 +36,36 @@ public final class DrillProbe {
         AirDrill.Run r = AirDrill.current();
         return r == null ? -1 : r.changedForTest();
     }
+
+    /** AI Combat: the bot. */
+    public static @Nullable Dummy aiBot() {
+        AiCombatDrill.Run r = AiCombatDrill.current();
+        return r == null ? null : r.botForTest();
+    }
+
+    /** AI Combat: what the engine did; null when AI Combat isn't running. */
+    public static dev.ranastudios.crystal.drills.ai.Engine.@org.jspecify.annotations.Nullable Stats aiStats() {
+        AiCombatDrill.Run r = AiCombatDrill.current();
+        return r == null || r.engineForTest() == null ? null : r.engineForTest().stats;
+    }
+
+    /** AI Combat: the engine's limits. */
+    public static dev.ranastudios.crystal.drills.ai.Engine.@org.jspecify.annotations.Nullable Limits aiLimits() {
+        AiCombatDrill.Run r = AiCombatDrill.current();
+        return r == null || r.engineForTest() == null ? null : r.engineForTest().limits();
+    }
+
+    /** AI Combat: the bot stops fighting, a totem in hand and one in the hotbar, none in its inventory, 4 health. */
+    public static void aiWeaken() {
+        AiCombatDrill.Run r = AiCombatDrill.current();
+        if (r != null) {
+            r.weakenForTest();
+        }
+    }
+
+    /** CCC: the run's results so far (wins A, wins B, draws, fights done, fights asked), or null. */
+    public static int @org.jspecify.annotations.Nullable [] ccc() {
+        CccDrill.Run r = CccDrill.current();
+        return r == null ? null : r.scoreForTest();
+    }
 }

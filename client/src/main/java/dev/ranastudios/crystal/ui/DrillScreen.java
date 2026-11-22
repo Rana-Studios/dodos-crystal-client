@@ -17,6 +17,9 @@ import org.jspecify.annotations.Nullable;
  * with them. Settings changed here are saved to the world.
  */
 public final class DrillScreen extends Screen {
+    /** Settings changed here but not saved yet, kept while the form is laid out again. */
+    private com.google.gson.@org.jspecify.annotations.Nullable JsonObject pending;
+
     private static final int W = 240;
 
     private final Screen parent;
@@ -37,7 +40,14 @@ public final class DrillScreen extends Screen {
     protected void init() {
         Drill drill = drill();
         WorldStore.Entry e = PracticeWorlds.playing();
-        form = drill != null && e != null ? new SettingsForm(drill.settings(), e.meta().settings) : null;
+        form = drill != null && e != null ? new SettingsForm(drill.settings(), pending != null ? pending : e.meta().settings) : null;
+        if (form != null) {
+            SettingsForm f = form;
+            form.onChange(() -> {
+                pending = f.values();
+                rebuildWidgets();
+            });
+        }
         int formH = form == null || form.isEmpty() ? 14 : form.height();
         panelH = 34 + formH + 8 + 24 + 24 + 10;
         top = (height - panelH) / 2;

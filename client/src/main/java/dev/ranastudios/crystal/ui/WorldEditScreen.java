@@ -40,6 +40,9 @@ public final class WorldEditScreen extends Screen {
     private @Nullable SettingsForm form;
     private CButton done;
     private int left, colW, rightX, advancedY;
+    /** The settings column scrolls when it doesn't fit above the buttons. */
+    private int scroll, maxScroll, viewBottom;
+    private static final int VIEW_TOP = 108;
 
     private WorldEditScreen(Screen parent, WorldStore.@Nullable Entry editing, String ruleset) {
         super(Component.translatable(editing == null ? "crystal.edit.title.create" : "crystal.edit.title.edit"));
@@ -55,7 +58,7 @@ public final class WorldEditScreen extends Screen {
         } else {
             name = "";
             this.ruleset = ruleset;
-            preset = Drills.all().stream().filter(Drill::built).map(Drill::id).findFirst().orElse(null);
+            preset = Drills.listed().stream().filter(Drill::built).map(Drill::id).findFirst().orElse(null);
             settings = new JsonObject();
         }
     }
@@ -105,25 +108,37 @@ public final class WorldEditScreen extends Screen {
         }
 
         Drill drill = drill();
-        int y = 112;
-        form = drill != null && drill.built() ? new SettingsForm(drill.settings(), settings) : null;
+        viewBottom = height - 36;
+        form = drill != null && drill.built() ? new SettingsForm(drill.settings(), settings).onChange(() -> {
+            keepEdits();
+            rebuildWidgets();
+        }) : null;
+        int content = (form != null && !form.isEmpty() ? form.height() : 14) + 8 + 32;
+        maxScroll = Math.max(0, 112 + content - viewBottom);
+        scroll = Math.clamp(scroll, 0, maxScroll);
+        int y = 112 - scroll;
+        List<net.minecraft.client.gui.components.AbstractWidget> column = new java.util.ArrayList<>();
         if (form != null && !form.isEmpty()) {
-            form.layout(left, y, colW).forEach(this::addRenderableWidget);
+            column.addAll(form.layout(left, y, colW));
             y += form.height();
         } else {
             // "This drill has no settings" takes a line of its own
             y += 14;
         }
         advancedY = y + 8;
-        addRenderableWidget(new CButton(left + colW - 64, advancedY + 12, 64, 16,
-            Component.translatable(friendsAllowed ? "options.on" : "options.off"), b -> {
-                friendsAllowed = !friendsAllowed;
-                b.setMessage(Component.translatable(friendsAllowed ? "options.on" : "options.off"));
-                b.selected(friendsAllowed);
-            }).selected(friendsAllowed));
+        // Friends joining practice worlds is Invite Friends, M8: shown, greyed, not yet switchable
+        CButton friends = new CButton(left + colW - 64, advancedY + 12, 64, 16, Component.translatable("options.off"), b -> {});
+        friends.active = false;
+        friends.setTooltip(Tooltip.create(Component.translatable("crystal.soon.invite")));
+        column.add(friends);
+        for (var w : column) {
+            // Only what's fully inside the column's view is shown (and clickable)
+            w.visible = w.getY() >= VIEW_TOP && w.getY() + w.getHeight() <= viewBottom;
+            addRenderableWidget(w);
+        }
 
         // Preset grid: two columns of tiles; unbuilt drills are visible but greyed
-        List<Drill> drills = editing == null ? Drills.all() : drill != null ? List.of(drill) : List.of();
+        List<Drill> drills = editing == null ? Drills.listed() : drill != null ? List.of(drill) : List.of();
         int tileW = (colW - 4) / 2;
         for (int i = 0; i < drills.size(); i++) {
             Drill d = drills.get(i);
@@ -152,7 +167,7 @@ public final class WorldEditScreen extends Screen {
         Drill d = drill();
         if (editing == null && d != null && !d.allows(r)) {
             // Refill under Delve: the first drill this ruleset allows instead
-            preset = Drills.all().stream().filter(Drill::built).filter(x -> x.allows(r)).map(Drill::id).findFirst().orElse(null);
+            preset = Drills.listed().stream().filter(Drill::built).filter(x -> x.allows(r)).map(Drill::id).findFirst().orElse(null);
             settings = new JsonObject();
         }
         rebuildWidgets();
@@ -167,6 +182,17 @@ public final class WorldEditScreen extends Screen {
     }
 
     /** Widgets are rebuilt on every change; carry the half-typed values across. */
+    @Override
+    public boolean mouseScrolled(double mx, double my, double sx, double sy) {
+        if (maxScroll > 0 && mx >= left - 2 && mx <= left + colW + 8 && my >= VIEW_TOP && my <= viewBottom) {
+            keepEdits();
+            scroll = Math.clamp(scroll - (int) Math.round(sy * 14), 0, maxScroll);
+            rebuildWidgets();
+            return true;
+        }
+        return super.mouseScrolled(mx, my, sx, sy);
+    }
+
     private void keepEdits() {
         if (form != null) {
             settings = form.values();
@@ -238,16 +264,26 @@ public final class WorldEditScreen extends Screen {
         }
         label(g, "crystal.edit.ruleset", left, 62);
         label(g, "crystal.edit.settings", left, 100);
+        g.enableScissor(left - 2, VIEW_TOP, left + colW + 8, viewBottom);
         if (form == null || form.isEmpty()) {
-            g.drawString(font, Component.translatable("crystal.edit.settings.none"), left, 116, Style.TEXT_FAINT, false);
+            g.drawString(font, Component.translatable("crystal.edit.settings.none"), left, 116 - scroll, Style.TEXT_FAINT, false);
         } else {
             form.render(g);
         }
         label(g, "crystal.edit.advanced", left, advancedY);
-        g.drawString(font, Component.translatable("crystal.edit.friends"), left, advancedY + 16, Style.TEXT_DIM, false);
+        g.drawString(font, Component.translatable("crystal.edit.friends"), left, advancedY + 16, Style.TEXT_FAINT, false);
+        g.disableScissor();
+        if (maxScroll > 0) {
+            // A thin scrollbar: there's more below (or above)
+            int track = viewBottom - VIEW_TOP;
+            int bar = Math.max(12, track * track / (track + maxScroll));
+            int by = VIEW_TOP + (track - bar) * scroll / maxScroll;
+            g.fill(left + colW + 4, VIEW_TOP, left + colW + 6, viewBottom, Style.BORDER);
+            g.fill(left + colW + 4, by, left + colW + 6, by + bar, Style.TEXT_DIM);
+        }
         label(g, editing == null ? "crystal.edit.preset" : "crystal.edit.preset.fixed", rightX, 28);
         Drill d = drill();
-        int rows = (editing == null ? Drills.all().size() + 1 : 2) / 2;
+        int rows = (editing == null ? Drills.listed().size() + 1 : 2) / 2;
         int descY = 40 + rows * (TILE_H + 4) + 4;
         if (d != null) {
             for (var line : font.split(Component.translatable(d.key() + ".desc"), colW)) {
@@ -255,7 +291,7 @@ public final class WorldEditScreen extends Screen {
                 descY += 10;
             }
         }
-        if (Drills.all().stream().noneMatch(Drill::built)) {
+        if (Drills.listed().stream().noneMatch(Drill::built)) {
             g.drawString(font, Component.translatable("crystal.edit.nodrills"), rightX, descY + 4, Style.TEXT_FAINT, false);
         }
         Style.widgets(g, children(), mx, my, partialTick);

@@ -21,6 +21,8 @@ public final class SettingsForm {
 
     private final List<Setting<?>> schema;
     private final JsonObject values;
+    /** Called when a choice changes, so the screen can lay the form out again (settings shown only for one choice). */
+    private Runnable onChange = () -> {};
     private int x, y, w;
 
     public SettingsForm(List<Setting<?>> schema, JsonObject stored) {
@@ -39,8 +41,22 @@ public final class SettingsForm {
         return values.deepCopy();
     }
 
+    public SettingsForm onChange(Runnable r) {
+        this.onChange = r;
+        return this;
+    }
+
+    private List<Setting<?>> shown() {
+        return schema.stream().filter(s -> !(s instanceof Setting.Conditional<?> c) || c.shown(values)).toList();
+    }
+
+    /** The setting a row draws: a conditional one draws its inner setting. */
+    private static Setting<?> drawn(Setting<?> s) {
+        return s instanceof Setting.Conditional<?> c ? c.inner() : s;
+    }
+
     public int height() {
-        return schema.size() * ROW;
+        return shown().size() * ROW;
     }
 
     public boolean isEmpty() {
@@ -51,9 +67,9 @@ public final class SettingsForm {
     public List<AbstractWidget> layout(int x, int y, int w) {
         List<AbstractWidget> out = new ArrayList<>();
         int row = y;
-        for (Setting<?> s : schema) {
+        for (Setting<?> s : shown()) {
             int ry = row;
-            switch (s) {
+            switch (drawn(s)) {
                 case Setting.IntSetting i -> {
                     out.add(new CButton(x + w - 72, ry + 2, 16, 16, Component.literal("-"), b -> step(i, -i.step())));
                     out.add(new CButton(x + w - 16, ry + 2, 16, 16, Component.literal("+"), b -> step(i, i.step())));
@@ -70,7 +86,9 @@ public final class SettingsForm {
                     int next = (c.options().indexOf(c.read(values)) + 1) % c.options().size();
                     values.add(c.id(), c.toJson(c.options().get(next)));
                     btn.setMessage(choice(c, c.read(values)));
+                    onChange.run();
                 }));
+                case Setting.Conditional<?> c -> {}
             }
             row += ROW;
         }
@@ -96,9 +114,9 @@ public final class SettingsForm {
     public void render(GuiGraphics g) {
         Font font = Minecraft.getInstance().font;
         int row = y;
-        for (Setting<?> s : schema) {
+        for (Setting<?> s : shown()) {
             g.drawString(font, Component.translatable(s.label()), x, row + 6, Style.TEXT_DIM, false);
-            if (s instanceof Setting.IntSetting i) {
+            if (drawn(s) instanceof Setting.IntSetting i) {
                 String v = i.read(values) + (i.unit().isEmpty() ? "" : " " + i.unit());
                 // Centred between the - and + buttons
                 g.drawString(font, v, x + w - 36 - font.width(v) / 2, row + 6, Style.TEXT, false);

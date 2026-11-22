@@ -41,8 +41,6 @@ public final class AirDrill implements Drill {
     /** Hit-Crystal: one crystal hitting the airborne dummy a second scores 100 (Edo). */
     static final double TOP_AIR_CRYSTALS = 1.0;
     static final double CURVE = 0.75;
-    /** Changed ground goes back once the player is this far away (horizontally). */
-    static final double CLEAN_DISTANCE = 16.0;
     /** A hit that hasn't lifted the dummy within this many ticks didn't send it up. */
     static final int LIFT_TICKS = 6;
 
@@ -103,19 +101,9 @@ public final class AirDrill implements Drill {
         return (int) Math.round(Math.clamp(100.0 * speed, 0.0, 100.0));
     }
 
-    /** The flat world's block at {@code y}: matches PracticeWorlds.freeplayWorld (surface at the origin's y). */
+    /** The flat world's block at {@code y}: matches PracticeWorlds.freeplayWorld. */
     static BlockState flat(BlockPos origin, int y) {
-        int rel = y - origin.getY();
-        if (rel > 0) {
-            return Blocks.AIR.defaultBlockState();
-        } else if (rel == 0) {
-            return Blocks.MYCELIUM.defaultBlockState();
-        } else if (rel >= -3) {
-            return Blocks.DIRT.defaultBlockState();
-        } else if (rel >= -163) {
-            return Blocks.STONE.defaultBlockState();
-        }
-        return Blocks.BEDROCK.defaultBlockState();
+        return GroundCleaner.flat(origin, y);
     }
 
     private enum Air { IDLE, LIFTING, AIRBORNE }
@@ -131,8 +119,7 @@ public final class AirDrill implements Drill {
         private BlockPos origin = BlockPos.ZERO;
         private @Nullable Dummy dummy;
         /** Ground changed during the run, put back once the player is far enough away. */
-        private final Set<BlockPos> changed = new HashSet<>();
-        private boolean cleaning;
+        private final GroundCleaner ground = new GroundCleaner();
         /** Crystals broken this tick, judged once their blasts are done. */
         private final List<Pending> pending = new ArrayList<>();
         private Air air = Air.IDLE;
@@ -173,6 +160,7 @@ public final class AirDrill implements Drill {
         @Override
         public void setup(ServerLevel level, ServerPlayer player, BlockPos origin, java.util.@Nullable Map<Integer, net.minecraft.world.item.ItemStack> kit) {
             this.origin = origin;
+            ground.origin(origin);
             current = this;
             spawnDummy(level);
         }
@@ -199,7 +187,7 @@ public final class AirDrill implements Drill {
 
         @Override
         public void stop(ServerLevel level) {
-            cleanAll(level);
+            ground.cleanAll(level);
             if (dummy != null) {
                 dummy.despawn();
                 dummy = null;
@@ -211,9 +199,7 @@ public final class AirDrill implements Drill {
 
         @Override
         public void blockChanged(ServerLevel level, BlockPos pos, BlockState state) {
-            if (!cleaning && state != flat(origin, pos.getY())) {
-                changed.add(pos);
-            }
+            ground.blockChanged(pos, state);
         }
 
         @Override
@@ -272,7 +258,7 @@ public final class AirDrill implements Drill {
                 }
             }
             if (tick % 10 == 0) {
-                clean(level, player);
+                ground.clean(level, player.getX(), player.getZ());
             }
             boolean over = roundsMode ? count() >= rounds : tick >= durationTicks;
             if (over) {
@@ -312,47 +298,6 @@ public final class AirDrill implements Drill {
                 bestCombo = Math.max(bestCombo, tryCrystals);
             }
             air = Air.IDLE;
-        }
-
-        /** Ground the player has left 16 blocks behind goes back to the flat world, with whatever dropped there. */
-        private void clean(ServerLevel level, ServerPlayer player) {
-            double max = CLEAN_DISTANCE * CLEAN_DISTANCE;
-            List<BlockPos> back = new ArrayList<>();
-            for (Iterator<BlockPos> it = changed.iterator(); it.hasNext(); ) {
-                BlockPos p = it.next();
-                double dx = p.getX() + 0.5 - player.getX(), dz = p.getZ() + 0.5 - player.getZ();
-                if (dx * dx + dz * dz > max) {
-                    back.add(p);
-                    it.remove();
-                }
-            }
-            restore(level, back);
-        }
-
-        private void cleanAll(ServerLevel level) {
-            List<BlockPos> back = new ArrayList<>(changed);
-            changed.clear();
-            restore(level, back);
-        }
-
-        private void restore(ServerLevel level, List<BlockPos> back) {
-            if (back.isEmpty()) {
-                return;
-            }
-            cleaning = true;
-            try {
-                for (BlockPos p : back) {
-                    BlockState want = flat(origin, p.getY());
-                    if (level.getBlockState(p) != want) {
-                        level.setBlock(p, want, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
-                    }
-                    for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, new AABB(p).inflate(3.0))) {
-                        item.discard();
-                    }
-                }
-            } finally {
-                cleaning = false;
-            }
         }
 
         private int pops() {
@@ -432,7 +377,7 @@ public final class AirDrill implements Drill {
         }
 
         int changedForTest() {
-            return changed.size();
+            return ground.pending();
         }
 
         String airForTest() {

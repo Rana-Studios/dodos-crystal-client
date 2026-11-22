@@ -3,6 +3,7 @@
   "package": "dev.ranastudios.crystal.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "ai.LivingEntityHurtAccessor",
     "combat.EntityAccessor",
     "combat.GameModeMixin",
     "combat.MinecraftCombatMixin",

@@ -80,5 +80,9 @@ abstract class LivingEntityMixin {
         if (cir.getReturnValueZ() && DelveWorld.on(crystal$self().level())) {
             DelveCombat.popped(crystal$self());
         }
+        if (cir.getReturnValueZ() && !crystal$self().level().isClientSide()) {
+            // The AI Combat engine counts pops it could see (D-56); only a counter
+            dev.ranastudios.crystal.drills.ai.Pops.popped(crystal$self());
+        }
     }
 }

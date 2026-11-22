@@ -201,6 +201,26 @@ public final class DelveCombat {
         }
     }
 
+    /**
+     * What a Delve crystal set off at {@code origin} would do to {@code p}, after Delve's armour:
+     * the blast's damage, falloff and cover, as {@link #blast} deals it (the AI Combat bot judges
+     * a crystal with this before placing it, D-54).
+     */
+    public static float crystalEstimate(ServerLevel level, Vec3 origin, Player p) {
+        return crystalEstimate(level, origin, p, false);
+    }
+
+    /** {@code open}: as if nothing stood between the blast and the player. */
+    public static float crystalEstimate(ServerLevel level, Vec3 origin, Player p, boolean open) {
+        DelveRules.Crystal c = DelveRules.get().crystal;
+        double falloff = DelveMath.falloff(p.position().distanceTo(origin), c.full, c.range);
+        if (falloff <= 0.0) {
+            return 0.0f;
+        }
+        double cover = open ? 1.0 : exposure(level, origin, p);
+        return cover <= 0.0 ? 0.0f : afterArmour(p, (float) (c.damage * falloff * cover));
+    }
+
     /** Share of 45 points on the body with a clear line to the blast (live DelveCombat.exposure). */
     static double exposure(ServerLevel level, Vec3 origin, Player p) {
         AABB box = p.getBoundingBox();

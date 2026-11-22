@@ -59,9 +59,24 @@ public final class Dummy extends ServerPlayer {
     private int blastHits;
     /** Hits from a player's own hand (not a blast). */
     private int meleeHits;
+    /** Ticks from a pop to the next totem in the off-hand; 0 = at once (AI Combat: 5, D-54). */
+    private int retotemDelay;
+    /** When the next totem goes in, -1 = none waiting. */
+    private int retotemAt = -1;
+    private int popTick = -1;
+    /** Ticks the last re-totem took, -1 = none yet; for the self test. */
+    private int lastRetotemTicks = -1;
+
+    /** CCC's second bot (D-57): its own player, so two can fight; Minecraft's own skin and a name tag tell it apart. */
+    public static final UUID ID_B = UUID.nameUUIDFromBytes("crystal-dummy-b".getBytes(StandardCharsets.UTF_8));
+    public static final String NAME_B = "Bot B";
 
     private Dummy(ServerLevel level, Vec3 home, float yaw, int totems, boolean doubleBlast) {
-        super(level.getServer(), level, new GameProfile(ID, NAME), ClientInformation.createDefault());
+        this(level, home, yaw, totems, doubleBlast, new GameProfile(ID, NAME));
+    }
+
+    private Dummy(ServerLevel level, Vec3 home, float yaw, int totems, boolean doubleBlast, GameProfile profile) {
+        super(level.getServer(), level, profile, ClientInformation.createDefault());
         this.connection = new Silent(this);
         this.home = home;
         this.totemsLeft = totems < 0 ? -1 : Math.max(0, totems - 1);
@@ -80,9 +95,39 @@ public final class Dummy extends ServerPlayer {
         return spawn(level, home, yaw, totems, false);
     }
 
+    /**
+     * The AI Combat bot (D-55): the whole kit in its real inventory, like a player (armour, hotbar,
+     * inventory, off-hand). It uses up what it places and eats, and its totems never come back by
+     * themselves: the drill swaps and refills them as a player would.
+     */
+    public static Dummy fighter(ServerLevel level, Vec3 home, float yaw, Map<Integer, ItemStack> kit) {
+        return fighter(level, home, yaw, kit, false);
+    }
+
+    /** {@code second}: CCC's Bot B, a different player from the dummy. */
+    public static Dummy fighter(ServerLevel level, Vec3 home, float yaw, Map<Integer, ItemStack> kit, boolean second) {
+        Dummy d = second ? add(level, new Dummy(level, home, yaw, 0, false, new GameProfile(ID_B, NAME_B))) : spawn(level, home, yaw, 0, false);
+        d.manualTotems = true;
+        d.totemsLeft = 0;
+        KitStacks.apply(d, kit, false);
+        for (int s = 0; s < 9; s++) {
+            if (d.getInventory().getItem(s).is(net.minecraft.tags.ItemTags.SWORDS)) {
+                d.getInventory().setSelectedSlot(s);
+                break;
+            }
+        }
+        return d;
+    }
+
+    /** The AI Combat bot: totems are its own business (the drill's), nothing comes back by itself. */
+    private boolean manualTotems;
+
     /** {@code doubleBlast}: Blast Protection IV on the leggings and the boots, as the kit has it (D-Tap, D-53). */
     public static Dummy spawn(ServerLevel level, Vec3 home, float yaw, int totems, boolean doubleBlast) {
-        Dummy d = new Dummy(level, home, yaw, totems, doubleBlast);
+        return add(level, new Dummy(level, home, yaw, totems, doubleBlast));
+    }
+
+    private static Dummy add(ServerLevel level, Dummy d) {
         // The client needs the player info before the entity arrives, or it won't spawn it; unlisted = no tab entry
         var info = new ClientboundPlayerInfoUpdatePacket(EnumSet.of(ClientboundPlayerInfoUpdatePacket.Action.ADD_PLAYER), List.of(d));
         for (ServerPlayer p : level.getServer().getPlayerList().getPlayers()) {
@@ -145,6 +190,21 @@ public final class Dummy extends ServerPlayer {
         return pops;
     }
 
+    /** Totems still to come after the one in the off-hand; -1 = infinite. */
+    public int totemsLeft() {
+        return totemsLeft;
+    }
+
+    /** Dev only: how many totems are still to come. */
+    public void setTotemsLeft(int n) {
+        totemsLeft = n;
+    }
+
+    /** Ticks the last re-totem took, -1 = none yet. */
+    public int lastRetotemTicks() {
+        return lastRetotemTicks;
+    }
+
     /** Damage taken in this life (a pop counts what it had left). */
     public float damageTaken() {
         return damage;
@@ -162,14 +222,24 @@ public final class Dummy extends ServerPlayer {
 
     /** Each tick: looks at {@code target} and re-totems. */
     public void follow(@Nullable ServerPlayer target) {
+        follow(target == null ? null : target.getEyePosition(), 360.0f);
+    }
+
+    /**
+     * Each tick: turns its head toward {@code look} by at most {@code maxStep} degrees (the AI
+     * Combat bot turns like a person, not in a snap) and re-totems.
+     */
+    public void follow(@Nullable Vec3 look, float maxStep) {
         if (isDeadOrDying()) {
             return;
         }
-        if (target != null) {
-            Vec3 d = target.getEyePosition().subtract(getEyePosition());
+        if (look != null) {
+            Vec3 d = look.subtract(getEyePosition());
             double flat = Math.sqrt(d.x * d.x + d.z * d.z);
-            float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
-            float pitch = (float) -Math.toDegrees(Math.atan2(d.y, flat));
+            float wantYaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+            float wantPitch = (float) -Math.toDegrees(Math.atan2(d.y, flat));
+            float yaw = getYHeadRot() + Mth.clamp(Mth.wrapDegrees(wantYaw - getYHeadRot()), -maxStep, maxStep);
+            float pitch = getXRot() + Mth.clamp(wantPitch - getXRot(), -maxStep, maxStep);
             setYHeadRot(yaw);
             setXRot(pitch);
             // The body stays put: it only turns when the head would twist past a person's 75 degrees
@@ -179,7 +249,13 @@ public final class Dummy extends ServerPlayer {
             }
             setYBodyRot(getYRot());
         }
-        retotem();
+        if (!manualTotems && (retotemAt < 0 || tickCount >= retotemAt)) {
+            if (retotemAt >= 0 && getOffhandItem().isEmpty() && totemsLeft != 0) {
+                lastRetotemTicks = tickCount - popTick;
+            }
+            retotemAt = -1;
+            retotem();
+        }
         // Still means it never walks: knockback leaves it wherever it lands, like a player
         // standing still, however far; only Restart puts it back on its spot (D-49)
     }
@@ -216,9 +292,17 @@ public final class Dummy extends ServerPlayer {
         boolean popped = hadTotem && !getOffhandItem().is(Items.TOTEM_OF_UNDYING) && !isDeadOrDying();
         if (popped) {
             pops++;
-            // The next totem goes in at once: a second blow in the same tick (two crystals, a
-            // multi-hit blast) would otherwise find the off-hand empty and kill it
-            retotem();
+            if (manualTotems) {
+                // The AI Combat bot: the drill puts the next one in, a reaction time later (D-55)
+            } else if (retotemDelay > 0) {
+                // A fighter needs a moment, like a player: a blow before then finds the off-hand empty
+                popTick = tickCount;
+                retotemAt = tickCount + retotemDelay;
+            } else {
+                // The next totem goes in at once: a second blow in the same tick (two crystals, a
+                // multi-hit blast) would otherwise find the off-hand empty and kill it
+                retotem();
+            }
         }
         // A pop or a death took everything it had; otherwise what it lost
         float dealt = popped || isDeadOrDying() ? before : Math.max(0.0f, before - getHealth() - getAbsorptionAmount());

@@ -11,8 +11,9 @@ memory of a previous session.
 
 | File | Covers |
 |---|---|
-| `docs/DESIGN-v0_16.md` | everything: toggle, practice, kits, HUD, multiplayer, options, visuals, bundled mods, architecture, milestones |
+| `docs/DESIGN-v0_21.md` | everything: toggle, practice, kits, HUD, multiplayer, options, visuals, bundled mods, architecture, milestones |
 | `docs/DECISIONS.md` | resolved decisions with reasoning — check before re-opening anything |
+| `docs/ai-combat-fight-script.md` | how the AI Combat bot decides what to do (Edo's fight script, D-58); `python tools/ai_situations.py` lists every situation |
 
 Version suffixes are intentional. New versions are new files next to the old
 ones; never overwrite or rename an existing version.
@@ -27,6 +28,7 @@ that needs updating. Never let the docs and the conversation diverge silently.
 | `protocol/` | pure Java, no Minecraft: Bridge messages + JSON codec. Bundled into client and core |
 | `client/` | the Fabric mod. Packages per DESIGN §Tech architecture |
 | `core/` | CrystalCore, Paper plugin |
+| `recorder/` | temporary Fight Recorder (D-56): a separate client mod jar, never part of CC |
 
 Build: `./gradlew build` (Gradle wrapper; Loom 1.17 is the newest that runs on
 Java 21). Run: `./gradlew :client:runClient`. Self test with screenshots and the
@@ -48,7 +50,11 @@ lines). M7 stage 1 self test (Freeplay and its dummy, both rulesets):
 `./gradlew :client:runFreeplayTest` ("Crystal freeplay check" lines). M7 stage 2
 (Anchor Drill and Safe Anchor, a bot in both rulesets): `./gradlew :client:runAnchorTest`
 ("Crystal anchor check" lines). M7 stage 3 (Refill, D-Tap, Hit-Crystal, a bot in both
-rulesets): `./gradlew :client:runStage3Test` ("Crystal stage3 check" lines). The title
+rulesets): `./gradlew :client:runStage3Test` ("Crystal stage3 check" lines). M7 stage 4 (AI Combat v1, both rulesets):
+`./gradlew :client:runAiTest` ("Crystal ai check" lines). Fight Recorder (temporary, D-56): build with `./gradlew :recorder:build`
+(jar in `recorder/build/libs`, Edo copies it to `%APPDATA%\.minecraft\mods`); self test
+`./gradlew :client:runRecorderTest` ("Crystal recorder check" lines), on a real Paper server
+`python tools/mp_server_test.py --recorder`; numbers from fights: `python tools/analyze_recording.py <files or folder>`. The title
 screen with real mod jars (Essential, Barium, Mod Menu), run like a launcher:
 `./gradlew :client:prodTitleTest`, with the jars in `client/run-prod/extra-mods`.
 At the start of every milestone run `python tools/sync_delve_rules.py`

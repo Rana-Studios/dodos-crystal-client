@@ -236,6 +236,15 @@ public final class DrillManager {
         if (r == null || !(entity instanceof ServerPlayer p) || !(p.level() instanceof ServerLevel level)) {
             return;
         }
+        r.damageBlocked(afterArmour(level, p, source, amount));
+    }
+
+    /**
+     * What a blow does to {@code p} after difficulty, armour and enchantments, as vanilla works
+     * it out (without wearing the armour down).
+     */
+    public static float afterArmour(ServerLevel level, net.minecraft.world.entity.LivingEntity p,
+                                    net.minecraft.world.damagesource.DamageSource source, float amount) {
         float f = amount;
         if (source.scalesWithDifficulty()) {
             switch (level.getDifficulty()) {
@@ -255,7 +264,7 @@ public final class DrillManager {
                 f = net.minecraft.world.damagesource.CombatRules.getDamageAfterMagicAbsorb(f, protection);
             }
         }
-        r.damageBlocked(Math.max(0.0f, f));
+        return Math.max(0.0f, f);
     }
 
     /** The drill's player was protected from a Delve blow already worked out after Delve's armour. */
@@ -367,7 +376,7 @@ public final class DrillManager {
                     DrillClicks.stop();
                     lastScore = Math.clamp(run.score(), 0, 100);
                     state = PracticeSession.Phase.RESULTS;
-                    PracticeSession.post(new PracticeSession.Event.Finished(drill.id(), lastScore, run.results()));
+                    PracticeSession.post(new PracticeSession.Event.Finished(drill.id(), lastScore, run.results(), run.won(), run.headline()));
                     LOGGER.info("Crystal drill {}: finished, score {}", drill.id(), lastScore);
                     publish();
                 } else if (tick % HUD_INTERVAL == 0) {
