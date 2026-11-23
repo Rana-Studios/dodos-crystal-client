@@ -57,8 +57,15 @@ public final class ModSync {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Duration BUDGET = Duration.ofSeconds(120);
 
-    /** One pack entry, as modpack.json has it. */
-    public record PackMod(String id, String name, String job, String version, String file, String url, long size, String sha512) {}
+    /**
+     * One pack entry, as modpack.json has it. {@code version} is Modrinth's version name (what CC
+     * records); {@code modVersion} the jar's own, which version ranges are checked against. The rest
+     * come from the jar's fabric.mod.json (D-63): the ids it answers to, the libraries inside it,
+     * what it needs and what it refuses, and which of those do its job ("Replaced by").
+     */
+    public record PackMod(String id, String name, String job, String version, String file, String url, long size, String sha512,
+                          String modVersion, List<String> provides, List<String> nested,
+                          Map<String, List<String>> depends, Map<String, List<String>> breaks, List<String> sameJob) {}
 
     private record Pack(String minecraft, List<PackMod> mods) {}
 
@@ -74,9 +81,15 @@ public final class ModSync {
         /** The Mods screen has told the player once what turning off a performance mod does (D-62). */
         @SerializedName("warned_off")
         public boolean warnedOff;
+        /** Pack mods not downloaded because Fabric would refuse them, and why (D-63); checked every start. */
+        @SerializedName("blocked")
+        public Map<String, Blocked> blocked = new TreeMap<>();
     }
 
     public record Installed(String file, String version) {}
+
+    /** {@code kind}: a {@link ModClash.Kind} name; {@code mod}, {@code name}: the other mod. */
+    public record Blocked(String kind, String mod, String name) {}
 
     /** {@code old} goes and {@code next} (".crystal-next", ignored by Fabric) becomes {@code file}. */
     public record Pending(String old, String file, String version) {}
@@ -127,6 +140,9 @@ public final class ModSync {
                     if (s.pending == null) {
                         s.pending = new TreeMap<>();
                     }
+                    if (s.blocked == null) {
+                        s.blocked = new TreeMap<>();
+                    }
                     return s;
                 }
             } catch (IOException | RuntimeException e) {
@@ -157,6 +173,23 @@ public final class ModSync {
         return m;
     }
 
+    /** The mods in the game, for the clash check; one being switched off on the Mods screen is left out. */
+    public static List<ModClash.Mod> present() {
+        List<ModClash.Mod> out = new ArrayList<>();
+        for (ModContainer c : FabricLoader.getInstance().getAllMods()) {
+            ModContainer root = c;
+            while (root.getContainingMod().isPresent()) {
+                root = root.getContainingMod().get();
+            }
+            if (root.getOrigin().getKind() == ModOrigin.Kind.PATH
+                && root.getOrigin().getPaths().stream().anyMatch(f -> ModToggles.turningOff(f.getFileName().toString()))) {
+                continue;
+            }
+            out.add(ModClash.of(c));
+        }
+        return out;
+    }
+
     /** True if the mods folder changed (the game restarts). Never throws. */
     public static boolean run() {
         if (FabricLoader.getInstance().isDevelopmentEnvironment() && !Boolean.getBoolean("crystal.modSync")) {
@@ -176,6 +209,7 @@ public final class ModSync {
         State state = loadState();
         Map<String, ModContainer> loaded = loaded();
         List<PackMod> get = new ArrayList<>();
+        List<PackMod> fresh = new ArrayList<>();
         Map<String, Path> replacing = new HashMap<>();
         boolean stateChanged = false;
         boolean changed = false;
@@ -221,7 +255,9 @@ public final class ModSync {
             Installed inst = state.installed.get(m.id());
             if (inst != null) {
                 Path f = mods.resolve(inst.file());
-                if (!Files.isRegularFile(f)) {
+                if (!Files.isRegularFile(f) && ModToggles.turningOn(inst.file() + ModToggles.DISABLED)) {
+                    continue; // waits to go on after a mod it can't run with is renamed (D-63)
+                } else if (!Files.isRegularFile(f)) {
                     // Deleted or renamed by the player: off, never downloaded again
                     state.off.add(m.id());
                     stateChanged = true;
@@ -241,13 +277,21 @@ public final class ModSync {
             if (loaded.containsKey(m.id())) {
                 continue; // the player's own copy
             }
-            if (m.id().equals("sodium") && loaded.containsKey("optifabric")) {
-                continue; // OptiFine and Sodium can't run together
-            }
             if (Files.exists(mods.resolve(m.file()))) {
                 continue; // a file of that name that Fabric didn't load: not ours to touch
             }
-            get.add(m);
+            fresh.add(m);
+        }
+        // Fabric refuses to start the game if a mod clashes with another or misses what it needs,
+        // before CC runs: those aren't downloaded, and the Mods screen says why (D-63)
+        Map<String, Blocked> blocked = new TreeMap<>();
+        ModClash.refused(fresh, pack, present()).forEach((id, why) -> blocked.put(id, new Blocked(why.kind().name(), why.id(), why.name())));
+        fresh.removeIf(m -> blocked.containsKey(m.id()));
+        get.addAll(fresh);
+        if (!blocked.equals(state.blocked)) {
+            blocked.forEach((id, b) -> LOGGER.info("Crystal: not adding {}: {} {}", id, b.kind(), b.name()));
+            state.blocked = blocked;
+            stateChanged = true;
         }
         // CC's files for mods no longer in the pack go
         List<Path> remove = new ArrayList<>();
@@ -354,7 +398,7 @@ public final class ModSync {
     private static void fetch(HttpClient http, PackMod m, Path part) throws IOException, InterruptedException {
         HttpRequest req = HttpRequest.newBuilder(URI.create(m.url()))
             .timeout(Duration.ofSeconds(60))
-            .header("User-Agent", "CrystalClient/" + version() + " (mod pack setup)")
+            .header("User-Agent", "DodosCrystalClient/" + version() + " (mod pack setup)")
             .build();
         HttpResponse<Path> res = http.send(req, HttpResponse.BodyHandlers.ofFile(part));
         if (res.statusCode() != 200) {
@@ -369,8 +413,10 @@ public final class ModSync {
      * The Mods screen turning on a pack mod whose file is gone (D-62): downloaded now, not at the
      * next start, because Fabric refuses to start a mod that needs it before CC could download it.
      * Blocking: call off the render thread. True if the file is in mods/ (recorded, no longer off).
+     * {@code later}: it replaces a mod that is still running, so it arrives as {@code .disabled} and
+     * goes on after that mod's rename (D-63).
      */
-    public static boolean downloadNow(String id) {
+    public static boolean downloadNow(String id, boolean later) {
         PackMod m = pack().stream().filter(p -> p.id().equals(id)).findFirst().orElse(null);
         if (m == null) {
             return false;
@@ -381,7 +427,10 @@ public final class ModSync {
             Files.createDirectories(mods);
             HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).followRedirects(HttpClient.Redirect.NORMAL).build();
             fetch(http, m, part);
-            Files.move(part, mods.resolve(m.file()), StandardCopyOption.REPLACE_EXISTING);
+            Files.move(part, mods.resolve(later ? m.file() + ModToggles.DISABLED : m.file()), StandardCopyOption.REPLACE_EXISTING);
+            if (later) {
+                ModToggles.turnOn(m.file() + ModToggles.DISABLED, null, true);
+            }
             synchronized (ModSync.class) {
                 State s = loadState();
                 s.installed.put(m.id(), new Installed(m.file(), m.version()));

@@ -3,7 +3,7 @@ plugins {
 }
 
 base {
-    archivesName = 'crystal-client'
+    archivesName = 'dodos-crystal-client'
 }
 
 repositories {

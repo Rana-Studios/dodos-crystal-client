@@ -1,4 +1,4 @@
-# Crystal Client
+# Dodo's Crystal Client
 
 Fabric client for crystal PvP (MC 1.21.11, Java 21, Mojang mappings) plus
 CrystalCore, a Paper plugin. Looks like vanilla until crystal mode is on.
@@ -11,7 +11,7 @@ memory of a previous session.
 
 | File | Covers |
 |---|---|
-| `docs/DESIGN-v0_23.md` | everything: toggle, practice, kits, HUD, multiplayer, options, visuals, bundled mods, architecture, milestones |
+| `docs/DESIGN-v0_27.md` | everything: toggle, practice, kits, HUD, multiplayer, options, visuals, bundled mods, architecture, milestones |
 | `docs/DECISIONS.md` | resolved decisions with reasoning — check before re-opening anything |
 | `docs/ai-combat-fight-script.md` | how the AI Combat bot decides what to do (Edo's fight script, D-58); `python tools/ai_situations.py` lists every situation |
 
@@ -51,11 +51,12 @@ lines). M7 stage 1 self test (Freeplay and its dummy, both rulesets):
 ("Crystal anchor check" lines). M7 stage 3 (Refill, D-Tap, Hit-Crystal, a bot in both
 rulesets): `./gradlew :client:runStage3Test` ("Crystal stage3 check" lines). M7 stage 4 (AI Combat v1, both rulesets):
 `./gradlew :client:runAiTest` ("Crystal ai check" lines). M8 stage 1 (Custom worlds against a real Paper server: EULA, boot, join, CrystalCore,
-SimpleWarps, stop, crash clean-up): `./gradlew :client:runCustomTest` ("Crystal custom check" lines). M9 stage 1 (the optimization pack on a first launch, run like a launcher, six launches of
-`client/run-setup/`): `python -I tools/setup_test.py` ("Crystal setup check" lines); re-pin the pack with
-`python -I tools/pin_modpack.py`. M9 stage 2 (the Mods screen in the same launcher-like run,
-five games of `client/run-mods/`, three of them started by Restart now): `python -I tools/mods_test.py`
-("Crystal mods check" lines). The title
+SimpleWarps, stop, crash clean-up): `./gradlew :client:runCustomTest` ("Crystal custom check" lines). M9 stage 1 (the optimization pack on a first launch, run like a launcher, nine launches of
+`client/run-setup/`): `python -I tools/setup_test.py` ("Crystal setup check" lines); refresh the pack's saved rules with
+`python -I tools/pin_modpack.py` (`--update` moves the pins to the newest versions). M9 stage 2 (the Mods screen in the same launcher-like run,
+seven games of `client/run-mods/`, five of them started by Restart now): `python -I tools/mods_test.py`
+("Crystal mods check" lines). The title logo and the Pebble icons: `python -I tools/make_title_art.py` (previews in
+`build/title-art/`). The title
 screen with real mod jars (Essential, Barium, Mod Menu), run like a launcher:
 `./gradlew :client:prodTitleTest`, with the jars in `client/run-prod/extra-mods`.
 At the start of every milestone run `python tools/sync_delve_rules.py`

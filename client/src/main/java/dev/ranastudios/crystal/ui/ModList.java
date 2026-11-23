@@ -3,6 +3,7 @@ package dev.ranastudios.crystal.ui;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import dev.ranastudios.crystal.boot.ModClash;
 import dev.ranastudios.crystal.boot.ModSync;
 import dev.ranastudios.crystal.boot.ModToggles;
 import net.fabricmc.loader.api.FabricLoader;
@@ -12,6 +13,7 @@ import net.fabricmc.loader.api.metadata.ModMetadata;
 import net.fabricmc.loader.api.metadata.ModOrigin;
 import org.jspecify.annotations.Nullable;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -32,16 +34,20 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
+import java.util.zip.ZipInputStream;
 
 /**
  * What the Mods screen lists (M9 stage 2, D-62): every mod in {@code mods/}, on ({@code .jar}) or
  * off ({@code .jar.disabled}), the mods the game loaded from elsewhere (the launcher), and pack mods
  * with no file at all. Sorted into Performance (the optimization pack), Your mods and Libraries.
+ * Stage 3 (D-63): each mod also carries what Fabric checks (versions, what it needs and refuses),
+ * so a mod that can't be on says why, and switching one on finds what it can't run with.
  */
 public final class ModList {
     public enum Section { PERFORMANCE, YOURS, LIBRARIES }
 
-    public enum Lock { NONE, CRYSTAL, FABRIC_API, LAUNCHER }
+    /** BLOCKED: off, and nothing on this screen can fix why (an old version, a mod that isn't there). */
+    public enum Lock { NONE, CRYSTAL, FABRIC_API, LAUNCHER, BLOCKED }
 
     public enum Badge { NONE, BUNDLED, OWN }
 
@@ -62,6 +68,12 @@ public final class ModList {
         public boolean pack;
         public Set<String> provides = new HashSet<>();
         public Set<String> depends = new HashSet<>();
+        /** For the clash check: itself, then the libraries inside its jar. */
+        public List<ModClash.Mod> parts = List.of();
+        /** Pack mods: the mods that do its job ("Replaced by"). */
+        public List<String> sameJob = List.of();
+        /** An off mod: why Fabric would refuse it next to the mods that will be on, or null. */
+        public ModClash.@Nullable Reason clash;
         /** Where its icon is: a loaded mod's container, or a jar to read it from. */
         @Nullable ModContainer container;
         @Nullable Path jar;
@@ -78,7 +90,8 @@ public final class ModList {
     }
 
     private record Meta(String id, String name, String version, String description, Set<String> provides, Set<String> depends,
-                        boolean library, @Nullable String icon) {}
+                        boolean library, @Nullable String icon, Map<String, List<String>> dependsOn, Map<String, List<String>> breaks,
+                        List<String> nested) {}
 
     private record Key(long modified, long size) {}
 
@@ -99,16 +112,10 @@ public final class ModList {
         Map<String, Mod> byFile = new HashMap<>();
         Set<String> ids = new HashSet<>();
 
-        // The loaded mods, with the ids of the libraries they carry inside (jar-in-jar)
-        Map<ModContainer, Set<String>> nested = new HashMap<>();
+        // The loaded mods, with the libraries they carry inside (jar-in-jar)
+        Map<ModContainer, List<ModContainer>> nested = new HashMap<>();
         for (ModContainer c : FabricLoader.getInstance().getAllMods()) {
-            ModContainer root = c;
-            while (root.getContainingMod().isPresent()) {
-                root = root.getContainingMod().get();
-            }
-            Set<String> set = nested.computeIfAbsent(root, k -> new HashSet<>());
-            set.add(c.getMetadata().getId());
-            set.addAll(c.getMetadata().getProvides());
+            nested.computeIfAbsent(root(c), k -> new ArrayList<>()).add(c);
         }
         for (ModContainer c : nested.keySet()) {
             ModMetadata md = c.getMetadata();
@@ -124,7 +131,16 @@ public final class ModList {
             m.on = true;
             m.container = c;
             m.iconPath = md.getIconPath(64).orElse(null);
-            m.provides.addAll(nested.get(c));
+            List<ModClash.Mod> parts = new ArrayList<>();
+            parts.add(ModClash.of(c));
+            for (ModContainer n : nested.get(c)) {
+                m.provides.add(n.getMetadata().getId());
+                m.provides.addAll(n.getMetadata().getProvides());
+                if (n != c) {
+                    parts.add(ModClash.of(n));
+                }
+            }
+            m.parts = parts;
             for (ModDependency d : md.getDependencies()) {
                 if (d.getKind() == ModDependency.Kind.DEPENDS) {
                     m.depends.add(d.getModId());
@@ -164,12 +180,21 @@ public final class ModList {
                 m.version = meta.version();
                 m.description = meta.description();
                 m.file = name;
-                m.on = lower.endsWith(".jar");
+                m.on = lower.endsWith(".jar") || ModToggles.turningOn(name);
                 m.jar = f;
                 m.iconPath = meta.icon();
                 m.provides.add(meta.id());
                 m.provides.addAll(meta.provides());
                 m.depends.addAll(meta.depends());
+                List<ModClash.Mod> parts = new ArrayList<>();
+                parts.add(new ModClash.Mod(m.id, m.name, m.version, new HashSet<>(m.provides), ModClash.rules(meta.dependsOn()),
+                    ModClash.rules(meta.breaks())));
+                for (String n : meta.nested()) {
+                    // Version unknown: Fabric may run a newer copy from another jar
+                    parts.add(new ModClash.Mod(n, m.name, null, Set.of(n), List.of(), List.of()));
+                    m.provides.add(n);
+                }
+                m.parts = parts;
                 place(m, meta.library(), pack, state);
                 out.add(m);
                 ids.add(m.id);
@@ -189,19 +214,113 @@ public final class ModList {
             m.version = p.version();
             m.description = p.job();
             m.on = !state.off.contains(p.id());
-            m.provides.add(p.id());
+            m.parts = ModClash.of(p);
+            m.parts.forEach(x -> m.provides.addAll(x.answersTo()));
             place(m, false, pack, state);
             out.add(m);
         }
 
+        clashes(out, pack);
         out.sort(Comparator.comparing((Mod m) -> m.lock != Lock.CRYSTAL).thenComparing(m -> m.name.toLowerCase(Locale.ROOT)));
         return out;
+    }
+
+    private static ModContainer root(ModContainer c) {
+        while (c.getContainingMod().isPresent()) {
+            c = c.getContainingMod().get();
+        }
+        return c;
+    }
+
+    /** Minecraft, Java, Fabric Loader and what comes with it: in the game, never on the list. */
+    private static List<ModClash.Mod> base() {
+        List<ModClash.Mod> out = new ArrayList<>();
+        for (ModContainer c : FabricLoader.getInstance().getAllMods()) {
+            ModMetadata r = root(c).getMetadata();
+            if (HIDDEN.contains(r.getId()) || "builtin".equals(r.getType())) {
+                out.add(ModClash.of(c));
+            }
+        }
+        return out;
+    }
+
+    private static boolean waiting(Mod m) {
+        return m.pack && m.file == null && !m.loaded;
+    }
+
+    /**
+     * Why each off mod can't be on (D-63). Pack mods not downloaded yet go through ModSync's own
+     * check, so the screen shows what the next start will do: one Fabric would refuse is off and
+     * says why. Mods turned off by choice only show a clash or an old version, not "Needs X" for
+     * a mod that's off too.
+     */
+    private static void clashes(List<Mod> all, Map<String, ModSync.PackMod> pack) {
+        List<ModClash.Mod> on = new ArrayList<>(base());
+        for (Mod m : all) {
+            if (m.on && !waiting(m)) {
+                on.addAll(m.parts);
+            }
+        }
+        List<ModSync.PackMod> adding = all.stream().filter(m -> m.on && waiting(m)).map(m -> pack.get(m.id)).toList();
+        Map<String, ModClash.Reason> refused = ModClash.refused(adding, List.copyOf(pack.values()), on);
+        for (Mod m : all) {
+            ModClash.Reason why = refused.get(m.id);
+            if (why != null && waiting(m)) {
+                m.on = false;
+                m.clash = why;
+            }
+        }
+        for (Mod m : all) {
+            if (m.on && waiting(m)) {
+                on.addAll(m.parts);
+            }
+        }
+        for (Mod m : all) {
+            if (!m.on && m.clash == null && !m.parts.isEmpty() && m.toggleable()) {
+                ModClash.Reason why = ModClash.check(m.parts.get(0), carried(m), on, m.sameJob);
+                m.clash = why != null && why.kind() != ModClash.Kind.MISSING ? why : null;
+            }
+            if (m.clash != null && m.toggleable() && !fixable(all, m.clash)) {
+                m.lock = Lock.BLOCKED;
+            }
+        }
+    }
+
+    private static Set<String> carried(Mod m) {
+        Set<String> out = new HashSet<>();
+        for (int i = 1; i < m.parts.size(); i++) {
+            out.add(m.parts.get(i).id());
+        }
+        return out;
+    }
+
+    /** The listed mod {@code id} belongs to (itself or a library in its jar), or null. */
+    public static @Nullable Mod owner(List<Mod> all, String id) {
+        for (Mod m : all) {
+            if (m.parts.stream().anyMatch(p -> p.id().equals(id))) {
+                return m;
+            }
+        }
+        return null;
+    }
+
+    /** Switching it on here can deal with that: the other mod can be switched off, or the one it needs on. */
+    private static boolean fixable(List<Mod> all, ModClash.Reason why) {
+        return switch (why.kind()) {
+            case NEWER -> false;
+            case MISSING -> all.stream().anyMatch(x -> x.toggleable() && x.provides.contains(why.id()));
+            case REPLACED, CLASH -> {
+                Mod o = owner(all, why.id());
+                yield o != null && o.toggleable();
+            }
+        };
     }
 
     private static void place(Mod m, boolean library, Map<String, ModSync.PackMod> pack, ModSync.State state) {
         ModSync.PackMod p = pack.get(m.id);
         m.pack = p != null;
         if (p != null) {
+            m.sameJob = p.sameJob() == null ? List.of() : p.sameJob();
             m.description = p.job(); // CC's own words for what it does here
             ModSync.Installed inst = state.installed.get(m.id);
             boolean ours = m.file == null ? !m.loaded : inst != null && inst.file().equals(stripDisabled(m.file));
@@ -269,19 +388,88 @@ public final class ModList {
             try (ZipFile zip = new ZipFile(jar.toFile())) {
                 ZipEntry e = zip.getEntry("fabric.mod.json");
                 if (e != null) {
+                    JsonObject o;
                     try (InputStream in = zip.getInputStream(e)) {
-                        meta = parse(JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject());
+                        o = JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
                     }
+                    meta = parse(o, nested(zip, o));
                 }
             }
-            META_CACHE.put(jar, Map.entry(key, meta == null ? new Meta("", "", "", "", Set.of(), Set.of(), false, null) : meta));
+            META_CACHE.put(jar, Map.entry(key, meta == null
+                ? new Meta("", "", "", "", Set.of(), Set.of(), false, null, Map.of(), Map.of(), List.of()) : meta));
             return meta;
         } catch (IOException | RuntimeException e) {
             return null;
         }
     }
 
-    private static Meta parse(JsonObject o) {
+    /** The ids of the mods inside a jar ("jars": jar-in-jar), and theirs in turn. */
+    private static List<String> nested(ZipFile zip, JsonObject o) {
+        List<String> out = new ArrayList<>();
+        try {
+            if (o.has("jars")) {
+                for (JsonElement j : o.getAsJsonArray("jars")) {
+                    ZipEntry inner = zip.getEntry(j.getAsJsonObject().get("file").getAsString());
+                    if (inner != null) {
+                        try (ZipInputStream in = new ZipInputStream(zip.getInputStream(inner))) {
+                            nestedIds(in, out, 0);
+                        }
+                    }
+                }
+            }
+        } catch (IOException | RuntimeException ignored) {
+            // A jar Fabric couldn't read either
+        }
+        return out;
+    }
+
+    private static void nestedIds(ZipInputStream in, List<String> out, int depth) throws IOException {
+        Map<String, byte[]> jars = new HashMap<>();
+        JsonObject fmj = null;
+        for (ZipEntry e; (e = in.getNextEntry()) != null; ) {
+            if (e.getName().equals("fabric.mod.json")) {
+                fmj = JsonParser.parseString(new String(in.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject();
+            } else if (depth < 3 && e.getName().endsWith(".jar")) {
+                jars.put(e.getName(), in.readAllBytes());
+            }
+        }
+        if (fmj == null || !fmj.has("id")) {
+            return;
+        }
+        out.add(fmj.get("id").getAsString());
+        if (fmj.has("provides") && fmj.get("provides").isJsonArray()) {
+            fmj.getAsJsonArray("provides").forEach(v -> out.add(v.getAsString()));
+        }
+        if (fmj.has("jars")) {
+            for (JsonElement j : fmj.getAsJsonArray("jars")) {
+                byte[] b = jars.get(j.getAsJsonObject().get("file").getAsString());
+                if (b != null) {
+                    try (ZipInputStream z = new ZipInputStream(new ByteArrayInputStream(b))) {
+                        nestedIds(z, out, depth + 1);
+                    }
+                }
+            }
+        }
+    }
+
+    /** {@code "id": "range"} or {@code "id": ["range", ...]}. */
+    private static Map<String, List<String>> ranges(JsonObject o, String key) {
+        Map<String, List<String>> out = new HashMap<>();
+        if (o.has(key) && o.get(key).isJsonObject()) {
+            for (var e : o.getAsJsonObject(key).entrySet()) {
+                List<String> l = new ArrayList<>();
+                if (e.getValue().isJsonArray()) {
+                    e.getValue().getAsJsonArray().forEach(v -> l.add(v.getAsString()));
+                } else {
+                    l.add(e.getValue().getAsString());
+                }
+                out.put(e.getKey(), l);
+            }
+        }
+        return out;
+    }
+
+    private static Meta parse(JsonObject o, List<String> nested) {
         String id = o.get("id").getAsString();
         String name = o.has("name") ? o.get("name").getAsString() : id;
         String version = o.has("version") ? o.get("version").getAsString() : "";
@@ -322,7 +510,7 @@ public final class ModList {
                 }
             }
         }
-        return new Meta(id, name, version, desc, provides, depends, library, icon);
+        return new Meta(id, name, version, desc, provides, depends, library, icon, ranges(o, "depends"), ranges(o, "breaks"), nested);
     }
 
     /** The icon's PNG bytes, or null. */
@@ -391,6 +579,54 @@ public final class ModList {
         }
         going.remove(target);
         return List.copyOf(going);
+    }
+
+    /**
+     * What turning {@code target} on (with {@code coming}, the mods it needs) clashes with (D-63):
+     * the mods to switch off (with the ones that need them), or why it can't be done here.
+     */
+    public record Clash(List<Mod> against, List<Mod> turnOff, ModClash.@Nullable Reason stop) {}
+
+    public static Clash clash(List<Mod> all, Mod target, List<Mod> coming) {
+        List<Mod> joining = new ArrayList<>(coming);
+        joining.add(0, target);
+        Set<Mod> off = new LinkedHashSet<>();
+        List<Mod> against = new ArrayList<>();
+        List<ModClash.Mod> base = base();
+        boolean again = true;
+        while (again) {
+            again = false;
+            for (Mod j : joining) {
+                if (j.parts.isEmpty()) {
+                    continue;
+                }
+                List<ModClash.Mod> others = new ArrayList<>(base);
+                for (Mod m : all) {
+                    if (m != j && !off.contains(m) && (joining.contains(m) || m.on)) {
+                        others.addAll(m.parts);
+                    }
+                }
+                ModClash.Reason why = ModClash.check(j.parts.get(0), carried(j), others, j.sameJob);
+                if (why == null) {
+                    continue;
+                }
+                Mod o = why.kind() == ModClash.Kind.REPLACED || why.kind() == ModClash.Kind.CLASH ? owner(all, why.id()) : null;
+                if (o == null || !o.toggleable() || joining.contains(o)) {
+                    return new Clash(List.of(), List.of(), why);
+                }
+                against.add(o);
+                off.add(o);
+                for (Mod d : dependents(all, o)) {
+                    if (joining.contains(d)) {
+                        return new Clash(List.of(), List.of(), why);
+                    }
+                    off.add(d);
+                }
+                again = true;
+                break;
+            }
+        }
+        return new Clash(against, List.copyOf(off), null);
     }
 
     /** What turning {@code target} on needs. */

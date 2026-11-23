@@ -62,6 +62,11 @@ public final class ConfirmDialog extends Screen {
     }
 
     /** Dev self tests only: press the confirm button. */
+    /** Dev self test only: the dialog's text. */
+    public String testBody() {
+        return body.getString();
+    }
+
     public void testConfirm() {
         onConfirm.run();
     }

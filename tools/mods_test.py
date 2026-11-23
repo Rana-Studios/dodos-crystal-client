@@ -9,7 +9,10 @@ outside Gradle, so this script follows client/run-mods/mods-test.log:
                      phase 2 (started by the helper) turns them back on and presses Restart now,
                      phase 3 turns Krypton off, presses Done and quits.
   launch B (Gradle): phase 4 finds Krypton renamed at exit, deletes its file, turns it back on
-                     (the screen downloads it at once) and presses Restart now; phase 5 finds both loaded.
+                     (the screen downloads it at once) and presses Restart now; phase 5 finds both loaded,
+                     then (stage 3, D-63) switches on a VulkanMod stand-in, which asks to turn Sodium off,
+                     and presses Restart now; phase 6 switches Sodium back on (VulkanMod off), Restart now;
+                     phase 7 finds Sodium back.
 
 "Crystal mods check" lines. Run:  python -I tools/mods_test.py
 """
@@ -82,7 +85,7 @@ def main():
     time.sleep(8)  # the helper renames once the game is gone
     gradle("B")
     check("launch B: phase 4 ran and pressed Restart now", "phase 4 done" in log())
-    check("phase 5 started on its own", wait_for("END", 300))
+    check("phases 5 to 7 started on their own", wait_for("END", 600))
     time.sleep(3)
     tmp = RUN / ".crystal" / "tmp"
     left = sorted(p.name for p in tmp.glob("*")) if tmp.exists() else []

@@ -32,7 +32,7 @@ DIR = ROOT / "build/paper-test"
 VERSION = "1.21.11"
 PORT = 25599
 PLAYER = "CrystalTest"
-AGENT = "crystal-client-kit-test"
+AGENT = "dodos-crystal-client-kit-test"
 
 
 def gradle(*args, log=None):

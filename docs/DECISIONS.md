@@ -486,3 +486,43 @@ The self test found a hole in the first version: a pack mod whose file was gone 
 
 Not built: the "Replaced by X" and "Incompatible" badges from the design, which need the capability map that stage 1 didn't build either.
 
+## D-63 — M9 stage 3: Fabric's own clash check, and badges that say why (Nov 22, 2026)
+
+**First, a stage 1 hole:** the pack was downloaded with one special case (no Sodium next to OptiFabric) and nothing else checked. Reading the pack mods' own rules showed two ways it could leave a game that never starts: Lithium refuses OptiFabric but was still downloaded next to it; Sodium refuses Fabric API before 0.140.0 but was downloaded next to an older one. Fabric checks these before any mod runs, so once CC had put such a file in `mods/`, every launch stopped at Fabric's error window and CC never got the chance to fix it.
+
+**Decision:**
+- CC checks what Fabric checks, with Fabric's own version parser (`boot/ModClash`): a mod's "breaks" against what's there, what's there "breaks" against it, and its "depends" in the versions they accept. The pin tool saves each pack mod's rules in `modpack.json`, plus "same job" mods (for Sodium: VulkanMod, Embeddium, Canvas, OptiFabric; the tool fails if Sodium stops refusing one of them).
+- A pack mod that would be refused isn't downloaded; the reason is kept and checked again every start. One that needs a refused mod is held back too.
+- The Mods screen badges an off mod with the reason: **Replaced by X** (X does its job), **Doesn't work with X** (other clashes), **Needs a newer X** (X too old), **Needs X**. Switching on a mod that clashes **asks**: "VulkanMod can't run with Sodium. Turn Sodium off?" and switches both. Locked, with the reason, when the screen can't fix it.
+- When the mod going off is still running, the one going on waits as `.jar.disabled` behind it in the exit helper's renames, which run in order and stop at the first failure (here and at the next start's leftovers): a game killed between the two renames would otherwise have both on.
+
+**Why:** Edo, asked for the badge wording ("Replaced by VulkanMod", "Doesn't work with OptiFabric", "Needs a newer Iris"): "ok"; asked whether switching on a clashing mod should ask, refuse or just switch: "ask". The planned "capability map" (render-engine, entity-culling) isn't needed: the mods' own "breaks" lists already say which mods can't run together, and are kept up to date by their authors; CC only adds which of those do the same job, for the wording.
+
+**Limit:** a clashing mod the player drops into `mods/` after CC installed a pack mod still stops Fabric before CC runs. Fabric's error names both mods.
+
+## D-64 — Renamed Dodo's Crystal Client (Nov 23, 2026)
+
+**Decision:** The client is called **Dodo's Crystal Client** everywhere a player or server owner reads its name: its entry in the Mods screen and Mod Menu, the first-launch setup window, the Mods screen's tooltips, the comments in Custom world files, CrystalCore's description, config comments and log lines, and the name sent with downloads from Modrinth and Paper. The jar is `dodos-crystal-client-<version>.jar`; the GitHub repository is `Rana-Studios/dodos-crystal-client`.
+
+What stays: the short form **CC** (option tooltips, the servers list tag), **crystal mode**, **Crystal Options** and **CrystalCore** (they name features, not the brand), and, behind the scenes, the mod id `crystal`, the `.crystal/` folder and the code's package names, so nobody's saved settings move.
+
+**Why:** Edo: "id like to rename it Dodo's Crystal Client because crystal clients already exist" (a "Crystal Client" modpack is on Modrinth). Asked about the details: "keep cc", "yes" to the jar name, "agree" to keeping the feature names, and he renamed the repository himself.
+
+**Note:** a game folder holding both the old `crystal-client-*.jar` and the new jar has two copies of mod `crystal`, which Fabric refuses. Nobody outside development has the old jar yet; a release that replaces it must remove the old file.
+
+## D-65 — Published on Modrinth; M9 polish part 1: logo, version splash, Pebble icons (Nov 23, 2026)
+
+**Decision:**
+- **Modrinth** is where players get CC. Its content rules don't forbid a mod that downloads other mods on first launch, but the project description must say clearly that it does (rule 2.1, content disclosures) and the pack mods go in the version's Dependencies section (rule 5.6). The Modrinth page is written when the first version is published.
+- **Crystal mode's title screen:** "Dodo's Crystal Client" in place of MINECRAFT / JAVA EDITION, in **Anton** (the free, Open Font License look-alike of Impact), CC's purple with a darker outline and a soft shadow, drawn from a 2048 px picture so it stays smooth; the splash shows the version, **"v0.1.0"**. Both fade with the crystal mode switch; with crystal mode off the title screen is Minecraft's.
+- **Icons, pixel art:** the crystal button and the client's icon (Mods screen, Mod Menu, Modrinth) show the **Pebble**, CC's first custom crystal model: a frosted rounded cube on its corner with a bright sphere inside. The icon is centred on its tile.
+- All three are drawn by `tools/make_title_art.py`, so they can be redrawn.
+
+**Why:** Edo: "id say modrinth"; for polish, "change the logo for the CC button, the settings icon and in crystal mode, replace MINECRAFT with Dodo's Crystal Client and the version as the yellow mots". He asked for Impact; Impact belongs to Monotype and comes with Windows for use on one's own PC, so a public logo drawn with it isn't clearly allowed, and Anton was proposed instead: "sure". One line, written as is ("Dodo's Crystal Client"), "v" before the version, the same Pebble for both icons, "keep pixel art". The old icon "is offset".
+
+## D-66 — The title logo is pixel art (Nov 23, 2026)
+
+**Decision:** the "Dodo's Crystal Client" logo (D-65) stays in Anton but is drawn as pixel art: a 256 x 37 picture with no smoothing, drawn 256 GUI wide, so one picture pixel is one Minecraft pixel at every GUI scale, exactly like Minecraft's own logo. Shading in three bands (light top, CC's purple middle, darker bottom), a dark outline and a one-pixel shadow. `tools/make_title_art.py` draws it; it replaces the smooth 2048 px picture.
+
+**Why:** Edo, after seeing the smooth logo: "im not convinced about the font. What if that exact font was pixel art". Previews at 128, 192 and 256 pixels wide were compared; 256 is the widest, so its letters stay closest to Anton. Edo: "yes, go with 256".
+

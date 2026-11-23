@@ -124,7 +124,7 @@ public final class CustomWorlds {
     public static void acceptEula() {
         try {
             Files.createDirectories(PaperRuntime.dir());
-            Files.writeString(eulaFile(), "Minecraft EULA (https://aka.ms/MinecraftEULA) accepted in Crystal Client on " + LocalDate.now() + "\n");
+            Files.writeString(eulaFile(), "Minecraft EULA (https://aka.ms/MinecraftEULA) accepted in Dodo's Crystal Client on " + LocalDate.now() + "\n");
         } catch (IOException e) {
             LOGGER.warn("Crystal custom: couldn't record the EULA", e);
         }
@@ -380,9 +380,9 @@ public final class CustomWorlds {
         p.putIfAbsent("gamemode", "survival");
         p.putIfAbsent("spawn-monsters", "false");
         try (Writer w = Files.newBufferedWriter(props, StandardCharsets.UTF_8)) {
-            p.store(w, "Crystal Client Custom world");
+            p.store(w, "Dodo's Crystal Client Custom world");
         }
-        Files.writeString(dir.resolve("eula.txt"), "# Accepted in Crystal Client (https://aka.ms/MinecraftEULA)\neula=true\n");
+        Files.writeString(dir.resolve("eula.txt"), "# Accepted in Dodo's Crystal Client (https://aka.ms/MinecraftEULA)\neula=true\n");
         // The host is an operator
         var user = Minecraft.getInstance().getUser();
         UUID uuid = onlineMode() ? user.getProfileId() : UUIDUtil.createOfflinePlayerUUID(user.getName());
@@ -408,7 +408,7 @@ public final class CustomWorlds {
     private static void copyResource(String resource, Path to) throws IOException {
         try (InputStream in = CustomWorlds.class.getResourceAsStream(resource)) {
             if (in == null) {
-                throw new IOException("missing " + resource + " in Crystal Client's jar");
+                throw new IOException("missing " + resource + " in Dodo's Crystal Client's jar");
             }
             Files.copy(in, to, StandardCopyOption.REPLACE_EXISTING);
         }

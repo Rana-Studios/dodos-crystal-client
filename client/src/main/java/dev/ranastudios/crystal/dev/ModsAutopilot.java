@@ -39,7 +39,11 @@ import java.util.stream.Stream;
  *   <li>All back; turn Krypton off and press Done, then quit (no restart).</li>
  *   <li>Krypton was renamed when the game closed; its file is then deleted, and turning it on
  *       (with Test Mod) asks for a download; Restart now.</li>
- *   <li>Krypton downloaded again and loaded.</li>
+ *   <li>Krypton downloaded again and loaded. Stage 3 (D-63): VulkanMod (a stand-in jar, off) shows
+ *       "Doesn't work with Sodium"; switching it on asks to turn Sodium off, and both switch; Restart now.</li>
+ *   <li>VulkanMod loaded, Sodium off ("Replaced by VulkanMod"); switching Sodium on asks to turn
+ *       VulkanMod off; Restart now.</li>
+ *   <li>Sodium back, VulkanMod off.</li>
  * </ol>
  */
 public final class ModsAutopilot {
@@ -393,9 +397,70 @@ public final class ModsAutopilot {
                 });
                 finish(true);
             }
-            case 5 -> step(() -> {
-                check("Krypton and Test Mod loaded, the helper's restart needed no download",
-                    loaded("krypton") && loaded("testmod") && argfile != null && System.getenv("CRYSTAL_RELAUNCHED") == null);
+            case 5 -> {
+                step(() -> {
+                    check("Krypton and Test Mod loaded, the helper's restart needed no download",
+                        loaded("krypton") && loaded("testmod") && argfile != null && System.getenv("CRYSTAL_RELAUNCHED") == null);
+                    // The player's own VulkanMod, switched off (a stand-in: only its fabric.mod.json)
+                    try (var z = new java.util.zip.ZipOutputStream(Files.newOutputStream(ModSync.modsDir().resolve("vulkanmod-test.jar.disabled")))) {
+                        z.putNextEntry(new java.util.zip.ZipEntry("fabric.mod.json"));
+                        z.write("{\"schemaVersion\":1,\"id\":\"vulkanmod\",\"version\":\"0.5.5\",\"name\":\"VulkanMod\"}".getBytes(StandardCharsets.UTF_8));
+                    } catch (Exception e) {
+                        check("wrote the VulkanMod stand-in", false);
+                    }
+                });
+                open();
+                step(() -> {
+                    ModList.Mod v = mod("vulkanmod");
+                    check("VulkanMod off, badge \"Doesn't work with Sodium\", switch free (" + (v == null ? null : v.clash) + ")",
+                        v != null && !v.on && v.clash != null && v.clash.kind() == dev.ranastudios.crystal.boot.ModClash.Kind.CLASH
+                            && v.clash.name().equals("Sodium") && v.toggleable());
+                    click("vulkanmod", "switch");
+                });
+                step(() -> confirm("turning VulkanMod on asks: \"VulkanMod can't run with Sodium. Turn Sodium off?\"",
+                    () -> ((ConfirmDialog) mc().screen).testBody().contains("VulkanMod can't run with Sodium. Turn Sodium off?")));
+                step(() -> {
+                    ModList.Mod s = mod("sodium");
+                    check("VulkanMod on, Sodium off with \"Replaced by VulkanMod\", 2 changes",
+                        mod("vulkanmod").on && !s.on && s.clash != null && s.clash.kind() == dev.ranastudios.crystal.boot.ModClash.Kind.REPLACED
+                            && screen().testChanges() == 2);
+                    String p = readPending();
+                    String sodium = files("sodium").get(0);
+                    check("VulkanMod waits as .disabled and goes on after Sodium's rename (" + p.replace("\n", " ") + ")",
+                        files("vulkanmod").equals(List.of("vulkanmod-test.jar.disabled")) && p.contains(sodium)
+                            && p.indexOf(sodium) < p.indexOf("vulkanmod-test.jar.disabled"));
+                    setPhase(6);
+                });
+                finish(true);
+            }
+            case 6 -> {
+                step(() -> {
+                    check("VulkanMod loaded, Sodium not, Sodium's file .disabled and off for CC",
+                        loaded("vulkanmod") && !loaded("sodium") && files("sodium").get(0).endsWith(".jar.disabled")
+                            && ModSync.loadState().off.contains("sodium"));
+                });
+                open();
+                step(() -> {
+                    ModList.Mod s = mod("sodium");
+                    check("Sodium: \"Replaced by VulkanMod\", switch free", s != null && !s.on && s.clash != null
+                        && s.clash.kind() == dev.ranastudios.crystal.boot.ModClash.Kind.REPLACED && s.clash.name().equals("VulkanMod") && s.toggleable());
+                    screen().testShow("sodium");
+                });
+                step(() -> Screenshot.grab(mc().gameDirectory, "crystal_mods_clash.png", mc().getMainRenderTarget(), 1, msg -> {}));
+                step(() -> click("sodium", "switch"));
+                step(() -> Screenshot.grab(mc().gameDirectory, "crystal_mods_clash_ask.png", mc().getMainRenderTarget(), 1, msg -> {}));
+                step(() -> confirm("turning Sodium on asks to turn VulkanMod off",
+                    () -> ((ConfirmDialog) mc().screen).testBody().contains("Sodium can't run with VulkanMod. Turn VulkanMod off?")));
+                step(() -> {
+                    check("Sodium on, VulkanMod off, 2 changes", mod("sodium").on && !mod("vulkanmod").on && screen().testChanges() == 2);
+                    setPhase(7);
+                });
+                finish(true);
+            }
+            case 7 -> step(() -> {
+                check("Sodium loaded, VulkanMod not, its file .disabled, Sodium not off for CC",
+                    loaded("sodium") && !loaded("vulkanmod") && files("vulkanmod").equals(List.of("vulkanmod-test.jar.disabled"))
+                        && !ModSync.loadState().off.contains("sodium"));
                 line("Crystal mods check: END " + passed + " of " + total + " passed");
                 mc().stop();
             });

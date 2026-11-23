@@ -11,11 +11,18 @@ CC and Fabric API only), several times on one fresh game folder, client/run-setu
   5. An update: CC's Krypton under an old name and version. Windows won't delete the open old jar, so the
      new one waits as .crystal-next (Fabric ignores it) and a helper swaps it in once the game closes.
   6. The launch after: the update is recorded, nothing pending, exactly one Krypton.
+  7. Stage 3 (D-63): Sodium back on, but the player has VulkanMod (a stand-in jar): Sodium isn't
+     downloaded (Fabric would refuse both), and the Mods screen says "Replaced by VulkanMod".
+  8. VulkanMod gone, an old Bobby (5.2.0, a stand-in; Sodium refuses Bobby before 5.2.4) instead: still not
+     downloaded, "Needs a newer Bobby", the switch locked. (Not Iris: ImmediatelyFast hooks into any mod
+     called "iris" and the empty stand-in crashed it.)
+  9. Bobby gone too: Sodium downloads, one restart, loaded.
 
 "Crystal setup check" lines. Run:  python -I tools/setup_test.py
 """
 import json
 import pathlib
+import zipfile
 import re
 import shutil
 import subprocess
@@ -119,6 +126,38 @@ def main():
           s["installed"]["krypton"] == {"file": pinned["file"], "version": pinned["version"]} and not s.get("pending")
           and "Crystal setup: Downloading" not in text)
     check("6. title screen checks", game_ok(game))
+
+    def fake(name, mod_id, version, title):
+        with zipfile.ZipFile(MODS / name, "w") as z:
+            z.writestr("fabric.mod.json", json.dumps({"schemaVersion": 1, "id": mod_id, "version": version, "name": title}))
+
+    s = state()
+    s["off"].remove("sodium")
+    s["installed"].pop("sodium", None)  # as the Mods screen does when a mod with no file is switched on
+    STATE.write_text(json.dumps(s), encoding="utf-8")
+    fake("vulkanmod-test.jar", "vulkanmod", "0.5.5", "VulkanMod")
+    text, game = launch(7)
+    s = state()
+    check("7. VulkanMod there: Sodium not downloaded, recorded as replaced by it",
+          "Crystal setup: Downloading" not in text and s.get("blocked", {}).get("sodium") == {"kind": "REPLACED", "mod": "vulkanmod", "name": "VulkanMod"})
+    check("7. title screen checks (Sodium off, badge Replaced by VulkanMod, switch free)", game_ok(game)
+          and any("Sodium on the Mods screen: off, badge REPLACED VulkanMod, lock NONE" in g for g in game))
+
+    (MODS / "vulkanmod-test.jar").unlink()
+    fake("bobby-test.jar", "bobby", "5.2.0", "Bobby")
+    text, game = launch(8)
+    s = state()
+    check("8. an old Bobby: Sodium still not downloaded, recorded as needing a newer Bobby",
+          "Crystal setup: Downloading" not in text and s.get("blocked", {}).get("sodium") == {"kind": "NEWER", "mod": "bobby", "name": "Bobby"})
+    check("8. title screen checks (badge Needs a newer Bobby, switch locked)", game_ok(game)
+          and any("Sodium on the Mods screen: off, badge NEWER Bobby, lock BLOCKED" in g for g in game))
+
+    (MODS / "bobby-test.jar").unlink()
+    text, game = launch(9)
+    s = state()
+    check("9. nothing in the way: Sodium downloads, one restart, nothing blocked",
+          "Crystal: added Sodium" in text and text.count("Crystal fast restart: +") == 1 and not s.get("blocked"))
+    check("9. title screen checks (Sodium loaded, its patches on)", game_ok(game) and any("Sodium true, patches true" in g for g in game))
 
     passed = sum(1 for r in results if " PASS " in r)
     print(f"Crystal setup check: {passed} of {len(results)} passed")

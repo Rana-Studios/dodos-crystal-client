@@ -25,6 +25,10 @@ import java.util.Map;
  *       made earlier in the same game).</li>
  *   <li>If the helper couldn't do a rename, the next launch does it before Minecraft starts and
  *       restarts once ({@link #leftovers}).</li>
+ *   <li>A mod turned on in place of one it can't run with that is still running (D-63) waits too,
+ *       listed after it: if its file went live first and the game were killed before the other's
+ *       rename, both would be on and Fabric would refuse to start. The renames run in order and
+ *       stop at the first that fails.</li>
  * </ul>
  * Pack mods also go in and out of ModSync's "off" list, so CC doesn't download one the player
  * turned off, and does download one they turned back on whose file is gone.
@@ -33,7 +37,7 @@ public final class ModToggles {
     private static final Logger LOGGER = LogManager.getLogger("Crystal");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     public static final String DISABLED = ".disabled";
-    /** File names in mods/: loaded jar to its .disabled name, renamed when the game closes. */
+    /** File names in mods/, renamed in this order when the game closes: a loaded jar to its .disabled name, or a .disabled file waiting to go on. */
     private static Map<String, String> pending;
 
     private ModToggles() {}
@@ -86,7 +90,9 @@ public final class ModToggles {
      */
     public static synchronized void turnOff(String file, boolean loaded, String packId) throws IOException {
         Path mods = ModSync.modsDir();
-        if (file != null && !file.endsWith(DISABLED)) {
+        if (file != null && file.endsWith(DISABLED) && pending().remove(file) != null) {
+            savePending(); // was waiting to go on: it stays off
+        } else if (file != null && !file.endsWith(DISABLED)) {
             if (loaded) {
                 pending().put(file, file + DISABLED);
                 savePending();
@@ -101,8 +107,11 @@ public final class ModToggles {
         }
     }
 
-    /** Turns the mod in {@code file} (a name in mods/, or null for a pack mod with no file) on. */
-    public static synchronized void turnOn(String file, String packId) throws IOException {
+    /**
+     * Turns the mod in {@code file} (a name in mods/, or null for a pack mod with no file) on.
+     * {@code later}: it replaces a mod that is still running, so it goes on after that one's rename.
+     */
+    public static synchronized void turnOn(String file, String packId, boolean later) throws IOException {
         Path mods = ModSync.modsDir();
         if (file != null) {
             if (pending().remove(file) != null) {
@@ -112,7 +121,12 @@ public final class ModToggles {
                 if (Files.exists(mods.resolve(jar))) {
                     throw new IOException(jar + " is already there");
                 }
-                Files.move(mods.resolve(file), mods.resolve(jar));
+                if (later) {
+                    pending().put(file, jar);
+                    savePending();
+                } else {
+                    Files.move(mods.resolve(file), mods.resolve(jar));
+                }
             }
         }
         if (packId != null) {
@@ -129,7 +143,12 @@ public final class ModToggles {
 
     /** True if {@code file} (a name in mods/) is a loaded mod waiting to be turned off. */
     public static synchronized boolean turningOff(String file) {
-        return pending().containsKey(file);
+        return !file.endsWith(DISABLED) && pending().containsKey(file);
+    }
+
+    /** True if {@code file} (a {@code .disabled} name in mods/) waits to go on when the game closes. */
+    public static synchronized boolean turningOn(String file) {
+        return file.endsWith(DISABLED) && pending().containsKey(file);
     }
 
     /**
@@ -156,9 +175,11 @@ public final class ModToggles {
                     Files.move(from, mods.resolve(e.getValue()));
                     it.remove();
                     changed = true;
-                    LOGGER.info("Crystal: turned off {} (left over from the Mods screen)", e.getKey());
+                    LOGGER.info("Crystal: renamed {} to {} (left over from the Mods screen)", e.getKey(), e.getValue());
                 } catch (IOException ex) {
-                    LOGGER.warn("Crystal: {} is still in use, turning it off when the game closes", e.getKey());
+                    // The rest wait too: one may be a mod that can't run next to this one
+                    LOGGER.warn("Crystal: {} is still in use, renaming it and the rest when the game closes", e.getKey());
+                    break;
                 }
             }
             synchronized (ModToggles.class) {
