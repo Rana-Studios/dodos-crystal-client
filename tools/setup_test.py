@@ -29,10 +29,12 @@ import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-RUN = ROOT / "client" / "run-setup"
+# Minecraft version to test (M10): --mc 26.3; 1.21.11 by default
+MC = sys.argv[sys.argv.index("--mc") + 1] if "--mc" in sys.argv else "1.21.11"
+RUN = ROOT / "client" / ("run-setup" if MC == "1.21.11" else f"run-setup-{MC}")
 MODS = RUN / "mods"
 STATE = RUN / ".crystal" / "modpack-state.json"
-SHOT = ROOT / "client" / "run-setup" / "setup-window.png"
+SHOT = RUN / "setup-window.png"
 PACK = json.loads((ROOT / "client/src/main/resources/crystal/modpack.json").read_text(encoding="utf-8"))["mods"]
 results = []
 
@@ -45,7 +47,7 @@ def check(what, ok):
 
 def launch(n, shot=False):
     gradle = str(ROOT / ("gradlew.bat" if sys.platform == "win32" else "gradlew"))
-    cmd = [gradle, ":client:prodSetupTest", "--console=plain"]
+    cmd = [gradle, f":client:{MC}:prodSetupTest", "--console=plain"]
     if shot:
         cmd.append(f"-PsetupShot={SHOT}")
     log = ROOT / "build" / f"setup-test-{n}.log"

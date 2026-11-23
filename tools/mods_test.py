@@ -25,7 +25,9 @@ import time
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-RUN = ROOT / "client" / "run-mods"
+# Minecraft version to test (M10): --mc 26.3; 1.21.11 by default
+MC = sys.argv[sys.argv.index("--mc") + 1] if "--mc" in sys.argv else "1.21.11"
+RUN = ROOT / "client" / ("run-mods" if MC == "1.21.11" else f"run-mods-{MC}")
 MODS = RUN / "mods"
 LOG = RUN / "mods-test.log"
 results = []
@@ -42,7 +44,7 @@ def gradle(n):
     out = ROOT / "build" / f"mods-test-{n}.log"
     out.parent.mkdir(exist_ok=True)
     with open(out, "w", encoding="utf-8") as f:
-        subprocess.run([exe, ":client:prodModsTest", "--console=plain"], cwd=ROOT, stdout=f, stderr=subprocess.STDOUT)
+        subprocess.run([exe, f":client:{MC}:prodModsTest", "--console=plain"], cwd=ROOT, stdout=f, stderr=subprocess.STDOUT)
     return out.read_text(encoding="utf-8", errors="replace")
 
 

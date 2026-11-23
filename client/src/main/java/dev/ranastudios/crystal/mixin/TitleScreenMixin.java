@@ -169,6 +169,11 @@ abstract class TitleScreenMixin extends Screen implements TitleArrange.Target {
         if (p > 0f) {
             if (crystal$version == null) {
                 String v = FabricLoader.getInstance().getModContainer("crystal").map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("dev");
+                // "0.1.0+1.21.11": the jar's Minecraft version (M10) isn't part of what players see
+                int plus = v.indexOf('+');
+                if (plus > 0) {
+                    v = v.substring(0, plus);
+                }
                 crystal$version = new SplashRenderer(Component.literal("v" + v).withStyle(ChatFormatting.YELLOW));
             }
             // A little lower than vanilla's: CC's logo runs the full width, and the splash would cover its last letters

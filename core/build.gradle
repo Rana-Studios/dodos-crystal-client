@@ -28,4 +28,6 @@ evaluationDependsOn(':protocol')
 jar {
     // protocol is bundled; Gson comes from Paper
     from(project(':protocol').sourceSets.main.output)
+    // MIT (D-67)
+    from(rootProject.file('LICENSE')) { rename { 'LICENSE-dodos-crystal-client' } }
 }

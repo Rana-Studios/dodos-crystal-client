@@ -4,8 +4,13 @@
   "version": "${version}",
   "name": "Dodo's Crystal Client",
   "description": "Vanilla until you switch crystal mode on.",
-  "authors": ["Rana Studios"],
-  "license": "All-Rights-Reserved",
+  "authors": ["Edo1811"],
+  "contact": {
+    "homepage": "https://github.com/Rana-Studios/dodos-crystal-client",
+    "sources": "https://github.com/Rana-Studios/dodos-crystal-client",
+    "issues": "https://github.com/Rana-Studios/dodos-crystal-client/issues"
+  },
+  "license": "MIT",
   "icon": "assets/crystal/icon.png",
   "environment": "client",
   "entrypoints": {
@@ -15,11 +20,11 @@
   "mixins": ["crystal.mixins.json"],
   "depends": {
     "fabricloader": ">=0.18.4",
-    "minecraft": "~1.21.11",
+    "minecraft": "${minecraft}",
     "java": ">=21",
     "fabric-api": "*"
   },
   "recommends": {
-    "sodium": ">=0.8.14 <0.9"
+    "sodium": "${sodium}"
   }
 }
