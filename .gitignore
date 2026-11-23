@@ -8,3 +8,8 @@ run/
 run-prod/
 run-setup/
 run-mods/
+
+# Logs Gradle writes next to each Minecraft version (M10)
+client/versions/*/logs/
+# Game folders of the other Minecraft versions (client/run-26.3, ...)
+client/run-*.*/
