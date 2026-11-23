@@ -87,7 +87,7 @@ public final class CrystalCore extends JavaPlugin implements PluginMessageListen
         }
         disabledOptimizers = List.copyOf(off);
         if (!off.isEmpty()) {
-            getLogger().info("Crystal Client optimizers switched off here: " + String.join(", ", off));
+            getLogger().info("Dodo's Crystal Client optimizers switched off here: " + String.join(", ", off));
         }
         getLogger().info("Kit rule sets allowed: " + (allowed.isEmpty() ? "none (kit loading off)"
             : String.join(", ", allowed.stream().map(r -> r.label).toList())));
@@ -118,7 +118,7 @@ public final class CrystalCore extends JavaPlugin implements PluginMessageListen
                 } else {
                     pendingWelcome.put(player.getUniqueId(), welcome);
                 }
-                getLogger().info(player.getName() + " joined with Crystal Client " + hello.clientVersion() + ", features " + features);
+                getLogger().info(player.getName() + " joined with Dodo's Crystal Client " + hello.clientVersion() + ", features " + features);
             }
             case Message.KitLoad load when greeted.contains(player.getUniqueId()) -> {
                 String why = loadKit(player, load);

@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.logging.LogUtils;
 import dev.ranastudios.crystal.boot.ModSync;
+import dev.ranastudios.crystal.ui.ModList;
 import dev.ranastudios.crystal.render.compat.SodiumCompat;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
@@ -65,6 +66,17 @@ public final class SetupAutopilot {
             boolean loaded = FabricLoader.getInstance().isModLoaded(m.id());
             if (state.off.contains(m.id())) {
                 check(m.name() + " is off (removed by the player) and not loaded", !loaded);
+                continue;
+            }
+            ModSync.Blocked why = state.blocked.get(m.id());
+            if (why != null) {
+                // Not added: Fabric would refuse it (D-63). The Mods screen shows the same reason
+                ModList.Mod row = ModList.read().stream().filter(x -> x.id.equals(m.id())).findFirst().orElse(null);
+                check(m.name() + " not added (" + why.kind() + " " + why.name() + ") and not loaded", !loaded);
+                check(m.name() + " on the Mods screen: off, badge " + (row == null || row.clash == null ? "none" : row.clash.kind() + " " + row.clash.name())
+                    + ", lock " + (row == null ? "?" : row.lock),
+                    row != null && !row.on && row.clash != null && row.clash.kind().name().equals(why.kind()) && row.clash.name().equals(why.name())
+                        && (row.lock == ModList.Lock.BLOCKED) == why.kind().equals("NEWER"));
                 continue;
             }
             if (!loaded) {

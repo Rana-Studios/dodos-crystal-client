@@ -3,6 +3,7 @@ package dev.ranastudios.crystal.ui;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.logging.LogUtils;
 import dev.ranastudios.crystal.boot.FastRestart;
+import dev.ranastudios.crystal.boot.ModClash;
 import dev.ranastudios.crystal.boot.ModSync;
 import dev.ranastudios.crystal.boot.ModToggles;
 import net.fabricmc.loader.api.FabricLoader;
@@ -254,7 +255,7 @@ public final class ModsScreen extends Screen {
             ModSync.State state = ModSync.loadState();
             boolean warn = m.section == ModList.Section.PERFORMANCE && !state.warnedOff;
             if (also.isEmpty() && !warn) {
-                apply(List.of(m), false);
+                apply(List.of(), List.of(m));
                 return;
             }
             List<String> body = new ArrayList<>();
@@ -274,7 +275,7 @@ public final class ModsScreen extends Screen {
                         s.warnedOff = true;
                         ModSync.saveState(s);
                     }
-                    apply(going, false);
+                    apply(List.of(), going);
                 }));
             return;
         }
@@ -283,38 +284,82 @@ public final class ModsScreen extends Screen {
             say(Component.translatable("crystal.mods.on.missing", m.name, String.join(", ", needs.missing())), true);
             return;
         }
-        if (needs.turnOn().isEmpty()) {
-            apply(List.of(m), true);
+        // What it (and what it needs) can't run with: Fabric would refuse to start the game (D-63)
+        ModList.Clash clash = ModList.clash(all, m, needs.turnOn());
+        if (clash.stop() != null) {
+            say(Component.literal(why(m, clash.stop())), true);
             return;
+        }
+        if (needs.turnOn().isEmpty() && clash.turnOff().isEmpty()) {
+            apply(List.of(m), List.of());
+            return;
+        }
+        List<String> body = new ArrayList<>();
+        if (!clash.against().isEmpty()) {
+            body.add(Component.translatable("crystal.mods.on.clash", m.name, names(clash.against())).getString());
+            List<ModList.Mod> rest = clash.turnOff().stream().filter(x -> !clash.against().contains(x)).toList();
+            if (!rest.isEmpty()) {
+                body.add(Component.translatable("crystal.mods.off.dependents", names(clash.against()), names(rest)).getString());
+            }
+        }
+        if (!needs.turnOn().isEmpty()) {
+            body.add(Component.translatable("crystal.mods.on.needs", m.name, names(needs.turnOn())).getString());
         }
         List<ModList.Mod> coming = new ArrayList<>(needs.turnOn());
         coming.add(0, m);
         minecraft.setScreen(new ConfirmDialog(this, Component.translatable("crystal.mods.on.title", m.name),
-            Component.translatable("crystal.mods.on.needs", m.name, names(needs.turnOn())), Component.translatable("crystal.mods.on.confirm"),
-            CButton.Kind.PRIMARY, () -> {
+            Component.literal(String.join("\n\n", body)), Component.translatable("crystal.mods.on.confirm"), CButton.Kind.PRIMARY, () -> {
                 minecraft.setScreen(this);
-                apply(coming, true);
+                apply(coming, clash.turnOff());
             }));
+    }
+
+    /** Why {@code m} can't be on, in a sentence (a message, or a blocked switch's tooltip). */
+    private static String why(ModList.Mod m, ModClash.Reason r) {
+        String key = switch (r.kind()) {
+            case NEWER -> "crystal.mods.on.newer";
+            case MISSING -> "crystal.mods.on.missing";
+            case REPLACED, CLASH -> "crystal.mods.on.clash_locked";
+        };
+        return Component.translatable(key, m.name, r.name()).getString();
     }
 
     private static String names(List<ModList.Mod> mods) {
         return mods.stream().map(m -> m.name).collect(Collectors.joining(", "));
     }
 
-    private void apply(List<ModList.Mod> mods, boolean on) {
-        List<ModList.Mod> fetch = on ? mods.stream().filter(m -> m.pack && m.file == null).toList() : List.of();
+    /**
+     * Turns {@code off} off, then {@code on} on. When one going off is running, the ones going on
+     * wait for its rename when the game closes: both on at once would stop Fabric (D-63).
+     */
+    private void apply(List<ModList.Mod> on, List<ModList.Mod> off) {
+        try {
+            for (ModList.Mod m : off) {
+                ModToggles.turnOff(m.file, m.loaded, m.pack ? m.id : null);
+            }
+        } catch (IOException e) {
+            LOGGER.warn("Crystal: changing mods failed", e);
+            say(Component.translatable("crystal.mods.failed"), true);
+            refresh();
+            return;
+        }
+        turnOn(on, off.stream().anyMatch(m -> m.loaded));
+    }
+
+    private void turnOn(List<ModList.Mod> mods, boolean later) {
+        List<ModList.Mod> fetch = mods.stream().filter(m -> m.pack && m.file == null).toList();
         if (!fetch.isEmpty()) {
             // A pack mod whose file is gone downloads now: Fabric would refuse to start a mod that
             // needs it before CC got the chance to download it at the next start
             downloading = names(fetch);
             restart.active = false;
             Util.ioPool().execute(() -> {
-                List<String> failed = fetch.stream().filter(m -> !ModSync.downloadNow(m.id)).map(m -> m.name).toList();
+                List<String> failed = fetch.stream().filter(m -> !ModSync.downloadNow(m.id, later)).map(m -> m.name).toList();
                 minecraft.execute(() -> {
                     downloading = null;
                     restart.active = true;
                     if (failed.isEmpty()) {
-                        apply(mods.stream().filter(m -> !fetch.contains(m)).toList(), true);
+                        turnOn(mods.stream().filter(m -> !fetch.contains(m)).toList(), later);
                     } else {
                         say(Component.translatable("crystal.mods.download_failed", String.join(", ", failed)), true);
                         refresh();
@@ -325,11 +370,7 @@ public final class ModsScreen extends Screen {
         }
         try {
             for (ModList.Mod m : mods) {
-                if (on) {
-                    ModToggles.turnOn(m.file, m.pack ? m.id : null);
-                } else {
-                    ModToggles.turnOff(m.file, m.loaded, m.pack ? m.id : null);
-                }
+                ModToggles.turnOn(m.file, m.pack ? m.id : null, later);
             }
         } catch (IOException e) {
             LOGGER.warn("Crystal: changing mods failed", e);
@@ -487,9 +528,10 @@ public final class ModsScreen extends Screen {
                 Style.TEXT_FAINT, false);
         }
         if (badge != null) {
-            boolean bundled = m.badge == ModList.Badge.BUNDLED;
-            Style.box(g, badge[0], badge[1], badge[2], 10, bundled ? Style.ACCENT_SOFT : Style.CARD, bundled ? Style.ACCENT : Style.BORDER);
-            g.drawString(font, badgeText(m), badge[0] + 3, badge[1] + 1, bundled ? ICON_FG : Style.TEXT_DIM, false);
+            boolean bundled = m.clash == null && m.badge == ModList.Badge.BUNDLED;
+            Style.box(g, badge[0], badge[1], badge[2], 10, bundled ? Style.ACCENT_SOFT : Style.CARD,
+                m.clash != null ? Style.DANGER : bundled ? Style.ACCENT : Style.BORDER);
+            g.drawString(font, badgeText(m), badge[0] + 3, badge[1] + 1, m.clash != null ? Style.DANGER : bundled ? ICON_FG : Style.TEXT_DIM, false);
         }
 
         String desc = m.description;
@@ -505,7 +547,7 @@ public final class ModsScreen extends Screen {
 
         String tooltip = null;
         // Gear
-        if (m.toggleable() || m.lock == ModList.Lock.CRYSTAL || m.lock == ModList.Lock.LAUNCHER) {
+        if (m.lock != ModList.Lock.FABRIC_API) {
             boolean has = hasConfig(m);
             boolean onGear = part == Part.GEAR;
             int gx = gearX();
@@ -528,11 +570,14 @@ public final class ModsScreen extends Screen {
         } else {
             lock(g, switchX() + SW_W / 2, y + ROW_H / 2, Style.TEXT_FAINT);
             if (part == Part.SWITCH) {
-                tooltip = Component.translatable("crystal.mods.locked." + m.lock.name().toLowerCase(Locale.ROOT)).getString();
+                tooltip = m.lock == ModList.Lock.BLOCKED && m.clash != null ? why(m, m.clash)
+                    : Component.translatable("crystal.mods.locked." + m.lock.name().toLowerCase(Locale.ROOT)).getString();
             }
         }
         if (part == Part.BADGE) {
-            tooltip = Component.translatable(m.badge == ModList.Badge.BUNDLED ? "crystal.mods.badge.bundled.tip" : "crystal.mods.badge.own.tip").getString();
+            tooltip = m.clash != null
+                ? Component.translatable("crystal.mods.badge." + m.clash.kind().name().toLowerCase(Locale.ROOT) + ".tip", m.name, m.clash.name()).getString()
+                : Component.translatable(m.badge == ModList.Badge.BUNDLED ? "crystal.mods.badge.bundled.tip" : "crystal.mods.badge.own.tip").getString();
         }
         if (part == Part.ROW && !shown.equals(desc)) {
             tooltip = desc;
@@ -541,12 +586,16 @@ public final class ModsScreen extends Screen {
     }
 
     private String badgeText(ModList.Mod m) {
+        if (m.clash != null) {
+            // "Replaced by VulkanMod", "Doesn't work with OptiFabric", "Needs a newer Iris", "Needs Cloth Config" (D-63)
+            return Component.translatable("crystal.mods.badge." + m.clash.kind().name().toLowerCase(Locale.ROOT), m.clash.name()).getString();
+        }
         return Component.translatable(m.badge == ModList.Badge.BUNDLED ? "crystal.mods.badge.bundled" : "crystal.mods.badge.own").getString();
     }
 
     /** x, y, width of the badge pill, or null. */
     private int @Nullable [] badgeBox(ModList.Mod m, int y) {
-        if (m.badge == ModList.Badge.NONE) {
+        if (m.badge == ModList.Badge.NONE && m.clash == null) {
             return null;
         }
         int bw = font.width(badgeText(m)) + 6;
@@ -639,6 +688,11 @@ public final class ModsScreen extends Screen {
         return items.stream().anyMatch(it -> it.mod() != null && it.mod().section == ModList.Section.LIBRARIES);
     }
 
+    /** Dev self test only: the message under the list, or "". */
+    public String testMessage() {
+        return message != null && Util.getMillis() < messageUntil ? message.getString() : "";
+    }
+
     public boolean testBusy() {
         return downloading != null;
     }
@@ -666,6 +720,15 @@ public final class ModsScreen extends Screen {
             return mouseClicked(new MouseButtonEvent(cx, cy, new MouseButtonInfo(0, 0)), false);
         }
         return false;
+    }
+
+    /** Dev self test only: scrolls a mod's row to the middle of the list. */
+    public void testShow(String id) {
+        for (Item it : items) {
+            if (it.mod() != null && it.mod().id.equals(id)) {
+                scroll = Math.clamp(it.y() - (listBottom - listTop) / 2.0, 0, maxScroll());
+            }
+        }
     }
 
     /** Dev self test only: Restart now. */

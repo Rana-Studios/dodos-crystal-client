@@ -28,7 +28,7 @@ import java.util.function.Consumer;
 public final class PaperRuntime {
     public static final String VERSION = "1.21.11";
     private static final String API = "https://fill.papermc.io/v3/projects/paper/versions/" + VERSION + "/builds";
-    private static final String AGENT = "CrystalClient (custom worlds)";
+    private static final String AGENT = "DodosCrystalClient (custom worlds)";
 
     private PaperRuntime() {}
 

@@ -5,7 +5,16 @@ import dev.ranastudios.crystal.ui.EssentialTitle;
 import dev.ranastudios.crystal.ui.ModsScreen;
 import dev.ranastudios.crystal.ui.PracticeScreen;
 import dev.ranastudios.crystal.ui.TitleArrange;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.LogoRenderer;
+import net.minecraft.client.gui.components.SplashRenderer;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.util.ARGB;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.PlainTextButton;
@@ -122,6 +131,52 @@ abstract class TitleScreenMixin extends Screen implements TitleArrange.Target {
             crystal$baseY.put(w, w.getY());
         }
         crystal$apply(CrystalMode.progress());
+    }
+
+    // ---------------------------------------------------------------- logo and splash (M9 polish, D-65)
+
+    @Unique
+    private static final Identifier CRYSTAL$LOGO = Identifier.fromNamespaceAndPath("crystal", "textures/gui/title/logo.png");
+    /** logo.png is pixel art, 256 x 37 (tools/make_title_art.py, D-66), drawn pixel for pixel like Minecraft's logo. */
+    @Unique
+    private static final int CRYSTAL$LOGO_H = 37;
+    @Unique
+    private static SplashRenderer crystal$version;
+
+    /** Crystal mode: "Dodo's Crystal Client" in place of MINECRAFT / JAVA EDITION, faded with the switch. */
+    @WrapOperation(method = "render", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/gui/components/LogoRenderer;renderLogo(Lnet/minecraft/client/gui/GuiGraphics;IF)V"))
+    private void crystal$logo(LogoRenderer logo, GuiGraphics g, int width, float alpha, Operation<Void> original) {
+        float p = CrystalMode.progress();
+        if (p < 1f) {
+            original.call(logo, g, width, alpha * (1f - p));
+        }
+        if (p > 0f) {
+            int y = LogoRenderer.DEFAULT_HEIGHT_OFFSET + (51 - CRYSTAL$LOGO_H) / 2; // centred where logo and edition stood
+            g.blit(RenderPipelines.GUI_TEXTURED, CRYSTAL$LOGO, width / 2 - 128, y, 0f, 0f, 256, CRYSTAL$LOGO_H, 256, CRYSTAL$LOGO_H, 256, CRYSTAL$LOGO_H,
+                ARGB.white(alpha * p));
+        }
+    }
+
+    /** Crystal mode: the version as the yellow splash ("v0.1.0"), faded with the switch. */
+    @WrapOperation(method = "render", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/gui/components/SplashRenderer;render(Lnet/minecraft/client/gui/GuiGraphics;ILnet/minecraft/client/gui/Font;F)V"))
+    private void crystal$splash(SplashRenderer splash, GuiGraphics g, int width, Font font, float alpha, Operation<Void> original) {
+        float p = CrystalMode.progress();
+        if (p < 1f) {
+            original.call(splash, g, width, font, alpha * (1f - p));
+        }
+        if (p > 0f) {
+            if (crystal$version == null) {
+                String v = FabricLoader.getInstance().getModContainer("crystal").map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("dev");
+                crystal$version = new SplashRenderer(Component.literal("v" + v).withStyle(ChatFormatting.YELLOW));
+            }
+            // A little lower than vanilla's: CC's logo runs the full width, and the splash would cover its last letters
+            g.pose().pushMatrix();
+            g.pose().translate(4f, 14f);
+            original.call(crystal$version, g, width, font, alpha * p);
+            g.pose().popMatrix();
+        }
     }
 
     @Inject(method = "render", at = @At("HEAD"))

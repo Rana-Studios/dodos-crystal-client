@@ -17,7 +17,7 @@ import java.awt.RenderingHints;
 import java.lang.management.ManagementFactory;
 
 /**
- * "Setting up Crystal Client: Downloading Sodium (1 of 10)" with a progress bar, while the
+ * "Setting up Dodo's Crystal Client: Downloading Sodium (1 of 10)" with a progress bar, while the
  * optimization pack downloads on first launch (D-61). It lives in the first process only, which
  * never opens Minecraft's window, and closes before the restart. No window where AWT can't run
  * beside the game (headless, macOS with -XstartOnFirstThread): the download goes on without it.
@@ -132,7 +132,7 @@ public final class SetupWindow {
             g.fillPolygon(new int[] {cx, cx + 9, cx, cx - 9}, new int[] {cy - 12, cy, cy + 12, cy}, 4);
             g.setColor(TEXT);
             g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 15));
-            g.drawString("Setting up Crystal Client", 54, 34);
+            g.drawString("Setting up Dodo's Crystal Client", 54, 34);
             g.setColor(DIM);
             g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 12));
             g.drawString(line, 54, 53);

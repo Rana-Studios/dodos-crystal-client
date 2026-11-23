@@ -26,6 +26,7 @@ public final class FileSwapHelper {
         List<String> ops = Files.readAllLines(opsFile, StandardCharsets.UTF_8);
         Files.deleteIfExists(opsFile);
         boolean ok = true;
+        boolean moved = true;
         for (String line : ops) {
             String[] a = line.split("\t");
             switch (a[0]) {
@@ -40,7 +41,12 @@ public final class FileSwapHelper {
                     Files.deleteIfExists(Path.of(a[1]));
                     Files.move(Path.of(a[2]), Path.of(a[3]), StandardCopyOption.REPLACE_EXISTING);
                 });
-                case "move" -> ok &= !Files.exists(Path.of(a[1])) || retry(() -> Files.move(Path.of(a[1]), Path.of(a[2])));
+                // In order, stopping at the first that fails: a mod going on may replace one that
+                // couldn't be turned off (the next launch tries the rest, ModToggles.leftovers)
+                case "move" -> {
+                    moved &= moved && (!Files.exists(Path.of(a[1])) || retry(() -> Files.move(Path.of(a[1]), Path.of(a[2]))));
+                    ok &= moved;
+                }
                 case "clear" -> {
                     if (ok) {
                         Files.deleteIfExists(Path.of(a[1]));
