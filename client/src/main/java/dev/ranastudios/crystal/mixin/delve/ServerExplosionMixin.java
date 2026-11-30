@@ -35,7 +35,11 @@ abstract class ServerExplosionMixin {
 
     /** A drill-protected player isn't pushed by explosions (and the client isn't told to push them). */
     @WrapOperation(method = "hurtEntities", at = @At(value = "INVOKE",
+        //? if >=26.1 {
+        /*target = "Lnet/minecraft/world/entity/Entity;pushFromExplosion(Lnet/minecraft/world/phys/Vec3;)V"))
+        *///?} else {
         target = "Lnet/minecraft/world/entity/Entity;push(Lnet/minecraft/world/phys/Vec3;)V"))
+        //?}
     private void crystal$noPush(Entity entity, Vec3 push, Operation<Void> original) {
         if (!DrillManager.protects(entity)) {
             original.call(entity, push);

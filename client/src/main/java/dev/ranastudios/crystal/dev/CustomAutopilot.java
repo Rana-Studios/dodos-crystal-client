@@ -124,8 +124,10 @@ public final class CustomAutopilot {
                     check("the game joined the Custom world by itself (" + String.format(java.util.Locale.ROOT, "%.1f", t) + " s, Paper " + PaperRuntime.present() + ")",
                         true);
                     next(now);
-                } else if (t > 240) {
-                    check("joined within 4 minutes (" + CustomWorlds.status() + ", " + CustomWorlds.failure() + ")", false);
+                } else if (t > 240 && !("crystal.custom.status.downloading".equals(CustomWorlds.status()) && t < 1200)) {
+                    // 4 minutes from Paper on disk; the one-time Paper download (about 55 MB) gets up to 20 in all,
+                    // so a slow connection doesn't read as a broken start
+                    check("joined within 4 minutes, 20 while Paper downloads (" + CustomWorlds.status() + ", " + CustomWorlds.failure() + ")", false);
                     step = 99;
                 }
             }

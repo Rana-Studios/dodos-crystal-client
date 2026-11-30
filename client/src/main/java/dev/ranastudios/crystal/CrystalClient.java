@@ -15,6 +15,12 @@ import net.fabricmc.api.ClientModInitializer;
 public final class CrystalClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
+        if (Boolean.getBoolean("crystal.mixinAudit")) {
+            // -PmixinAudit (dev only): loads every mixin target now so all failures are logged, then quits
+            org.spongepowered.asm.mixin.MixinEnvironment.getCurrentEnvironment().audit();
+            org.slf4j.LoggerFactory.getLogger("crystal").info("Crystal mixin audit done");
+            Runtime.getRuntime().halt(0);
+        }
         CrystalMode.load();
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(mc -> dev.ranastudios.crystal.config.CrystalConfig.tick());
         dev.ranastudios.crystal.render.grade.Grade.init();

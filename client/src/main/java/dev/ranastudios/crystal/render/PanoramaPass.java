@@ -19,6 +19,21 @@ public final class PanoramaPass {
 
     /** Vanilla's panorama pipeline with our fragment shader; reads ColorModulator as (saturation, blur, -, -). */
     public static final RenderPipeline PIPELINE = RenderPipelines.register(
+        //? if >=26.1 {
+        /*// Built like vanilla's 26.1 panorama pipeline (same bind groups, same order); the 26.1 shader language needs its own file
+        RenderPipeline.builder()
+            .withBindGroupLayout(net.minecraft.client.renderer.BindGroupLayouts.GLOBALS)
+            .withBindGroupLayout(net.minecraft.client.renderer.BindGroupLayouts.PROJECTION)
+            .withBindGroupLayout(net.minecraft.client.renderer.BindGroupLayouts.DYNAMIC_TRANSFORMS)
+            .withLocation(Identifier.fromNamespaceAndPath("crystal", "pipeline/panorama"))
+            .withVertexShader("core/panorama")
+            .withFragmentShader(Identifier.fromNamespaceAndPath("crystal", "core/panorama_v26"))
+            .withBindGroupLayout(net.minecraft.client.renderer.BindGroupLayouts.SAMPLER0)
+            .withVertexBinding(0, DefaultVertexFormat.POSITION)
+            .withPrimitiveTopology(com.mojang.renderpearl.api.pipeline.PrimitiveTopology.QUADS)
+            .withColorTargetState(com.mojang.renderpearl.api.pipeline.ColorTargetState.DEFAULT)
+            .build()
+        *///?} else {
         RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
             .withLocation(Identifier.fromNamespaceAndPath("crystal", "pipeline/panorama"))
             .withVertexShader("core/panorama")
@@ -28,6 +43,7 @@ public final class PanoramaPass {
             .withColorWrite(true, false)
             .withVertexFormat(DefaultVertexFormat.POSITION, VertexFormat.Mode.QUADS)
             .build()
+        //?}
     );
 
     private PanoramaPass() {}

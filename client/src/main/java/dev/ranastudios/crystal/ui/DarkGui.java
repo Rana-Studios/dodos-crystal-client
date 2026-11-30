@@ -19,12 +19,12 @@ public final class DarkGui {
     public static final RenderPipeline DARK = RenderPipelines.register(
         RenderPipeline.builder(RenderPipelines.GUI_TEXTURED_SNIPPET)
             .withLocation(Identifier.fromNamespaceAndPath("crystal", "pipeline/gui_dark"))
-            .withFragmentShader(Identifier.fromNamespaceAndPath("crystal", "core/gui_dark"))
+            .withFragmentShader(dev.ranastudios.crystal.compat.Mc.shader("core/gui_dark"))
             .build());
     public static final RenderPipeline DARK_HOT = RenderPipelines.register(
         RenderPipeline.builder(RenderPipelines.GUI_TEXTURED_SNIPPET)
             .withLocation(Identifier.fromNamespaceAndPath("crystal", "pipeline/gui_dark_hot"))
-            .withFragmentShader(Identifier.fromNamespaceAndPath("crystal", "core/gui_dark"))
+            .withFragmentShader(dev.ranastudios.crystal.compat.Mc.shader("core/gui_dark"))
             .withShaderDefine("HOT")
             .build());
 
@@ -60,7 +60,7 @@ public final class DarkGui {
     }
 
     /** Container titles: dark grey on a dark panel would vanish. */
-    public static int text(int colour) {
+    public static int textColour(int colour) {
         if (colour == TITLE_GREY && on() && Minecraft.getInstance().screen instanceof AbstractContainerScreen<?>) {
             return Style.TEXT_DIM;
         }

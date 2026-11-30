@@ -1,5 +1,6 @@
 package dev.ranastudios.crystal.mode;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParseException;
@@ -8,7 +9,6 @@ import dev.ranastudios.crystal.config.CrystalConfig;
 import dev.ranastudios.crystal.config.Settings;
 import dev.ranastudios.crystal.ui.anim.Spring;
 import net.fabricmc.loader.api.FabricLoader;
-import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 
 import java.io.IOException;
@@ -30,7 +30,7 @@ public final class CrystalMode {
         int version = VERSION;
         boolean on = false;
         /** Before M5; moved to config.json (Crystal Options) and only read to migrate. */
-        int toggleKey = GLFW.GLFW_KEY_RIGHT_SHIFT;
+        int toggleKey = InputConstants.KEY_RSHIFT;
     }
 
     private static State state = new State();
@@ -61,7 +61,7 @@ public final class CrystalMode {
         }
         // Crystal Options: config.json, filled from mode.json's toggle key the first time
         CrystalConfig.load(dir().resolve("config.json"), v -> {
-            if (state.toggleKey != GLFW.GLFW_KEY_RIGHT_SHIFT) {
+            if (state.toggleKey != InputConstants.KEY_RSHIFT) {
                 v.addProperty(Settings.TOGGLE_KEY.id(), state.toggleKey);
             }
         });

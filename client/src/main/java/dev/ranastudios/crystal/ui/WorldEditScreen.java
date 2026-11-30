@@ -45,6 +45,7 @@ public final class WorldEditScreen extends Screen {
 
     private WorldEditScreen(Screen parent, WorldStore.@Nullable Entry editing, String ruleset) {
         super(Component.translatable(editing == null ? "crystal.edit.title.create" : "crystal.edit.title.edit"));
+        dev.ranastudios.crystal.compat.Mc.bindItems();
         this.parent = parent;
         this.editing = editing;
         if (editing != null) {

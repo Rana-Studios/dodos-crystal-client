@@ -5,19 +5,16 @@ import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.ranastudios.crystal.render.model.CrystalRenderer;
 import dev.ranastudios.crystal.config.CrystalConfig;
 import dev.ranastudios.crystal.config.Settings;
 import dev.ranastudios.crystal.mixin.grade.LevelRendererAccessor;
 import dev.ranastudios.crystal.mode.CrystalMode;
 import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MappableRingBuffer;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
-import net.minecraft.client.renderer.state.CameraRenderState;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.EntityType;
@@ -41,8 +38,11 @@ import java.util.List;
  *       extra field in the fog uniform block ({@link ShaderPatch}). The
  *       world's fog buffer carries the grade.</li>
  *   <li>Players, crystals, highlighted items and the hand keep their colour:
- *       they are drawn in a second step with CC's "keep" fog buffers, which
- *       carry no grade (and the rim light for players).</li>
+ *       they are drawn with CC's "keep" fog buffers, which carry no grade (and
+ *       the rim light for players). On 1.21.x that is a second step after the
+ *       world's entities; 26.1 binds fog once per render pass, so there they get
+ *       twin render types that swap the fog buffer around their own draws
+ *       ({@link Keep}).</li>
  * </ul>
  *
  * There is no full-screen pass and no extra render target.
@@ -69,16 +69,25 @@ public final class Grade {
 
     private static final List<Deferred> deferred = new ArrayList<>();
     private static final List<Deferred> deferredPlayers = new ArrayList<>();
-    private static final List<java.util.function.Consumer<WorldRenderContext>> keepDrawers = new ArrayList<>();
+    private static final List<KeepDrawer> keepDrawers = new ArrayList<>();
+
+    /** Draws something that keeps its colour (anchor pips, Delve anchor textures), every frame. */
+    public interface KeepDrawer {
+        void draw(PoseStack pose, CrystalRenderer.Sink sink);
+    }
 
     private Grade() {}
 
     public static void init() {
-        WorldRenderEvents.BEFORE_TRANSLUCENT.register(Grade::keepStage);
+        //? if >=26.1 {
+        /*net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.COLLECT_SUBMITS.register(Grade::collectKeep);
+        *///?} else {
+        net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.BEFORE_TRANSLUCENT.register(Grade::keepStage);
+        //?}
     }
 
-    /** Something else drawn in the keep step (anchor pips, Delve anchor textures). Called every frame. */
-    public static void addKeepDrawer(java.util.function.Consumer<WorldRenderContext> r) {
+    /** Something else drawn in the keep step (anchor pips, Delve anchor textures). */
+    public static void addKeepDrawer(KeepDrawer r) {
         keepDrawers.add(r);
     }
 
@@ -184,13 +193,25 @@ public final class Grade {
         if (keepRing == null) {
             keepRing = new MappableRingBuffer(() -> "Crystal keep fog", GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_MAP_WRITE, SLOT * 2);
         }
-        try (GpuBuffer.MappedView view = RenderSystem.getDevice().createCommandEncoder().mapBuffer(keepRing.currentBuffer(), false, true)) {
-            ByteBuffer b = view.data();
+        write(keepRing.currentBuffer(), b -> {
             putFog(b, 0, 0f);
             putFog(b, SLOT, rim());
-        }
+        });
         keepSlice = keepRing.currentBuffer().slice(0L, FOG_SIZE);
         rimSlice = keepRing.currentBuffer().slice(SLOT, FOG_SIZE);
+    }
+
+    /** Writes into a uniform buffer through a CPU mapping. */
+    private static void write(GpuBuffer buffer, java.util.function.Consumer<ByteBuffer> w) {
+        //? if >=26.1 {
+        /*try (com.mojang.blaze3d.buffers.GpuBufferSlice.MappedView view = buffer.map(false, true)) {
+            w.accept(view.data());
+        }
+        *///?} else {
+        try (GpuBuffer.MappedView view = RenderSystem.getDevice().createCommandEncoder().mapBuffer(buffer, false, true)) {
+            w.accept(view.data());
+        }
+        //?}
     }
 
     private static void putFog(ByteBuffer b, int base, float rim) {
@@ -216,8 +237,7 @@ public final class Grade {
         previewRing.rotate();
         boolean on = wanted();
         float[][] grades = {{on ? amount() : 0f, on ? tint() : 0f, 0f}, {0f, 0f, 0f}, {0f, 0f, CrystalMode.on() ? rimValue() : 0f}};
-        try (GpuBuffer.MappedView view = RenderSystem.getDevice().createCommandEncoder().mapBuffer(previewRing.currentBuffer(), false, true)) {
-            ByteBuffer b = view.data();
+        write(previewRing.currentBuffer(), b -> {
             for (int i = 0; i < 3; i++) {
                 b.position(i * SLOT);
                 float far = Float.MAX_VALUE;
@@ -225,7 +245,7 @@ public final class Grade {
                 b.position(i * SLOT + OFFSET);
                 Std140Builder.intoBuffer(b).putVec4(grades[i][0], grades[i][1], grades[i][2], 0f);
             }
-        }
+        });
         return new GpuBufferSlice[]{previewRing.currentBuffer().slice(0L, FOG_SIZE),
             previewRing.currentBuffer().slice(SLOT, FOG_SIZE), previewRing.currentBuffer().slice(SLOT * 2L, FOG_SIZE)};
     }
@@ -249,12 +269,45 @@ public final class Grade {
         if (keepRing != null) {
             keepRing.rotate();
         }
+        //? if >=26.1 {
+        /*Keep.endFrame();
+        if (dev.ranastudios.crystal.render.compat.SodiumCompat.usable()) {
+            dev.ranastudios.crystal.render.compat.sodium.TerrainUniforms.endFrame();
+        }
+        *///?}
     }
 
     /** The fog buffer for things that keep their colour (the hand); null before the first world frame. */
     public static GpuBufferSlice keepFog() {
         return keepSlice;
     }
+
+    /** The keep fog with the rim light (players); null before the first world frame. */
+    public static GpuBufferSlice rimFog() {
+        return rimSlice;
+    }
+
+    //? if >=26.1 {
+    /*/^* The preview's fog buffers [grey, keep, rim] while it draws, else null (the world's). ^/
+    private static GpuBufferSlice[] previewing;
+
+    /^* Draws the Crystal Options preview with its own fog buffers (see previewFogs). ^/
+    public static void previewing(GpuBufferSlice[] fogs) {
+        previewing = fogs;
+    }
+
+    /^* The fog buffer a keep twin draws with (Keep), or null to leave the pass's own. ^/
+    public static GpuBufferSlice fogFor(Keep.Mode mode) {
+        if (previewing != null) {
+            return previewing[mode == Keep.Mode.GREY ? 0 : mode == Keep.Mode.KEEP ? 1 : 2];
+        }
+        return switch (mode) {
+            case KEEP -> keepSlice;
+            case RIM -> rimSlice;
+            case GREY -> null;
+        };
+    }
+    *///?}
 
     // ------------------------------------------------------------------ keep step
 
@@ -279,7 +332,20 @@ public final class Grade {
         return true;
     }
 
-    private static void keepStage(WorldRenderContext ctx) {
+    //? if >=26.1 {
+    /*/^* 26.1: anchors are submitted with keep-colour twins of their render types; kept entities go through Keep. ^/
+    private static void collectKeep(net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext ctx) {
+        if (!CrystalMode.on() || keepDrawers.isEmpty()) {
+            return;
+        }
+        net.minecraft.client.renderer.SubmitNodeCollector collector = ctx.submitNodeCollector();
+        boolean grading = active();
+        for (KeepDrawer r : keepDrawers) {
+            r.draw(ctx.poseStack(), (pose, type, g) -> collector.submitCustomGeometry(pose, grading ? Keep.twin(type, Keep.Mode.KEEP) : type, g));
+        }
+    }
+    *///?} else {
+    private static void keepStage(net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext ctx) {
         // Crystal mode off: nothing of CC's runs here, and vanilla's batching is left exactly as it was
         if (!CrystalMode.on()) {
             deferred.clear();
@@ -295,9 +361,9 @@ public final class Grade {
             deferredPlayers.clear();
             return;
         }
-        CameraRenderState camera = lr.crystal$levelRenderState().cameraRenderState;
+        net.minecraft.client.renderer.state.CameraRenderState camera = lr.crystal$levelRenderState().cameraRenderState;
         PoseStack pose = new PoseStack();
-        MultiBufferSource.BufferSource buffers = lr.crystal$renderBuffers().bufferSource();
+        net.minecraft.client.renderer.MultiBufferSource.BufferSource buffers = lr.crystal$renderBuffers().bufferSource();
         // Whatever is still batched belongs to the graded step
         buffers.endBatch();
         RenderSystem.setShaderFog(keepSlice);
@@ -306,8 +372,8 @@ public final class Grade {
                 lr.crystal$entityRenderDispatcher().submit(d.state(), camera, d.x(), d.y(), d.z(), pose, lr.crystal$submitNodeStorage());
             }
             lr.crystal$featureRenderDispatcher().renderAllFeatures();
-            for (var r : keepDrawers) {
-                r.accept(ctx);
+            for (KeepDrawer r : keepDrawers) {
+                r.draw(ctx.matrices(), (p, type, g) -> g.render(p.last(), ctx.consumers().getBuffer(type)));
             }
             buffers.endBatch();
             if (!deferredPlayers.isEmpty()) {
@@ -325,6 +391,7 @@ public final class Grade {
             deferredPlayers.clear();
         }
     }
+    //?}
 
     // ------------------------------------------------------------------ highlighted items
 

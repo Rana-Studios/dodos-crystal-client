@@ -21,7 +21,6 @@ import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
 import org.jspecify.annotations.Nullable;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -91,6 +90,7 @@ public final class CrystalOptionsScreen extends Screen {
 
     public CrystalOptionsScreen(Screen parent) {
         super(Component.translatable("crystal.options.title"));
+        dev.ranastudios.crystal.compat.Mc.bindItems();
         this.parent = parent;
         open.setTarget(1.0);
     }
@@ -389,14 +389,14 @@ public final class CrystalOptionsScreen extends Screen {
             return true;
         }
         Row r = rowAt(mx, my);
-        if (r != null && "restore_kits".equals(r.action()) && event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+        if (r != null && "restore_kits".equals(r.action()) && event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             if (mx >= rowsX + rowsW - 16 - 80) {
                 int n = KitLoader.store().restoreDefaults(System.currentTimeMillis());
                 say(n == 0 ? Component.translatable("crystal.kits.restore.none") : Component.translatable("crystal.kits.restore.ok", n));
             }
             return true;
         }
-        if (r == null || r.opt() == null || event.button() != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+        if (r == null || r.opt() == null || event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
             return false;
         }
         Opt<?> o = r.opt();
@@ -547,10 +547,10 @@ public final class CrystalOptionsScreen extends Screen {
     public boolean keyPressed(KeyEvent event) {
         if (capturing != null) {
             int key = event.key();
-            if (key == GLFW.GLFW_KEY_ESCAPE) {
+            if (key == InputConstants.KEY_ESCAPE) {
                 capturing = null;
             } else {
-                change(capturing, key == GLFW.GLFW_KEY_BACKSPACE || key == GLFW.GLFW_KEY_DELETE ? Opt.Key.UNBOUND : key);
+                change(capturing, key == InputConstants.KEY_BACKSPACE || key == InputConstants.KEY_DELETE ? Opt.Key.UNBOUND : key);
                 capturing = null;
             }
             return true;
@@ -861,7 +861,7 @@ public final class CrystalOptionsScreen extends Screen {
         if (aesthetic) {
             g.fillGradient(previewX + 1, previewY + 1, previewX + previewW - 1, previewY + sceneH,
                 Grade.previewColour(0xFF6F9EF5), Grade.previewColour(0xFFC4DAFF));
-            int slots = Math.min(STRIP_ITEMS.size(), (previewW - 6) / 18);
+            int slots = Math.min(Strip.ITEMS.size(), (previewW - 6) / 18);
             inventoryStrip(g, previewX + (previewW - slots * 18) / 2, previewY + sceneH + 5, slots);
         }
         PreviewRenderer.Scene scene = switch (tab) {
@@ -877,8 +877,14 @@ public final class CrystalOptionsScreen extends Screen {
             yaw += 0.25f;
         }
         float scale = previewW / (scene == PreviewRenderer.Scene.AESTHETIC ? 3.4f : 3.2f);
+        //? if >=26.1 {
+        /*// The preview is never inside a scissored area here (the scrolling rows end above it)
+        ((dev.ranastudios.crystal.mixin.ui.GuiGraphicsAccessor) g).crystal$guiRenderState().addPicturesInPictureState(new PreviewRenderer.State(scene,
+            yaw, pitch, previewX + 1, previewY + 1, previewX + previewW - 1, previewY + sceneH - 1, scale, null));
+        *///?} else {
         g.guiRenderState.submitPicturesInPictureState(new PreviewRenderer.State(scene, yaw, pitch,
             previewX + 1, previewY + 1, previewX + previewW - 1, previewY + sceneH - 1, scale, g.scissorStack.peek()));
+        //?}
         String hint = Component.translatable("crystal.options.preview_drag").getString();
         g.drawString(font, hint, previewX + 4, aesthetic ? previewY + 4 : previewY + sceneH - 11, aesthetic ? 0xAA20242C : Style.TEXT_FAINT, false);
         if (!Grade.wanted() && tab == Opt.Tab.AESTHETIC) {
@@ -890,7 +896,9 @@ public final class CrystalOptionsScreen extends Screen {
     /** Height of the inventory strip under the Aesthetic scene. */
     private static final int STRIP = 30;
     private static final net.minecraft.resources.Identifier INVENTORY = net.minecraft.resources.Identifier.withDefaultNamespace("textures/gui/container/inventory.png");
-    private static final List<net.minecraft.world.item.ItemStack> STRIP_ITEMS = List.of(
+    /** Made when first drawn (26.1 can't make item stacks before the items' data is attached). */
+    private static final class Strip {
+        static final List<net.minecraft.world.item.ItemStack> ITEMS = List.of(
         new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.NETHERITE_SWORD),
         new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ENDER_PEARL, 16),
         new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OBSIDIAN, 64),
@@ -900,6 +908,7 @@ public final class CrystalOptionsScreen extends Screen {
         new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GLOWSTONE, 64),
         new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TOTEM_OF_UNDYING),
         new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.EXPERIENCE_BOTTLE, 64));
+    }
 
     /** A row of vanilla's inventory, drawn exactly as inventory screens are: dark or not, with the refill backgrounds. */
     private void inventoryStrip(GuiGraphics g, int x, int y, int slots) {
@@ -908,9 +917,9 @@ public final class CrystalOptionsScreen extends Screen {
         g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, INVENTORY, x + slots * 18, y - 1, 169f, 141f, 1, 20, 256, 256);
         for (int i = 0; i < slots; i++) {
             int sx = x + 1 + i * 18;
-            RefillHighlight.slot(g, sx, y + 1, STRIP_ITEMS.get(i));
-            g.renderItem(STRIP_ITEMS.get(i), sx, y + 1);
-            g.renderItemDecorations(font, STRIP_ITEMS.get(i), sx, y + 1);
+            RefillHighlight.slot(g, sx, y + 1, Strip.ITEMS.get(i));
+            g.renderItem(Strip.ITEMS.get(i), sx, y + 1);
+            g.renderItemDecorations(font, Strip.ITEMS.get(i), sx, y + 1);
         }
     }
 
@@ -970,14 +979,19 @@ public final class CrystalOptionsScreen extends Screen {
 
     /** A real left click at (x, y) in GUI units (self test). */
     public void clickForTest(double x, double y) {
-        mouseClicked(new net.minecraft.client.input.MouseButtonEvent(x, y, new net.minecraft.client.input.MouseButtonInfo(0, 0)), false);
-        mouseReleased(new net.minecraft.client.input.MouseButtonEvent(x, y, new net.minecraft.client.input.MouseButtonInfo(0, 0)));
+        mouseClicked(new net.minecraft.client.input.MouseButtonEvent(x, y, new net.minecraft.client.input.MouseButtonInfo(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT, 0)), false);
+        mouseReleased(new net.minecraft.client.input.MouseButtonEvent(x, y, new net.minecraft.client.input.MouseButtonInfo(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT, 0)));
     }
 
     /** The centre of a crystal preset button (self test). */
     public int[] presetButtonCentre(String preset) {
         CButton b = presetButtons.get(CRYSTAL_PRESETS.indexOf(preset));
         return new int[]{b.getX() + b.getWidth() / 2, b.getY() + b.getHeight() / 2};
+    }
+
+    /** Runs a crystal preset button's action without a click (self test). */
+    public void pressPresetForTest(String preset) {
+        presetButtons.get(CRYSTAL_PRESETS.indexOf(preset)).onPress(null);
     }
 
     /** Changes a setting the way a control on this screen does (self test). */

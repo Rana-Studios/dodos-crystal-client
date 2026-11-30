@@ -20,7 +20,7 @@ stonecutter {
     kotlinController = false
     centralScript = 'build.gradle'
     create('client') {
-        versions '1.21.11'
+        versions '1.21.11', '26.3'
         vcsVersion = '1.21.11'
     }
 }

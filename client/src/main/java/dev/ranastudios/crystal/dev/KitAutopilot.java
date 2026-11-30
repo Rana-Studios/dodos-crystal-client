@@ -167,7 +167,8 @@ public final class KitAutopilot {
                 LOGGER.warn("Crystal kit {}: {} of {} items decode", id, stacks.size(), k.items.size());
             }
             for (var e : k.items.entrySet()) {
-                JsonObject back = KitStacks.encode(stacks.get(e.getKey()), reg);
+                ItemStack decoded = stacks.get(e.getKey());
+                JsonObject back = decoded == null ? null : KitStacks.encode(decoded, reg);
                 if (back == null || !Kit.fromJson(wrap(back)).items.get(0).equals(Kit.fromJson(wrap(e.getValue())).items.get(0))
                         || !KitItem.enchantments(back).equals(KitItem.enchantments(e.getValue()))
                         || KitItem.count(back) != KitItem.count(e.getValue())
@@ -505,7 +506,7 @@ public final class KitAutopilot {
                     check("server: item with a custom name refused (" + s.text().getString() + ")",
                         !s.ok() && s.text().getString().contains("extra item data"));
                     mc.player.getInventory().setSelectedSlot(0);
-                    mc.player.drop(true);
+                    dev.ranastudios.crystal.compat.Mc.dropStack(mc);
                     next(now);
                 }
             }

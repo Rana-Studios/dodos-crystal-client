@@ -13,7 +13,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(AbstractContainerScreen.class)
 abstract class ContainerScreenMixin {
 
+    //? if >=26.1 {
+    /*@Inject(method = "extractSlot", at = @At("HEAD"))
+    *///?} else {
     @Inject(method = "renderSlot", at = @At("HEAD"))
+    //?}
     private void crystal$refill(GuiGraphics g, Slot slot, int mouseX, int mouseY, CallbackInfo ci) {
         RefillHighlight.slot(g, slot.x, slot.y, slot.getItem());
     }

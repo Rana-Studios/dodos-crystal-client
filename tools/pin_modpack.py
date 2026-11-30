@@ -1,9 +1,12 @@
-"""Pins CC's optimization pack (M9, D-01, D-61): for each mod, the Modrinth version for Minecraft
-1.21.11 on Fabric, its file, size and sha512, and the mod id inside the jar. Writes
-client/src/main/resources/crystal/modpack.json, which CC reads on first launch to download the pack.
+"""Pins CC's optimization pack (M9, D-01, D-61): for each mod, the Modrinth version for one Minecraft
+version on Fabric, its file, size and sha512, and the mod id inside the jar. Writes
+client/src/main/resources/crystal/modpack-<minecraft>.json; each version's jar carries its own as
+crystal/modpack.json (client/build.gradle), which CC reads on first launch to download the pack (M10).
 
-Run it to refresh the file from the pinned versions:  python -I tools/pin_modpack.py
-Move the pins to the newest versions:                python -I tools/pin_modpack.py --update
+Run it to refresh the file from the pinned versions:  python -I tools/pin_modpack.py [--mc 26.3]
+Move the pins to the newest versions:                python -I tools/pin_modpack.py --update [--mc 26.3]
+A mod with no Fabric build for that Minecraft version is left out of that version's pack and named
+in the output; Sodium never is (CC's terrain shader patch is written for an exact Sodium version).
 Every jar is downloaded once into build/modpack-check/ (its own folder, read as data only) to read
 its fabric.mod.json: the mod id CC looks for, and its required dependencies, which must all be in
 the pack, in Minecraft or in Fabric (a mod needing something else would crash the game).
@@ -20,14 +23,16 @@ import urllib.request
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-OUT = ROOT / "client" / "src" / "main" / "resources" / "crystal" / "modpack.json"
+GAME = sys.argv[sys.argv.index("--mc") + 1] if "--mc" in sys.argv else "1.21.11"
+OUT = ROOT / "client" / "src" / "main" / "resources" / "crystal" / f"modpack-{GAME}.json"
 CHECK = ROOT / "build" / "modpack-check"
-GAME = "1.21.11"
+# The Sodium version CC's terrain patch is written for, per Minecraft version (client/versions/*/gradle.properties)
+SODIUM = {"1.21.11": "mc1.21.11-0.8.14-fabric", "26.3": "mc26.3-0.9.3-fabric"}
 UA = {"User-Agent": "dodos-crystal-client-build (modpack pin)"}
 
 # Modrinth project, and an exact version number when CC needs one (its Sodium mixins target 0.8.14)
 PACK = [
-    ("sodium", "mc1.21.11-0.8.14-fabric", "Faster rendering"),
+    ("sodium", SODIUM.get(GAME), "Faster rendering"),
     ("lithium", None, "Faster game logic (practice worlds run on your computer)"),
     ("ferrite-core", None, "Less memory"),
     ("immediatelyfast", None, "Faster HUD, text and GUI drawing"),
@@ -41,8 +46,9 @@ PACK = [
 # Mods that do a pack mod's job, so CC shows "Replaced by X" rather than "Doesn't work with X" (D-63).
 # Only mods the pack mod itself refuses to run with count (its "breaks")
 SAME_JOB = {"sodium": ["vulkanmod", "embeddium", "canvas", "optifabric"]}
-# Ids every Fabric game has: Minecraft, Java, the loader, Fabric API and its modules
-PROVIDED = {"minecraft", "java", "fabricloader", "fabric", "fabric-api"}
+# Ids every Fabric game has: Minecraft, Java, the loader (which has carried MixinExtras since 0.15), Fabric API and
+# its modules
+PROVIDED = {"minecraft", "java", "fabricloader", "mixinextras", "fabric", "fabric-api"}
 
 
 def get(url):
@@ -75,7 +81,10 @@ def main():
         else:
             versions = [v for v in versions if v["version_type"] == "release"] or versions
         if not versions:
-            sys.exit(f"{slug}: no Fabric version for {GAME}")
+            if slug == "sodium":
+                sys.exit(f"{slug}: no Fabric version {exact} for {GAME}")
+            print(f"{slug:18} left out: no Fabric version for {GAME}")
+            continue
         v = versions[0]  # newest first
         f = next(x for x in v["files"] if x["primary"])
         jar = CHECK / f["filename"]

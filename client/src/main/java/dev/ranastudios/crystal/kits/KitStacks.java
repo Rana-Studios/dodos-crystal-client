@@ -3,6 +3,7 @@ package dev.ranastudios.crystal.kits;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
+import dev.ranastudios.crystal.compat.Mc;
 import dev.ranastudios.crystal.protocol.kit.Kit;
 import dev.ranastudios.crystal.protocol.kit.KitItem;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -43,6 +44,7 @@ public final class KitStacks {
         if (vanilla == null) {
             vanilla = VanillaRegistries.createLookup();
         }
+        Mc.bindItems(vanilla);
         return vanilla;
     }
 

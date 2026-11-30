@@ -106,7 +106,7 @@ public final class DelveCombat {
             }
             lastEnvironmental.put(victim.getUUID(), now);
         }
-        victim.invulnerableTime = 0;
+        dev.ranastudios.crystal.compat.Mc.setInvulnerableTime(victim, 0);
         if (!(victim instanceof Player)) {
             return amount;
         }
@@ -126,7 +126,7 @@ public final class DelveCombat {
 
     /** End of hurtServer: no invulnerability window afterwards; queue the air knockback. */
     public static void afterHurt(LivingEntity victim, DamageSource src, boolean hurt) {
-        victim.invulnerableTime = 0;
+        dev.ranastudios.crystal.compat.Mc.setInvulnerableTime(victim, 0);
         DelveRules.AirKnockback k = DelveRules.get().airKnockback;
         if (!hurt || !k.enabled || (k.playersOnly && !(victim instanceof Player))) {
             return;
@@ -195,7 +195,7 @@ public final class DelveCombat {
                 Vec3 push = p.getEyePosition().subtract(origin);
                 if (push.lengthSqr() > 1.0E-6) {
                     p.setDeltaMovement(p.getDeltaMovement().add(push.normalize().scale(knockback * falloff * cover)));
-                    p.hurtMarked = true;
+                    dev.ranastudios.crystal.compat.Mc.syncVelocity(p);
                 }
             }
         }
@@ -384,7 +384,7 @@ public final class DelveCombat {
         }
         if (changed) {
             v.setDeltaMovement(x, y, z);
-            v.hurtMarked = true;
+            dev.ranastudios.crystal.compat.Mc.syncVelocity(v);
         }
     }
 }

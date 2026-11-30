@@ -35,6 +35,6 @@ abstract class GuiGraphicsDarkMixin {
     @ModifyVariable(method = "drawString(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;IIIZ)V",
         at = @At("HEAD"), argsOnly = true, ordinal = 2)
     private int crystal$title(int colour) {
-        return DarkGui.text(colour);
+        return DarkGui.textColour(colour);
     }
 }

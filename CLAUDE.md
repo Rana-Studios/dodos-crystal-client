@@ -11,7 +11,7 @@ memory of a previous session.
 
 | File | Covers |
 |---|---|
-| `docs/DESIGN-v0_28.md` | everything: toggle, practice, kits, HUD, multiplayer, options, visuals, bundled mods, architecture, milestones |
+| `docs/DESIGN-v0_31.md` | everything: toggle, practice, kits, HUD, multiplayer, options, visuals, bundled mods, architecture, milestones |
 | `docs/DECISIONS.md` | resolved decisions with reasoning — check before re-opening anything |
 | `docs/ai-combat-fight-script.md` | how the AI Combat bot decides what to do (Edo's fight script, D-58); `python tools/ai_situations.py` lists every situation |
 
@@ -35,7 +35,7 @@ shared code in `client/src/`, one project per Minecraft version in `client/versi
 so every client task names its version (`:client:1.21.11:...` below; jars in
 `client/versions/<version>/build/libs/`). The Python self tests take `--mc <version>` (1.21.11 by default). Run: `./gradlew :client:1.21.11:runClient`. Self test with screenshots and the
 terrain shader bench: `./gradlew :client:1.21.11:runAutopilot` (`-PtitleOnly`,
-`-Pnopatch`). Fast restart prototype: `./gradlew :client:1.21.11:runRelaunch`. Practice worlds self test
+`-Pnopatch`). Every mixin failure in one launch instead of the first (porting): `-PmixinAudit` on `runAutopilot`. Fast restart prototype: `./gradlew :client:1.21.11:runRelaunch`. Practice worlds self test
 (create, play, restart, leave, reopen, duplicate, export, import, Recycle Bin):
 `./gradlew :client:1.21.11:runPracticeTest`; it logs "Crystal practice check" lines.
 Delve rules self test: `./gradlew :client:1.21.11:runDelveTest` ("Crystal delve check"
@@ -56,9 +56,10 @@ rulesets): `./gradlew :client:1.21.11:runStage3Test` ("Crystal stage3 check" lin
 `./gradlew :client:1.21.11:runAiTest` ("Crystal ai check" lines). M8 stage 1 (Custom worlds against a real Paper server: EULA, boot, join, CrystalCore,
 SimpleWarps, stop, crash clean-up): `./gradlew :client:1.21.11:runCustomTest` ("Crystal custom check" lines). M9 stage 1 (the optimization pack on a first launch, run like a launcher, nine launches of
 `client/run-setup/`): `python -I tools/setup_test.py` ("Crystal setup check" lines); refresh the pack's saved rules with
-`python -I tools/pin_modpack.py` (`--update` moves the pins to the newest versions). M9 stage 2 (the Mods screen in the same launcher-like run,
+`python -I tools/pin_modpack.py --mc <version>` (one file per Minecraft version; `--update` moves the pins to the newest versions). M9 stage 2 (the Mods screen in the same launcher-like run,
 seven games of `client/run-mods/`, five of them started by Restart now): `python -I tools/mods_test.py`
-("Crystal mods check" lines). The title logo and the Pebble icons: `python -I tools/make_title_art.py` (previews in
+("Crystal mods check" lines). On 26.3 the launcher-like tests can fail from Minecraft's own startup crash
+(exit code 0xC0000005 at font loading, even with no mods; D-72): check the exit code before blaming CC. The title logo and the Pebble icons: `python -I tools/make_title_art.py` (previews in
 `build/title-art/`). The title
 screen with real mod jars (Essential, Barium, Mod Menu), run like a launcher:
 `./gradlew :client:1.21.11:prodTitleTest`, with the jars in `client/run-prod/extra-mods`.

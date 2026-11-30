@@ -26,7 +26,12 @@ import java.util.function.Consumer;
  * {@code .crystal/runtime/}. A jar whose hash no longer matches is downloaded again.
  */
 public final class PaperRuntime {
+    /** The Paper version: the same Minecraft version as the game (M10). Newest stable build, else the newest one. */
+    //? if >=26.1 {
+    /*public static final String VERSION = "26.3";
+    *///?} else {
     public static final String VERSION = "1.21.11";
+    //?}
     private static final String API = "https://fill.papermc.io/v3/projects/paper/versions/" + VERSION + "/builds";
     private static final String AGENT = "DodosCrystalClient (custom worlds)";
 

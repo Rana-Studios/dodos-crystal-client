@@ -8,9 +8,7 @@ import dev.ranastudios.crystal.rules.DelveAnchors;
 import dev.ranastudios.crystal.rules.DelveRules;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
@@ -53,11 +51,11 @@ public final class DelveAnchorRenderer {
         ClientChunkEvents.CHUNK_LOAD.register((level, chunk) -> scan(chunk));
         ClientChunkEvents.CHUNK_UNLOAD.register((level, chunk) -> {
             ChunkPos cp = chunk.getPos();
-            anchors.removeIf(p -> BlockPos.getX(p) >> 4 == cp.x && BlockPos.getZ(p) >> 4 == cp.z);
+            anchors.removeIf(p -> BlockPos.getX(p) >> 4 == cp.getMinBlockX() >> 4 && BlockPos.getZ(p) >> 4 == cp.getMinBlockZ() >> 4);
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> anchors.clear());
         // Drawn in the keep-colour step: the Delve charge texture and CC's pips are never greyed
-        dev.ranastudios.crystal.render.grade.Grade.addKeepDrawer(DelveAnchorRenderer::render);
+        dev.ranastudios.crystal.render.grade.Grade.addKeepDrawer(DelveAnchorRenderer::drawAnchors);
     }
 
     public static void changed(BlockPos pos, boolean isAnchor) {
@@ -96,13 +94,13 @@ public final class DelveAnchorRenderer {
         return playing != null && WorldMeta.DELVE.equals(playing.meta().ruleset);
     }
 
-    private static void render(WorldRenderContext ctx) {
+    private static void drawAnchors(PoseStack pose, dev.ranastudios.crystal.render.model.CrystalRenderer.Sink sink) {
         if (anchors.isEmpty()) {
             return;
         }
         if (!delveWorld()) {
             if (AnchorPips.on()) {
-                AnchorPips.render(ctx, anchors);
+                AnchorPips.render(pose, sink, anchors);
             }
             return;
         }
@@ -111,7 +109,6 @@ public final class DelveAnchorRenderer {
             return;
         }
         Vec3 cam = mc.gameRenderer.getMainCamera().position();
-        PoseStack pose = ctx.matrices();
         int max = DelveRules.get().anchor.maxCharges;
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (long packed : anchors) {
@@ -120,16 +117,20 @@ public final class DelveAnchorRenderer {
                 continue;
             }
             int charges = Math.clamp(DelveAnchors.clientCharges(pos), 0, Math.min(max, TEXTURES.length - 1));
-            VertexConsumer vc = ctx.consumers().getBuffer(RenderTypes.entitySolid(TEXTURES[charges]));
+            // Anchors are opaque: each face is lit from the block it faces
+            Direction[] faces = Direction.values();
+            int[] light = new int[faces.length];
+            for (int i = 0; i < faces.length; i++) {
+                light[i] = dev.ranastudios.crystal.compat.Mc.lightAt(mc.level, pos.relative(faces[i]));
+            }
             pose.pushPose();
             pose.translate(pos.getX() + 0.5 - cam.x, pos.getY() + 0.5 - cam.y, pos.getZ() + 0.5 - cam.z);
             pose.scale(SCALE, SCALE, SCALE);
-            PoseStack.Pose last = pose.last();
-            for (Direction face : Direction.values()) {
-                // Anchors are opaque: each face is lit from the block it faces
-                int light = LevelRenderer.getLightColor(mc.level, pos.relative(face));
-                face(vc, last, face, light);
-            }
+            sink.geometry(pose, RenderTypes.entitySolid(TEXTURES[charges]), (last, vc) -> {
+                for (int i = 0; i < faces.length; i++) {
+                    face(vc, last, faces[i], light[i]);
+                }
+            });
             pose.popPose();
         }
     }

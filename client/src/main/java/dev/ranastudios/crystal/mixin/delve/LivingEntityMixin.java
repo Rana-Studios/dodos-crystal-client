@@ -67,8 +67,14 @@ abstract class LivingEntityMixin {
     }
 
     /** A Delve blast pushes once, itself; the hurt knockback of each blow is dropped. */
+    //? if >=26.1 {
+    /*@Inject(method = "knockback(DDDLnet/minecraft/world/damagesource/DamageSource;FZ)V", at = @At("HEAD"), cancellable = true)
+    private void crystal$blastPushesOnce(double strength, double x, double z, net.minecraft.world.damagesource.DamageSource source,
+                                         float amount, boolean b, CallbackInfo ci) {
+    *///?} else {
     @Inject(method = "knockback", at = @At("HEAD"), cancellable = true)
     private void crystal$blastPushesOnce(double strength, double x, double z, CallbackInfo ci) {
+    //?}
         if (DrillManager.protects(crystal$self())
                 || (crystal$self() instanceof Player p && DelveCombat.dealing() && DelveWorld.on(p.level()))) {
             ci.cancel();

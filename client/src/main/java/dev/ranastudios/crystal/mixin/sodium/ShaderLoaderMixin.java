@@ -1,5 +1,8 @@
 package dev.ranastudios.crystal.mixin.sodium;
 
+// Sodium 0.6-0.8 (Minecraft 1.21.x) only: Sodium 0.9 for 26.1 has no GL shader classes (M10, D-68)
+//? if <26.1 {
+
 import dev.ranastudios.crystal.render.compat.sodium.TerrainSaturation;
 import net.caffeinemc.mods.sodium.client.gl.shader.ShaderLoader;
 import net.minecraft.resources.Identifier;
@@ -23,3 +26,4 @@ abstract class ShaderLoaderMixin {
         }
     }
 }
+//?}

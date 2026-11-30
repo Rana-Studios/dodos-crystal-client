@@ -12,7 +12,11 @@ import net.fabricmc.loader.api.metadata.version.VersionPredicate;
  */
 public final class SodiumCompat {
     /** The Sodium versions CC's terrain patches are written for. */
+    //? if >=26.1 {
+    /*public static final String RANGE = ">=0.9.3 <0.10";
+    *///?} else {
     public static final String RANGE = ">=0.8.14 <0.9";
+    //?}
     private static Boolean usable;
 
     private SodiumCompat() {}

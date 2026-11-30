@@ -1,5 +1,6 @@
 package dev.ranastudios.crystal.ui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.ranastudios.crystal.kits.ClientFacts;
 import dev.ranastudios.crystal.kits.KitLoader;
 import dev.ranastudios.crystal.kits.KitStacks;
@@ -30,7 +31,6 @@ import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import org.jspecify.annotations.Nullable;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -366,7 +366,7 @@ public final class KitEditScreen extends Screen {
         }
         int s = slotAt(mx, my);
         if (s >= 0) {
-            if (event.button() == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
+            if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
                 slots[s] = ItemStack.EMPTY;
                 if (selected == s) {
                     selected = -1;
@@ -387,7 +387,7 @@ public final class KitEditScreen extends Screen {
         if (clickPanel(mx, my, event.button(), event.hasShiftDown())) {
             return true;
         }
-        if (!carried.isEmpty() && event.button() == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
+        if (!carried.isEmpty() && event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
             carried = ItemStack.EMPTY;
             return true;
         }
@@ -444,15 +444,15 @@ public final class KitEditScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (event.key() == GLFW.GLFW_KEY_ESCAPE && !carried.isEmpty()) {
+        if (event.key() == InputConstants.KEY_ESCAPE && !carried.isEmpty()) {
             carried = ItemStack.EMPTY;
             return true;
         }
-        if (event.key() == GLFW.GLFW_KEY_S && event.hasControlDown()) {
+        if (event.key() == InputConstants.KEY_S && event.hasControlDown()) {
             save();
             return true;
         }
-        if ((event.key() == GLFW.GLFW_KEY_DELETE) && selected >= 0 && getFocused() != nameBox && getFocused() != searchBox) {
+        if ((event.key() == InputConstants.KEY_DELETE) && selected >= 0 && getFocused() != nameBox && getFocused() != searchBox) {
             slots[selected] = ItemStack.EMPTY;
             selected = -1;
             return true;
@@ -526,7 +526,7 @@ public final class KitEditScreen extends Screen {
         }
         ItemStack s = slots[selected];
         PanelRow row = rows.get(i);
-        boolean left = button == GLFW.GLFW_MOUSE_BUTTON_LEFT;
+        boolean left = button == InputConstants.MOUSE_BUTTON_LEFT;
         switch (row.kind()) {
             case ROW_COUNT -> {
                 int step = shift ? 16 : 1;

@@ -1,5 +1,6 @@
 package dev.ranastudios.crystal.ui;
 
+import dev.ranastudios.crystal.compat.Mc;
 import dev.ranastudios.crystal.drills.DrillRun;
 import dev.ranastudios.crystal.practice.PracticeSession;
 import dev.ranastudios.crystal.practice.PracticeWorlds;
@@ -46,7 +47,7 @@ public final class DrillHud {
         double dt = lastFrame == 0 ? 0 : (nanos - lastFrame) / 1e9;
         lastFrame = nanos;
         PracticeSession.Hud hud = PracticeSession.hud();
-        boolean show = PracticeWorlds.playing() != null && !mc.options.hideGui;
+        boolean show = PracticeWorlds.playing() != null && !Mc.guiHidden(mc);
         slide.setTarget(show && hud.phase() == PracticeSession.Phase.RUNNING ? 1.0 : 0.0);
         slide.update(dt);
         if (!show) {

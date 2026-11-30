@@ -1,5 +1,6 @@
 package dev.ranastudios.crystal.ui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.ranastudios.crystal.drills.DrillManager;
 import dev.ranastudios.crystal.drills.DrillRun;
 import dev.ranastudios.crystal.drills.Rank;
@@ -16,7 +17,6 @@ import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.Util;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -197,7 +197,7 @@ public final class ResultsScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (event.key() == GLFW.GLFW_KEY_SPACE) {
+        if (event.key() == InputConstants.KEY_SPACE) {
             if (stamped() && spaceUpSinceOpen) {
                 again();
             }
@@ -208,7 +208,7 @@ public final class ResultsScreen extends Screen {
 
     @Override
     public boolean keyReleased(KeyEvent event) {
-        if (event.key() == GLFW.GLFW_KEY_SPACE) {
+        if (event.key() == InputConstants.KEY_SPACE) {
             spaceUpSinceOpen = true;
         }
         return super.keyReleased(event);
@@ -218,7 +218,11 @@ public final class ResultsScreen extends Screen {
     public void added() {
         super.added();
         // Space not held when the screen opens: the next press is already a fresh one
-        spaceUpSinceOpen = GLFW.glfwGetKey(minecraft.getWindow().handle(), GLFW.GLFW_KEY_SPACE) != GLFW.GLFW_PRESS;
+        //? if >=26.1 {
+        /*spaceUpSinceOpen = !InputConstants.isKeyDown(InputConstants.KEY_SPACE);
+        *///?} else {
+        spaceUpSinceOpen = !InputConstants.isKeyDown(minecraft.getWindow(), InputConstants.KEY_SPACE);
+        //?}
     }
 
     @Override

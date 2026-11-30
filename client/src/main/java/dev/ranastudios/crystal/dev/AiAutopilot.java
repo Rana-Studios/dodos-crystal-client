@@ -185,6 +185,9 @@ public final class AiAutopilot {
             gapplesAt300 = st.gapples;
             d.setHealth(10.0f);
             d.setAbsorptionAmount(0.0f);
+            // An apple eaten just before leaves up to 5 s of Regeneration, and the bot rightly waits that out:
+            // this window is for the low-health rule only
+            d.removeEffect(net.minecraft.world.effect.MobEffects.REGENERATION);
         }
         if (ticks == 400 && st != null) {
             gapplesAt400 = st.gapples;

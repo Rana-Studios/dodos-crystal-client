@@ -28,6 +28,7 @@ public final class DrillScreen extends Screen {
 
     public DrillScreen(Screen parent) {
         super(Component.translatable("crystal.drillmenu.title"));
+        dev.ranastudios.crystal.compat.Mc.bindItems();
         this.parent = parent;
     }
 

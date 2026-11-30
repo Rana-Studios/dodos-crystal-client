@@ -1,6 +1,5 @@
 package dev.ranastudios.crystal.kits;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.logging.LogUtils;
 import dev.ranastudios.crystal.bridge.BridgeClient;
 import dev.ranastudios.crystal.config.CrystalConfig;
@@ -64,7 +63,7 @@ public final class KitLoader {
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             int key = CrystalConfig.get(Settings.LOAD_KIT_KEY);
             boolean down = key != Opt.Key.UNBOUND && mc.screen == null
-                && InputConstants.isKeyDown(mc.getWindow(), key);
+                && dev.ranastudios.crystal.compat.Mc.keyDown(mc, key);
             if (down && !keyWasDown && CrystalMode.on() && mc.player != null) {
                 loadSelected();
             }
