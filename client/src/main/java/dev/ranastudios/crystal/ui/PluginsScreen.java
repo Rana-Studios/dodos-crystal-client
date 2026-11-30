@@ -93,7 +93,7 @@ public final class PluginsScreen extends Screen {
         panelH = height - panelY - 58;
         refresh();
         addRenderableWidget(new CButton(width / 2 - 154, height - 28, 150, 20, Component.translatable("crystal.plugins.open"),
-            b -> Util.getPlatform().openPath(CustomWorlds.library())));
+            b -> dev.ranastudios.crystal.compat.Mc.openPath(CustomWorlds.library())));
         addRenderableWidget(new CButton(width / 2 + 4, height - 28, 150, 20, Component.translatable("gui.done"), CButton.Kind.PRIMARY,
             b -> onClose()));
     }

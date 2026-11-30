@@ -45,9 +45,10 @@ import java.util.Set;
 
 /**
  * Both button sets live in the one vanilla title screen; the crystal-mode spring
- * slides one set out and the other in, so toggling never switches screens. The
- * bottom row (Options, Quit, Accessibility) and the copyright line belong to both
- * sets and stay put. The crystal button replaces the language button in both
+ * slides one set out and the other in, so toggling never switches screens.
+ * Options and Quit belong to both sets and stay put; Accessibility slides out with
+ * the vanilla set, and the version and copyright lines fade out in place (D-70).
+ * The crystal button replaces the language button in both
  * modes (language stays reachable in Options); it is the one CC trace with
  * crystal mode off. Buttons other mods add (Mod Menu's "Mods") belong to the
  * vanilla set: shown in vanilla mode where that mod put them, hidden in crystal
@@ -57,12 +58,14 @@ import java.util.Set;
 abstract class TitleScreenMixin extends Screen implements TitleArrange.Target {
     /** How far a button set travels while fading, in GUI pixels. */
     @Unique private static final int SLIDE = 24;
-    @Unique private static final Set<String> SHARED = Set.of("menu.options", "menu.quit", "options.accessibility",
-        "accessibility.onboarding.accessibility.button");
+    /** In both sets: crystal mode keeps only Practice, Multiplayer, Mods, the crystal button and these (D-70). */
+    @Unique private static final Set<String> SHARED = Set.of("menu.options", "menu.quit");
 
     @Unique private final List<AbstractWidget> crystal$vanilla = new ArrayList<>();
     @Unique private final List<AbstractWidget> crystal$crystal = new ArrayList<>();
     @Unique private final Map<AbstractWidget, Integer> crystal$baseY = new IdentityHashMap<>();
+    /** The copyright line: fades out in place with crystal mode on (D-70). */
+    @Unique private final List<AbstractWidget> crystal$fade = new ArrayList<>();
     /** Every widget already sorted (or deliberately left alone), so late arrivals are spotted. */
     @Unique private final Set<GuiEventListener> crystal$seen = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
 
@@ -76,17 +79,22 @@ abstract class TitleScreenMixin extends Screen implements TitleArrange.Target {
         crystal$vanilla.clear();
         crystal$crystal.clear();
         crystal$baseY.clear();
+        crystal$fade.clear();
         crystal$seen.clear();
         AbstractWidget language = null;
 
         // Everything vanilla or other mods put on the title screen slides out,
-        // except the shared bottom row and the copyright line
+        // except Options and Quit; the copyright line fades in place
         // The crystal set starts where Singleplayer is: other mods' widgets can sit
         // anywhere (Essential keeps hidden helper buttons near the top)
         int topY = height / 4 + 48;
         for (GuiEventListener child : List.copyOf(children())) {
             crystal$seen.add(child);
-            if (!(child instanceof AbstractWidget w) || w instanceof PlainTextButton) {
+            if (!(child instanceof AbstractWidget w)) {
+                continue;
+            }
+            if (w instanceof PlainTextButton) {
+                crystal$fade.add(w);
                 continue;
             }
             String key = crystal$key(w);
@@ -144,8 +152,13 @@ abstract class TitleScreenMixin extends Screen implements TitleArrange.Target {
     private static SplashRenderer crystal$version;
 
     /** Crystal mode: "Dodo's Crystal Client" in place of MINECRAFT / JAVA EDITION, faded with the switch. */
+    //? if >=26.1 {
+    /*@WrapOperation(method = "extractRenderState", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/gui/components/LogoRenderer;extractRenderState(Lnet/minecraft/client/gui/GuiGraphics;IF)V"))
+    *///?} else {
     @WrapOperation(method = "render", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/client/gui/components/LogoRenderer;renderLogo(Lnet/minecraft/client/gui/GuiGraphics;IF)V"))
+    //?}
     private void crystal$logo(LogoRenderer logo, GuiGraphics g, int width, float alpha, Operation<Void> original) {
         float p = CrystalMode.progress();
         if (p < 1f) {
@@ -159,8 +172,13 @@ abstract class TitleScreenMixin extends Screen implements TitleArrange.Target {
     }
 
     /** Crystal mode: the version as the yellow splash ("v0.1.0"), faded with the switch. */
+    //? if >=26.1 {
+    /*@WrapOperation(method = "extractRenderState", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/gui/components/SplashRenderer;extractRenderState(Lnet/minecraft/client/gui/GuiGraphics;ILnet/minecraft/client/gui/Font;F)V"))
+    *///?} else {
     @WrapOperation(method = "render", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/client/gui/components/SplashRenderer;render(Lnet/minecraft/client/gui/GuiGraphics;ILnet/minecraft/client/gui/Font;F)V"))
+    //?}
     private void crystal$splash(SplashRenderer splash, GuiGraphics g, int width, Font font, float alpha, Operation<Void> original) {
         float p = CrystalMode.progress();
         if (p < 1f) {
@@ -184,7 +202,26 @@ abstract class TitleScreenMixin extends Screen implements TitleArrange.Target {
         }
     }
 
+    /** Crystal mode: the version line in the bottom-left corner fades out in place (D-70). */
+    //? if >=26.1 {
+    /*@WrapOperation(method = "extractRenderState", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/gui/GuiGraphics;text(Lnet/minecraft/client/gui/Font;Ljava/lang/String;III)V"))
+    *///?} else {
+    @WrapOperation(method = "render", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/gui/GuiGraphics;drawString(Lnet/minecraft/client/gui/Font;Ljava/lang/String;III)V"))
+    //?}
+    private void crystal$versionLine(GuiGraphics g, Font font, String text, int x, int y, int colour, Operation<Void> original) {
+        float keep = 1f - CrystalMode.progress();
+        if (keep > 0.01f) {
+            original.call(g, font, text, x, y, ARGB.color(Math.round(ARGB.alpha(colour) * keep), colour));
+        }
+    }
+
+    //? if >=26.1 {
+    /*@Inject(method = "extractRenderState", at = @At("HEAD"))
+    *///?} else {
     @Inject(method = "render", at = @At("HEAD"))
+    //?}
     private void crystal$animate(GuiGraphics graphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
         crystal$apply(CrystalMode.progress());
     }
@@ -205,6 +242,9 @@ abstract class TitleScreenMixin extends Screen implements TitleArrange.Target {
         }
         for (AbstractWidget w : crystal$crystal) {
             crystal$place(w, crystal$baseY.get(w) + Math.round((1.0f - p) * SLIDE), p);
+        }
+        for (AbstractWidget w : crystal$fade) {
+            crystal$place(w, w.getY(), 1.0f - p);
         }
         // Essential draws its title UI itself, badges included: off with the vanilla set
         EssentialTitle.update(1.0f - p <= 0.01f);

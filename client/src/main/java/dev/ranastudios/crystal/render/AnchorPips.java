@@ -5,9 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.ranastudios.crystal.config.CrystalConfig;
 import dev.ranastudios.crystal.config.Settings;
 import dev.ranastudios.crystal.mode.CrystalMode;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -47,7 +45,7 @@ public final class AnchorPips {
         return DelveAnchorRenderer.delveWorld();
     }
 
-    static void render(WorldRenderContext ctx, Set<Long> anchors) {
+    static void render(PoseStack pose, dev.ranastudios.crystal.render.model.CrystalRenderer.Sink sink, Set<Long> anchors) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) {
             return;
@@ -58,7 +56,6 @@ public final class AnchorPips {
         }
         int dim = ARGB.color(255, ARGB.red(accent) / 6, ARGB.green(accent) / 6, ARGB.blue(accent) / 6);
         Vec3 cam = mc.gameRenderer.getMainCamera().position();
-        PoseStack pose = ctx.matrices();
         RenderType glowType = RenderTypes.eyes(GLOW);
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         float t = (System.nanoTime() % 4_000_000_000L) / 4e9f;
@@ -73,25 +70,27 @@ public final class AnchorPips {
                 continue;
             }
             int charges = state.getValue(RespawnAnchorBlock.CHARGE);
-            int light = LevelRenderer.getLightColor(mc.level, pos.above());
+            int light = dev.ranastudios.crystal.compat.Mc.lightAt(mc.level, pos.above());
             pose.pushPose();
             pose.translate(pos.getX() + 0.5 - cam.x, pos.getY() + 1 + LIFT - cam.y, pos.getZ() + 0.5 - cam.z);
-            PoseStack.Pose last = pose.last();
-            // Fetched per anchor: asking the buffers for the glow type below ends this batch
-            VertexConsumer solid = ctx.consumers().getBuffer(RenderTypes.entitySolid(WHITE));
-            for (int i = 0; i < PIPS.length; i++) {
-                boolean lit = i < charges;
-                quad(solid, last, PIPS[i][0], PIPS[i][1], HALF, lit ? accent : dim, lit ? FULL_BRIGHT : light);
-            }
+            int on = accent;
+            int off = dim;
+            sink.geometry(pose, RenderTypes.entitySolid(WHITE), (last, solid) -> {
+                for (int i = 0; i < PIPS.length; i++) {
+                    boolean lit = i < charges;
+                    quad(solid, last, PIPS[i][0], PIPS[i][1], HALF, lit ? on : off, lit ? FULL_BRIGHT : light);
+                }
+            });
             pose.popPose();
             if (charges > 0) {
-                VertexConsumer glow = ctx.consumers().getBuffer(glowType);
                 pose.pushPose();
                 pose.translate(pos.getX() + 0.5 - cam.x, pos.getY() + 1 + LIFT * 2 - cam.y, pos.getZ() + 0.5 - cam.z);
-                for (int i = 0; i < charges && i < PIPS.length; i++) {
-                    int c = ARGB.color((int) (110 * pulse), accent);
-                    quad(glow, pose.last(), PIPS[i][0], PIPS[i][1], HALF * 2.6f, c, FULL_BRIGHT);
-                }
+                int c = ARGB.color((int) (110 * pulse), accent);
+                sink.geometry(pose, glowType, (last, glow) -> {
+                    for (int i = 0; i < charges && i < PIPS.length; i++) {
+                        quad(glow, last, PIPS[i][0], PIPS[i][1], HALF * 2.6f, c, FULL_BRIGHT);
+                    }
+                });
                 pose.popPose();
             }
         }

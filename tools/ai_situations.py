@@ -1,7 +1,7 @@
 """Every situation the AI Combat bot can be in, and what it does (the fight script, D-58).
 
     python tools/ai_situations.py              summary: each outcome, how many situations lead to it, what comes next
-    python tools/ai_situations.py --csv FILE   every situation as one row (about 20,700), for searching
+    python tools/ai_situations.py --csv FILE   every situation as one row (about 41,500), for searching
 
 The rules below are checked in the same order as Engine.java (decide, script, defend); the first
 that fits wins. Change a rule in the engine, change it here, run it again.
@@ -15,6 +15,7 @@ FACTS = {
     "refill": ["no", "yes"],                # a totem popped or a hotbar item ran out
     "armour": ["ok", "breaking"],           # its worst armour piece at 30% or less
     "lit_anchor": ["no", "hits hard"],      # a charged anchor in reach that pops you or does 3+ hearts
+    "ammo": ["left", "out"],                # out = no crystal and no anchor in its hotbar, inventory or off-hand (D-71)
     "phase": ["opener", "midgame", "endgame"],  # endgame = the bot has 1 or 2 totems left
     "height": ["bot below", "level", "bot above"],
     "your_ledge": ["no", "within 2"],       # you're within 2 blocks of a drop
@@ -29,6 +30,7 @@ NEXT = {
     "Refill": "the same situation about 0.6 s later, totems back in hand",
     "Disengage (pearl to the surface, else a wall box), then mend": "armour mended or you push in again, then the midgame",
     "Set off the lit anchor": "you pop or take 3+ hearts; then it rethinks",
+    "Out of ammo: what's down goes off, then the sword": "it walks in and swings until one of you dies",
     "Opener, aggressive": "anchor trade, ledge dash, crystal spam or a ledge anchor; about 2-3 totems later the midgame",
     "Opener, defensive": "safe anchor, bait pearl, two ledge saves; about 2-3 totems later the midgame",
     "Opener, HT4 coin flip": "one of the two openers",
@@ -52,6 +54,8 @@ def decide(f):
         return "Disengage (pearl to the surface, else a wall box), then mend"
     if f["lit_anchor"] == "hits hard":
         return "Set off the lit anchor"
+    if f["ammo"] == "out":
+        return "Out of ammo: what's down goes off, then the sword"
     good = f["tier"] != "LT5-LT4"
     if f["phase"] == "opener" and f["height"] == "level":
         if f["tier"] == "HT4":

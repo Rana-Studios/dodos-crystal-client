@@ -507,6 +507,16 @@ public final class Engine {
                 return lit;
             }
         }
+        if (mode != Mode.DISENGAGE && outOfAmmo()) {
+            // No crystals and no anchors left (Edo, D-71): what's already down still goes off, then it walks in and
+            // uses the sword. Never stands still (pearls, XP and mending stay with disengage, above)
+            Option m = pick(options.stream().filter(o -> is(o, "anchor there", "break", "steal")).toList(), false);
+            if (m == null) {
+                m = options.stream().filter(o -> is(o, "hit")).findFirst().orElse(null);
+            }
+            reposition = m == null;
+            return m;
+        }
         Option best;
         if (mode == Mode.OPENER) {
             best = opener(level, t, tb, options);
@@ -1230,7 +1240,7 @@ public final class Engine {
                 select(sword());
                 use("sword");
                 self.attack(t);
-                self.swing(InteractionHand.MAIN_HAND);
+                dev.ranastudios.crystal.compat.Mc.swing(self, InteractionHand.MAIN_HAND);
                 self.resetAttackStrengthTicker();
                 stats.hits++;
             }
@@ -1239,7 +1249,7 @@ public final class Engine {
                 select(slot(th.pearl() ? Items.ENDER_PEARL : Items.EXPERIENCE_BOTTLE));
                 use(th.pearl() ? "ender_pearl" : "experience_bottle");
                 self.gameMode.useItem(self, level, self.getMainHandItem(), InteractionHand.MAIN_HAND);
-                self.swing(InteractionHand.MAIN_HAND);
+                dev.ranastudios.crystal.compat.Mc.swing(self, InteractionHand.MAIN_HAND);
                 if (th.pearl()) {
                     stats.pearls++;
                     pearlTick = tick;
@@ -1295,7 +1305,7 @@ public final class Engine {
             stats.dtaps++;
         }
         self.attack(c);
-        self.swing(InteractionHand.MAIN_HAND);
+        dev.ranastudios.crystal.compat.Mc.swing(self, InteractionHand.MAIN_HAND);
         stats.crystalsBroken++;
     }
 
@@ -1327,7 +1337,7 @@ public final class Engine {
             stats.saves++;
         }
         InteractionResult r = self.gameMode.useItemOn(self, level, held, InteractionHand.MAIN_HAND, hit);
-        self.swing(InteractionHand.MAIN_HAND);
+        dev.ranastudios.crystal.compat.Mc.swing(self, InteractionHand.MAIN_HAND);
         if (!r.consumesAction()) {
             drop();
             return;
@@ -1677,6 +1687,12 @@ public final class Engine {
             }
         }
         return -1;
+    }
+
+    /** Nothing left to crystal or anchor with: no crystal or anchor in the hotbar, inventory or off-hand. */
+    private boolean outOfAmmo() {
+        return count(Items.END_CRYSTAL, 0, 36) == 0 && count(Items.RESPAWN_ANCHOR, 0, 36) == 0
+            && !self.getOffhandItem().is(Items.END_CRYSTAL) && !self.getOffhandItem().is(Items.RESPAWN_ANCHOR);
     }
 
     private int sword() {

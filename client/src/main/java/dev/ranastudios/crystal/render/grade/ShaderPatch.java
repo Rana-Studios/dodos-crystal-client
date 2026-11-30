@@ -53,6 +53,68 @@ public final class ShaderPatch {
      * @return the patched source, or {@code source} unchanged when it doesn't use fog or doesn't match
      */
     public static String patch(String path, String source) {
+        //? if >=26.1 {
+        /*return patch26(path, source);
+    }
+
+    /^* 26.1: the Fog block lives in include/fog.glsl, loaded on its own; it gets the field and the grading functions. ^/
+    public static String patchInclude(String path, String source) {
+        if (!path.endsWith("fog.glsl") || source.contains(FIELD)) {
+            return source;
+        }
+        Matcher fog = FOG_BLOCK.matcher(source);
+        if (!fog.find()) {
+            return source;
+        }
+        return source.substring(0, fog.end(1)) + "\n    vec4 " + FIELD + ';' + source.substring(fog.start(2), fog.end(2)) + GRADE
+            + source.substring(fog.end(2));
+    }
+
+    private static final String FOG_INCLUDE = "#include <minecraft:fog.glsl>";
+    private static final String FRAG_OUT_26 = "layout(location = 0) out vec4 fragColor;";
+    /^* Varying slots for the rim light, above the ones vanilla's entity shaders use (0..7). ^/
+    private static final String RIM_LOCATIONS = "layout(location = 14) %s vec3 crystalRimNormal;\nlayout(location = 15) %s vec3 crystalRimView;\n";
+
+    /^* 26.1: world fragment shaders that include the fog wrap their main in the grade; entity shaders add the rim light. ^/
+    private static String patch26(String path, String source) {
+        boolean fragment = path.endsWith(".fsh");
+        boolean vertex = path.endsWith(".vsh");
+        if ((!fragment && !vertex) || !source.contains(FOG_INCLUDE) || count(MAIN, source) != 1 || source.contains("crystal_main")) {
+            return source;
+        }
+        boolean rim = path.endsWith("core/entity.fsh") || path.endsWith("core/entity.vsh");
+        if (fragment && !source.contains(FRAG_OUT_26)) {
+            return source;
+        }
+        if (vertex && !rim) {
+            return source;
+        }
+        String body = MAIN.matcher(source).replaceFirst("void crystal_main()");
+        int at = body.indexOf("void crystal_main()");
+        StringBuilder sb = new StringBuilder(body.substring(0, at));
+        if (rim) {
+            sb.append(String.format(RIM_LOCATIONS, fragment ? "in" : "out", fragment ? "in" : "out"));
+        }
+        sb.append(body.substring(at));
+        sb.append("\nvoid main() {\n    crystal_main();\n");
+        if (vertex) {
+            sb.append("    crystalRimNormal = Normal;\n    crystalRimView = -Position;\n}\n");
+            return sb.toString();
+        }
+        // Only where the fog was included (some shaders include it only in the world, not the GUI), and not in the
+        // alpha-only pass of order-independent transparency, which has no colour output
+        sb.append("#if defined(MINECRAFT_FOG_GLSL) && !defined(OIT_ALPHA_ONLY)\n");
+        if (rim) {
+            sb.append("    fragColor.rgb += crystal_rim(crystalRimNormal, crystalRimView) * fragColor.a;\n");
+        }
+        sb.append("    fragColor = crystal_grade(fragColor);\n#endif\n}\n");
+        return sb.toString();
+        *///?} else {
+        return patch121(path, source);
+        //?}
+    }
+
+    private static String patch121(String path, String source) {
         boolean fragment = path.endsWith(".fsh");
         boolean vertex = path.endsWith(".vsh");
         if (!fragment && !vertex) {

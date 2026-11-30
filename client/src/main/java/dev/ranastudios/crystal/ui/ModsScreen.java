@@ -73,6 +73,7 @@ public final class ModsScreen extends Screen {
     private int ticks;
     /** The pack mods being downloaded after a switch turned them on, or null. */
     private @Nullable String downloading;
+    private int downloadsStarted;
     /** Dev self test only: where the mouse "is", so the screenshot shows a hovered row. */
     public static int @Nullable [] testMouse;
 
@@ -96,7 +97,7 @@ public final class ModsScreen extends Screen {
         addRenderableWidget(search);
         int half = (pw - 4) / 2;
         addRenderableWidget(new CButton(px, height - 28, half, 20, Component.translatable("crystal.mods.open"),
-            b -> Util.getPlatform().openPath(ModSync.modsDir())));
+            b -> dev.ranastudios.crystal.compat.Mc.openPath(ModSync.modsDir())));
         addRenderableWidget(new CButton(px + half + 4, height - 28, pw - half - 4, 20, Component.translatable("gui.done"), CButton.Kind.PRIMARY,
             b -> onClose()));
         Component label = Component.translatable("crystal.mods.restart");
@@ -352,6 +353,7 @@ public final class ModsScreen extends Screen {
             // A pack mod whose file is gone downloads now: Fabric would refuse to start a mod that
             // needs it before CC got the chance to download it at the next start
             downloading = names(fetch);
+            downloadsStarted++;
             restart.active = false;
             Util.ioPool().execute(() -> {
                 List<String> failed = fetch.stream().filter(m -> !ModSync.downloadNow(m.id, later)).map(m -> m.name).toList();
@@ -697,6 +699,11 @@ public final class ModsScreen extends Screen {
         return downloading != null;
     }
 
+    /** Downloads this screen started (self test: a small one can finish before the next step looks). */
+    public int testDownloadsStarted() {
+        return downloadsStarted;
+    }
+
     public int testChanges() {
         return restart.visible ? changes() : -1;
     }
@@ -717,7 +724,7 @@ public final class ModsScreen extends Screen {
             double cx = what.equals("switch") ? switchX() + SW_W / 2.0 : what.equals("gear") ? gearX() + BTN / 2.0 : px + 40;
             double cy = what.equals("gear") ? y + 6 + BTN / 2.0 : y + it.h() / 2.0;
             testMouse = new int[] {(int) cx, (int) cy};
-            return mouseClicked(new MouseButtonEvent(cx, cy, new MouseButtonInfo(0, 0)), false);
+            return mouseClicked(new MouseButtonEvent(cx, cy, new MouseButtonInfo(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT, 0)), false);
         }
         return false;
     }

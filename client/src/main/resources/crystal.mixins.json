@@ -1,8 +1,8 @@
 {
-  "required": true,
+  "required": ${required},
   "package": "dev.ranastudios.crystal.mixin",
   "plugin": "dev.ranastudios.crystal.mixin.CrystalMixinPlugin",
-  "compatibilityLevel": "JAVA_21",
+  "compatibilityLevel": "JAVA_${java}",
   "client": [
     "ai.LivingEntityHurtAccessor",
     "combat.EntityAccessor",
@@ -50,8 +50,6 @@
     "render.HurtShakeMixin",
     "render.ScreenEffectsMixin",
     "render.TotemParticlesMixin",
-    "sodium.DefaultShaderInterfaceMixin",
-    "sodium.ShaderLoaderMixin",
     "sodium.SodiumWorldRendererMixin",
     "TitleScreenMixin",
     "ToastManagerMixin",
@@ -61,6 +59,6 @@
     "ui.OptionsScreenMixin"
   ],
   "injectors": {
-    "defaultRequire": 1
+    "defaultRequire": ${require}
   }
 }

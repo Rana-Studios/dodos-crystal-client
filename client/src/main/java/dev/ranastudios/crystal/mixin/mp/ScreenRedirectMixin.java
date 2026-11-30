@@ -18,7 +18,11 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
  * and a lost connection shows the reconnect countdown instead of
  * "Disconnected". Crystal mode off: untouched.
  */
+//? if >=26.1 {
+/*@Mixin(net.minecraft.client.gui.Gui.class)
+*///?} else {
 @Mixin(Minecraft.class)
+//?}
 abstract class ScreenRedirectMixin {
 
     @ModifyVariable(method = "setScreen", at = @At("HEAD"), argsOnly = true)

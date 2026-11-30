@@ -1,7 +1,7 @@
 package dev.ranastudios.crystal.config;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.ranastudios.crystal.config.Opt.Tab;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -20,7 +20,7 @@ public final class Settings {
     public static final List<String> NRO = List.of("neutral", "reduced", "off");
 
     // ------------------------------------------------------------------ General
-    public static final Opt.Key TOGGLE_KEY = add(new Opt.Key("toggle_key", Tab.GENERAL, "keys", GLFW.GLFW_KEY_RIGHT_SHIFT, null));
+    public static final Opt.Key TOGGLE_KEY = add(new Opt.Key("toggle_key", Tab.GENERAL, "keys", InputConstants.KEY_RSHIFT, null));
     public static final Opt.Key LOAD_KIT_KEY = add(new Opt.Key("load_kit_key", Tab.GENERAL, "keys", Opt.Key.UNBOUND, null));
     public static final Opt.Choice START_MODE = add(new Opt.Choice("start_mode", Tab.GENERAL, "startup", "remember", "off",
         List.of("remember", "on", "off"), null));

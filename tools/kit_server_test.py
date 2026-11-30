@@ -30,8 +30,23 @@ import uuid
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 # Minecraft version to test (M10): --mc 26.3; 1.21.11 by default
 MC = sys.argv[sys.argv.index("--mc") + 1] if "--mc" in sys.argv else "1.21.11"
-DIR = ROOT / "build/paper-test"
-VERSION = "1.21.11"
+# One folder per version: a world a newer server has opened won't load on an older one
+DIR = ROOT / "build/paper-test" / MC
+# Paper for the game's own version: a 26.3 game can't join a 1.21.11 server
+VERSION = MC
+
+
+def java():
+    """Java for Paper: 26.x needs 25, 1.21.x 21 or newer. The Java 25 Gradle downloaded runs both; the
+    first java on PATH may be any version (Oracle's java8path puts Java 8 first)."""
+    exe = "java.exe" if os.name == "nt" else "java"
+    for home in sorted((pathlib.Path.home() / ".gradle" / "jdks").glob("*adoptium-25*")):
+        if (home / "bin" / exe).is_file():
+            return str(home / "bin" / exe)
+    return "java"
+
+
+JAVA = java()
 PORT = 25599
 PLAYER = "CrystalTest"
 AGENT = "dodos-crystal-client-kit-test"
@@ -99,7 +114,7 @@ def setup():
 def main():
     setup()
     jar = paper_jar()
-    server = subprocess.Popen(["java", "-Xmx1G", "-jar", jar.name, "--nogui"], cwd=DIR, stdin=subprocess.PIPE,
+    server = subprocess.Popen([JAVA, "-Xmx1G", "-jar", jar.name, "--nogui"], cwd=DIR, stdin=subprocess.PIPE,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
     lines = []
     ready = threading.Event()

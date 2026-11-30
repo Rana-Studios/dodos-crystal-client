@@ -370,8 +370,13 @@ public final class Dummy extends ServerPlayer {
                     send(p, null);
                 }
             } else if (packet instanceof net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket motion
+                    //? if >=26.1 {
+                    /*&& motion.id() == player.getId() && player instanceof Dummy d) {
+                d.knockbackSet = motion.movement();
+                    *///?} else {
                     && motion.getId() == player.getId() && player instanceof Dummy d) {
                 d.knockbackSet = motion.getMovement();
+                    //?}
             } else if (packet instanceof net.minecraft.network.protocol.game.ClientboundExplodePacket explosion
                     && player instanceof Dummy d) {
                 explosion.playerKnockback().ifPresent(v -> d.knockbackAdd = d.knockbackAdd.add(v));

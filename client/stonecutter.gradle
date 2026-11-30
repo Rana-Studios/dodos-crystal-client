@@ -2,5 +2,84 @@ plugins {
     id 'dev.kikugie.stonecutter'
 }
 
-// The version client/src/ is written for right now; ./gradlew "Set active project to <version>" switches it
+// The version client/src/ is written for right now. Switch with the "Set active project to <version>" task and go back
+// with "Reset active project" (1.21.11) before committing: the code in git is always the 1.21.11 form.
 stonecutter.active '1.21.11'
+
+// Renames Stonecutter applies to the whole of client/src/ when it builds a version (M10, D-68), and undoes when it
+// goes back. Each one is written so the way back can't touch anything else (checked by switching to every version and
+// back: git diff must stay empty). Real behaviour differences are //? if blocks in the code instead.
+stonecutter.parameters {
+    // 26.1 renamed GUI drawing: menus "extract" what to draw into a render state, GuiGraphics became
+    // GuiGraphicsExtractor, and its draw calls got shorter names
+    replacements.regex(current.parsed.matches('>=26.1')) {
+        replace '\\bGuiGraphics\\b', 'GuiGraphicsExtractor', '\\bGuiGraphicsExtractor\\b', 'GuiGraphics'
+        replace '\\.drawString\\(', '.text(', '\\.text\\((?!\\))', '.drawString('
+        replace '"drawString\\(L', '"text(L', '"text\\(L', '"drawString(L'
+        replace '\\.drawCenteredString\\(', '.centeredText(', '\\.centeredText\\(', '.drawCenteredString('
+        replace '\\.renderOutline\\(', '.outline(', '\\.outline\\(', '.renderOutline('
+        replace '\\.renderItemDecorations\\(', '.itemDecorations(', '\\.itemDecorations\\(', '.renderItemDecorations('
+        replace '\\bg\\.renderItem\\(', 'g.item(', '\\bg\\.item\\(', 'g.renderItem('
+        // Screens and widgets: render(g, ...) is extractRenderState(g, ...); the first argument tells it apart from
+        // entity renderers, which already use extractRenderState(LivingEntity ...) on 1.21.11
+        // (one pass: a match here hides the GuiGraphics rename above, so these carry the type rename themselves)
+        replace '\\brender\\(GuiGraphics ', 'extractRenderState(GuiGraphicsExtractor ',
+            '\\bextractRenderState\\(GuiGraphicsExtractor ', 'render(GuiGraphics '
+        replace '\\brender\\((g, |g\\)|graphics, )', 'extractRenderState($1', '\\bextractRenderState\\((g, |g\\)|graphics, )', 'render($1'
+        replace '::render\\b', '::extractRenderState', '::extractRenderState\\b', '::render'
+        // The setup window draws with Java's own AWT Graphics2D (before Minecraft starts), not Minecraft's
+        exclude 'dev/ranastudios/crystal/boot/SetupWindow.java'
+        replace '\\brenderBackground\\(', 'extractBackground(', '\\bextractBackground\\(', 'renderBackground('
+        replace '\\brenderPanorama\\(', 'extractPanorama(', '\\bextractPanorama\\(', 'renderPanorama('
+        replace '\\brenderBlurredBackground\\(', 'extractBlurredBackground(', '\\bextractBlurredBackground\\(', 'renderBlurredBackground('
+        replace '\\brenderContents\\(GuiGraphics ', 'extractContents(GuiGraphicsExtractor ', '\\bextractContents\\(GuiGraphicsExtractor ', 'renderContents(GuiGraphics '
+        // The open screen and overlay moved from Minecraft to its Gui, the main render target to the GameRenderer
+        replace '\\b(mc|minecraft|mc\\(\\)|Minecraft\\.getInstance\\(\\))\\.screen\\b(?!\\()', '$1.gui.screen()',
+            '\\b(mc|minecraft|mc\\(\\)|Minecraft\\.getInstance\\(\\))\\.gui\\.screen\\(\\)', '$1.screen'
+        replace '\\b(mc|minecraft|mc\\(\\)|Minecraft\\.getInstance\\(\\))\\.setScreen\\(', '$1.gui.setScreen(',
+            '\\b(mc|minecraft|mc\\(\\)|Minecraft\\.getInstance\\(\\))\\.gui\\.setScreen\\(', '$1.setScreen('
+        replace '\\b(mc|minecraft|mc\\(\\)|Minecraft\\.getInstance\\(\\))\\.getOverlay\\(\\)', '$1.gui.overlay()',
+            '\\b(mc|minecraft|mc\\(\\)|Minecraft\\.getInstance\\(\\))\\.gui\\.overlay\\(\\)', '$1.getOverlay()'
+        replace '\\b(mc|minecraft|mc\\(\\)|Minecraft\\.getInstance\\(\\))\\.getMainRenderTarget\\(\\)', '$1.gameRenderer.mainRenderTarget()',
+            '\\b(mc|minecraft|mc\\(\\)|Minecraft\\.getInstance\\(\\))\\.gameRenderer\\.mainRenderTarget\\(\\)', '$1.getMainRenderTarget()'
+        replace '\\.getMainCamera\\(\\)', '.mainCamera()', '\\.mainCamera\\(\\)', '.getMainCamera()'
+        replace '\\.getFeatureRenderDispatcher\\(\\)', '.featureRenderDispatcher()', '\\.featureRenderDispatcher\\(\\)', '.getFeatureRenderDispatcher()'
+        // Entity types moved to EntityTypes (written out in full, so no import has to change)
+        replace '(?<![\\w.])EntityType\\.([A-Z][A-Z_]+)\\b', 'net.minecraft.world.entity.EntityTypes.$1',
+            '\\bnet\\.minecraft\\.world\\.entity\\.EntityTypes\\.([A-Z][A-Z_]+)\\b', 'EntityType.$1'
+        // Fabric API's networking names now say which way a packet goes
+        replace '\\bPayloadTypeRegistry\\.playC2S\\(\\)', 'PayloadTypeRegistry.serverboundPlay()', '\\bPayloadTypeRegistry\\.serverboundPlay\\(\\)', 'PayloadTypeRegistry.playC2S()'
+        replace '\\bPayloadTypeRegistry\\.playS2C\\(\\)', 'PayloadTypeRegistry.clientboundPlay()', '\\bPayloadTypeRegistry\\.clientboundPlay\\(\\)', 'PayloadTypeRegistry.playS2C()'
+        replace '\\bC2SPlayChannelEvents\\b', 'ServerboundPlayChannelEvents', '\\bServerboundPlayChannelEvents\\b', 'C2SPlayChannelEvents'
+        // Plain renames in Minecraft
+        replace '\\bVanillaRegistries\\.createLookup\\(\\)', 'VanillaRegistries.createWorldLookup()', '\\bVanillaRegistries\\.createWorldLookup\\(\\)', 'VanillaRegistries.createLookup()'
+        replace '\\.gui\\.setOverlayMessage\\(', '.gui.hud.setOverlayMessage(', '\\.gui\\.hud\\.setOverlayMessage\\(', '.gui.setOverlayMessage('
+        replace '\\bInputConstants\\.Type\\.KEYSYM\\b', 'InputConstants.Type.KEYBOARD', '\\bInputConstants\\.Type\\.KEYBOARD\\b', 'InputConstants.Type.KEYSYM'
+        replace '\\bClickType\\b', 'ContainerInput', '\\bContainerInput\\b', 'ClickType'
+        replace '\\bnet\\.minecraft\\.world\\.entity\\.monster\\.Slime\\b', 'net.minecraft.world.entity.monster.cubemob.Slime',
+            '\\bnet\\.minecraft\\.world\\.entity\\.monster\\.cubemob\\.Slime\\b', 'net.minecraft.world.entity.monster.Slime'
+        // The 16 wool colours became one collection
+        replace '\\b(Blocks|Items)\\.RED_WOOL\\b', '$1.WOOL.red()', '\\b(Blocks|Items)\\.WOOL\\.red\\(\\)', '$1.RED_WOOL'
+        replace '\\b(Blocks|Items)\\.WHITE_WOOL\\b', '$1.WOOL.white()', '\\b(Blocks|Items)\\.WOOL\\.white\\(\\)', '$1.WHITE_WOOL'
+        // The low-level renderer classes moved to com.mojang.renderpearl (written as Java names and as the
+        // slash form mixin targets use)
+        replace '\\bcom\\.mojang\\.blaze3d\\.(buffers\\.GpuBuffer(?:Slice)?|textures\\.Gpu[A-Za-z]+|pipeline\\.RenderPipeline|vertex\\.VertexFormat)\\b', 'com.mojang.renderpearl.api.$1',
+            '\\bcom\\.mojang\\.renderpearl\\.api\\.(buffers\\.GpuBuffer(?:Slice)?|textures\\.Gpu[A-Za-z]+|pipeline\\.RenderPipeline|vertex\\.VertexFormat)\\b', 'com.mojang.blaze3d.$1'
+        // (descriptors start with L, which \b can't see past, so the slash forms spell it out)
+        replace '\\bLcom/mojang/blaze3d/(buffers/GpuBuffer(?:Slice)?|textures/Gpu[A-Za-z]+|pipeline/RenderPipeline|vertex/VertexFormat);', 'Lcom/mojang/renderpearl/api/$1;',
+            '\\bLcom/mojang/renderpearl/api/(buffers/GpuBuffer(?:Slice)?|textures/Gpu[A-Za-z]+|pipeline/RenderPipeline|vertex/VertexFormat);', 'Lcom/mojang/blaze3d/$1;'
+        // The world's render states moved to renderer.state.level, the GUI's to renderer.state.gui
+        replace '\\bnet\\.minecraft\\.client\\.renderer\\.state\\.(CameraRenderState|LevelRenderState)\\b', 'net.minecraft.client.renderer.state.level.$1',
+            '\\bnet\\.minecraft\\.client\\.renderer\\.state\\.level\\.(CameraRenderState|LevelRenderState)\\b', 'net.minecraft.client.renderer.state.$1'
+        replace '\\bLnet/minecraft/client/renderer/state/(CameraRenderState|LevelRenderState);', 'Lnet/minecraft/client/renderer/state/level/$1;',
+            '\\bLnet/minecraft/client/renderer/state/level/(CameraRenderState|LevelRenderState);', 'Lnet/minecraft/client/renderer/state/$1;'
+        replace '\\bnet\\.minecraft\\.client\\.gui\\.render\\.state\\.', 'net.minecraft.client.renderer.state.gui.',
+            '\\bnet\\.minecraft\\.client\\.renderer\\.state\\.gui\\.', 'net.minecraft.client.gui.render.state.'
+        // Renamed getters
+        replace '\\.getLighting\\(\\)', '.lighting()', '\\.lighting\\(\\)', '.getLighting()'
+        // 26.1 entity render types draw both sides unless named Cull
+        replace '\\bRenderTypes\\.entityCutoutNoCull\\(', 'RenderTypes.entityCutout(', '\\bRenderTypes\\.entityCutout\\(', 'RenderTypes.entityCutoutNoCull('
+        // PoseStack rotations by a quaternion are rotate() now (mulPose takes matrices only)
+        replace '\\bpose\\.mulPose\\((Axis\\.|new Quaternionf\\(\\))', 'pose.rotate($1', '\\bpose\\.rotate\\((Axis\\.|new Quaternionf\\(\\))', 'pose.mulPose($1'
+    }
+}

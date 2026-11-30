@@ -15,7 +15,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class TotemEventMixin {
 
     @Inject(method = "handleEntityEvent", at = @At(value = "INVOKE", shift = At.Shift.AFTER,
+        //? if >=26.1 {
+        /*target = "Lnet/minecraft/client/player/LocalPlayer;displayItemActivation(Lnet/minecraft/world/item/ItemStack;)V"))
+        *///?} else {
         target = "Lnet/minecraft/client/renderer/GameRenderer;displayItemActivation(Lnet/minecraft/world/item/ItemStack;)V"))
+        //?}
     private void crystal$popped(ClientboundEntityEventPacket packet, CallbackInfo ci) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null) {

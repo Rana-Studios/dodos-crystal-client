@@ -1,5 +1,6 @@
 package dev.ranastudios.crystal.ui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.logging.LogUtils;
 import dev.ranastudios.crystal.drills.Drill;
 import dev.ranastudios.crystal.drills.Drills;
@@ -19,7 +20,6 @@ import net.minecraft.util.Util;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.jspecify.annotations.Nullable;
-import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 
 import java.nio.file.Path;
@@ -61,6 +61,7 @@ public final class PracticeScreen extends Screen {
 
     public PracticeScreen(Screen parent, @Nullable String select) {
         super(Component.translatable("crystal.practice.title"));
+        dev.ranastudios.crystal.compat.Mc.bindItems();
         this.parent = parent;
         this.selected = select;
     }
@@ -120,7 +121,7 @@ public final class PracticeScreen extends Screen {
             b -> withSelected(this::exportDialog))));
         x += w7 + 4;
         needsSelection.add(addRenderableWidget(new CButton(x, y2, w7, 20, Component.translatable("crystal.practice.folder"),
-            b -> withSelected(e -> Util.getPlatform().openPath(e.dir())))));
+            b -> withSelected(e -> dev.ranastudios.crystal.compat.Mc.openPath(e.dir())))));
         x += w7 + 4;
         // No world needed: the selected kit is used in every world (D-31)
         addRenderableWidget(new CButton(x, y2, w7, 20, Component.translatable("crystal.practice.kits"),
@@ -317,7 +318,7 @@ public final class PracticeScreen extends Screen {
             return true;
         }
         int i = cardAt(event.x(), event.y());
-        if (i < 0 || event.button() != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+        if (i < 0 || event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
             return false;
         }
         WorldStore.Entry e = entries.get(i);
@@ -384,11 +385,11 @@ public final class PracticeScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (event.key() == GLFW.GLFW_KEY_ENTER && selectedEntry() != null) {
+        if (event.key() == InputConstants.KEY_RETURN && selectedEntry() != null) {
             play();
             return true;
         }
-        if (event.key() == GLFW.GLFW_KEY_DELETE && selectedEntry() != null) {
+        if (event.key() == InputConstants.KEY_DELETE && selectedEntry() != null) {
             withSelected(this::confirmDelete);
             return true;
         }

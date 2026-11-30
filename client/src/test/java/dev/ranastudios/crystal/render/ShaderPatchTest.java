@@ -45,6 +45,87 @@ class ShaderPatchTest {
         return s.split(Pattern.quote(needle), -1).length - 1;
     }
 
+    /** A shader file from the game's or Sodium's jar on the test classpath. */
+    private static String resource(String path) throws Exception {
+        try (InputStream in = ShaderPatchTest.class.getClassLoader().getResourceAsStream(path)) {
+            assertNotNull(in, path + " is on the classpath");
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
+    }
+
+    @Test
+    void shadersWithoutFogAreUntouched() {
+        String gui = "#version 330\nuniform sampler2D Sampler0;\nout vec4 fragColor;\nvoid main() { fragColor = vec4(1.0); }\n";
+        assertSame(gui, ShaderPatch.patch("shaders/core/gui.fsh", gui));
+        assertSame(FRAGMENT, ShaderPatch.patch("shaders/include/fog.glsl", FRAGMENT));
+    }
+
+    //? if >=26.1 {
+    /*// 26.1+ (D-69): checked on the game's own shaders, which load the fog block as an include
+
+    @Test
+    void theFogIncludeCarriesTheGradeOnce() throws Exception {
+        String fog = resource("assets/minecraft/shaders/include/fog.glsl");
+        String out = ShaderPatch.patchInclude("shaders/include/fog.glsl", fog);
+        assertEquals(1, count(out, "vec4 CrystalGrade;"));
+        // After vanilla's last field, inside the block, so their offsets don't move
+        assertTrue(out.indexOf("float FogCloudsEnd;") < out.indexOf("vec4 CrystalGrade;"));
+        assertTrue(out.indexOf("vec4 CrystalGrade;") < out.indexOf("};"));
+        assertTrue(out.contains("crystal_grade("));
+        assertEquals(out, ShaderPatch.patchInclude("shaders/include/fog.glsl", out), "patching twice changes nothing");
+        assertSame(fog, ShaderPatch.patchInclude("shaders/include/light.glsl", fog), "only fog.glsl");
+    }
+
+    @Test
+    void worldFragmentShadersAreGradedOnce() throws Exception {
+        String particle = resource("assets/minecraft/shaders/core/particle.fsh");
+        String out = ShaderPatch.patch("shaders/core/particle.fsh", particle);
+        assertEquals(1, count(out, "void crystal_main()"));
+        assertEquals(1, count(out, "void main()"));
+        assertTrue(out.contains("fragColor = crystal_grade(fragColor);"));
+        // Not where the fog wasn't included, nor in the alpha-only pass, which has no fragColor
+        assertTrue(out.contains("#if defined(MINECRAFT_FOG_GLSL) && !defined(OIT_ALPHA_ONLY)"));
+        assertFalse(out.contains("crystal_rim(crystalRimNormal"), "rim light is for entities only");
+        assertEquals(out, ShaderPatch.patch("shaders/core/particle.fsh", out), "patching twice changes nothing");
+    }
+
+    @Test
+    void entityShadersCarryTheRimLightBetweenStages() throws Exception {
+        String vsh = ShaderPatch.patch("shaders/core/entity.vsh", resource("assets/minecraft/shaders/core/entity.vsh"));
+        String fsh = ShaderPatch.patch("shaders/core/entity.fsh", resource("assets/minecraft/shaders/core/entity.fsh"));
+        assertTrue(vsh.contains("layout(location = 14) out vec3 crystalRimNormal;") && vsh.contains("crystalRimNormal = Normal;"));
+        assertTrue(fsh.contains("layout(location = 14) in vec3 crystalRimNormal;") && fsh.contains("crystal_rim(crystalRimNormal, crystalRimView)"));
+        // Slots 14 and 15 must be free: vanilla's entity shaders use 0 to 7
+        assertFalse(resource("assets/minecraft/shaders/core/entity.vsh").contains("location = 14"));
+        assertFalse(resource("assets/minecraft/shaders/core/entity.vsh").contains("location = 15"));
+    }
+
+    @Test
+    void aShaderThatCantBeWrappedIsLeftAlone() {
+        String odd = "#version 330\n#include <minecraft:fog.glsl>\nlayout(location = 0) out vec4 colour;\nvoid main() { colour = vec4(1.0); }\n";
+        assertSame(odd, ShaderPatch.patch("shaders/core/odd.fsh", odd));
+    }
+
+    @Test
+    void sodiumsTerrainShadersStillHaveTheShapeThePatchNeeds() throws Exception {
+        String fsh = TerrainSaturation.patchFragment09(resource("assets/sodium/shaders/blocks/block_layer_opaque.fsh"));
+        String vsh = TerrainSaturation.patchVertex09(resource("assets/sodium/shaders/blocks/block_layer_opaque.vsh"));
+        assertTrue(TerrainSaturation.patched(), "both Sodium shaders matched");
+        assertTrue(fsh.contains("color = crystal_terrain(color, v_Color);"));
+        assertTrue(fsh.contains("layout(location = 4) flat in int v_CrystalAccent;"));
+        assertEquals(1, count(fsh, "uniform " + TerrainSaturation.BLOCK));
+        assertTrue(vsh.contains("layout(location = 4) flat out int v_CrystalAccent;"));
+        assertTrue(vsh.contains("v_CrystalAccent = crystal_accent(v_TexCoord);"));
+        assertEquals(1, count(vsh, "uniform " + TerrainSaturation.BLOCK));
+    }
+
+    @Test
+    void aChangedSodiumShaderIsLeftAlone() {
+        String changed = "#version 330 core\nlayout(location = 0) out vec4 fragColor;\nvoid main() { fragColor = vec4(1.0); }\n";
+        assertSame(changed, TerrainSaturation.patchFragment09(changed));
+    }
+    *///?} else {
+
     @Test
     void worldFragmentShadersAreGradedOnce() {
         String out = ShaderPatch.patch("shaders/core/particle.fsh", FRAGMENT);
@@ -77,23 +158,9 @@ class ShaderPatchTest {
     }
 
     @Test
-    void shadersWithoutFogAreUntouched() {
-        String gui = "#version 330\nuniform sampler2D Sampler0;\nout vec4 fragColor;\nvoid main() { fragColor = vec4(1.0); }\n";
-        assertSame(gui, ShaderPatch.patch("shaders/core/gui.fsh", gui));
-        assertSame(FRAGMENT, ShaderPatch.patch("shaders/include/fog.glsl", FRAGMENT));
-    }
-
-    private static String sodium(String path) throws Exception {
-        try (InputStream in = TerrainSaturation.class.getClassLoader().getResourceAsStream("assets/sodium/shaders/" + path)) {
-            assertNotNull(in, "Sodium's " + path + " is on the classpath");
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
-        }
-    }
-
-    @Test
     void sodiumsTerrainShadersStillHaveTheShapeThePatchNeeds() throws Exception {
-        String fsh = TerrainSaturation.patchFragment(sodium("blocks/block_layer_opaque.fsh"));
-        String vsh = TerrainSaturation.patchVertex(sodium("blocks/block_layer_opaque.vsh"));
+        String fsh = TerrainSaturation.patchFragment(resource("assets/sodium/shaders/blocks/block_layer_opaque.fsh"));
+        String vsh = TerrainSaturation.patchVertex(resource("assets/sodium/shaders/blocks/block_layer_opaque.vsh"));
         assertTrue(TerrainSaturation.patched(), "both Sodium shaders matched");
         assertTrue(fsh.contains("color = crystal_terrain(color, v_Color);"));
         assertTrue(fsh.contains("flat in int v_CrystalAccent;"));
@@ -108,4 +175,5 @@ class ShaderPatchTest {
         String changed = "#version 330 core\nout vec4 fragColor;\nvoid main() { fragColor = vec4(1.0); }\n";
         assertSame(changed, TerrainSaturation.patchFragment(changed));
     }
+    //?}
 }

@@ -20,8 +20,11 @@ import subprocess
 import sys
 import threading
 import time
+from pathlib import Path
 
-import kit_server_test as kst
+# Its neighbour in tools/, also when run with python -I (which leaves the script's folder off the import path)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import kit_server_test as kst  # noqa: E402
 
 
 class Server:
@@ -33,7 +36,7 @@ class Server:
 
     def start(self):
         self.ready.clear()
-        self.proc = subprocess.Popen(["java", "-Xmx1G", "-jar", self.jar.name, "--nogui"], cwd=kst.DIR, stdin=subprocess.PIPE,
+        self.proc = subprocess.Popen([kst.JAVA, "-Xmx1G", "-jar", self.jar.name, "--nogui"], cwd=kst.DIR, stdin=subprocess.PIPE,
                                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
         proc = self.proc
 

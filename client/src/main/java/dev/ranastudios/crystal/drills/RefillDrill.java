@@ -231,7 +231,7 @@ public final class RefillDrill implements Drill {
             boolean main = player.getMainHandItem().is(Items.TOTEM_OF_UNDYING);
             boolean off = player.getOffhandItem().is(Items.TOTEM_OF_UNDYING);
             // No hit protection between the blows: each one must take a totem
-            player.invulnerableTime = 0;
+            dev.ranastudios.crystal.compat.Mc.setInvulnerableTime(player, 0);
             player.hurtServer(level, level.damageSources().generic(), BLOW);
             String took = died ? "nothing in hand: died"
                 : main && !player.getMainHandItem().is(Items.TOTEM_OF_UNDYING) ? "popped the main-hand totem"

@@ -56,8 +56,10 @@ public final class TerrainSaturation {
         uniform vec4 u_CrystalAccentRect[16]; // u0 v0 u1 v1 in the block atlas
         """;
 
-    private static final String FRAGMENT_FUNCTIONS = """
+    private static final String FRAGMENT_INFO = """
         uniform vec4 u_CrystalAccentInfo[16]; // rgb accent x brightness, a = kind (+10: keep vanilla colours)
+        """;
+    private static final String FRAGMENT_FUNCTIONS = """
 
         float crystal_luma(vec3 c) {
             return dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -122,10 +124,10 @@ public final class TerrainSaturation {
         }
         """;
 
+    private static final String VERTEX_OUT = "\nflat out int v_CrystalAccent;";
     private static final String VERTEX_FUNCTIONS = """
 
-        flat out int v_CrystalAccent;
-
+        
         int crystal_accent(vec2 uv) {
             for (int i = 0; i < u_CrystalAccentCount; i++) {
                 vec4 r = u_CrystalAccentRect[i];
@@ -183,7 +185,7 @@ public final class TerrainSaturation {
         }
         String s = source;
         s = s.replace(F_IN_AFTER, F_IN_AFTER + "\nflat in int v_CrystalAccent;");
-        s = s.replace(F_DECLARE_AFTER, F_DECLARE_AFTER + UNIFORMS + FRAGMENT_FUNCTIONS);
+        s = s.replace(F_DECLARE_AFTER, F_DECLARE_AFTER + UNIFORMS + FRAGMENT_INFO + FRAGMENT_FUNCTIONS);
         s = s.replace(F_SHADE, "color = crystal_terrain(color, v_Color);");
         patchedFragment = true;
         return s;
@@ -198,7 +200,55 @@ public final class TerrainSaturation {
             return source;
         }
         String s = source;
-        s = s.replace(V_OUT_AFTER, V_OUT_AFTER + UNIFORMS + VERTEX_FUNCTIONS);
+        s = s.replace(V_OUT_AFTER, V_OUT_AFTER + VERTEX_OUT + UNIFORMS + VERTEX_FUNCTIONS);
+        s = s.replace(V_UV, V_UV + "\n    v_CrystalAccent = crystal_accent(v_TexCoord);");
+        patchedVertex = true;
+        return s;
+    }
+
+    // Sodium 0.9 (Minecraft 26.1+): explicit varying locations, and the values arrive in a uniform block of CC's own
+    // (TerrainUniforms) because 26.1's renderer has no loose uniforms
+    private static final String F9_DECLARE_AFTER = "uniform sampler2D u_BlockTex; // The block texture";
+    private static final String F9_IN_AFTER = "layout(location = 1) in vec2 v_TexCoord; // The interpolated block texture coordinates";
+    private static final String V9_OUT_AFTER = "layout(location = 1) out vec2 v_TexCoord;";
+    /** std140: grade at 0, count at 16, rects at 32, info at 288; 544 bytes (TerrainUniforms writes it). */
+    public static final String BLOCK = "CrystalTerrain";
+    private static final String UNIFORMS_09 = """
+
+        layout(std140) uniform CrystalTerrain {
+            vec4 u_CrystalGrade; // x desaturate, y tint, z face style (0 vanilla, 1 flat, 2 bevel, 3 grid), w anchor pips
+            int u_CrystalAccentCount;
+            vec4 u_CrystalAccentRect[16]; // u0 v0 u1 v1 in the block atlas
+            vec4 u_CrystalAccentInfo[16]; // rgb accent x brightness, a = kind (+10: keep vanilla colours)
+        };
+        """;
+
+    public static String patchFragment09(String source) {
+        if (Boolean.getBoolean("crystal.bench.nopatch")) {
+            return source;
+        }
+        if (!once(source, F9_DECLARE_AFTER) || !once(source, F9_IN_AFTER) || !once(source, F_SHADE)) {
+            LOGGER.warn("Crystal: Sodium terrain fragment shader changed shape; terrain desaturation and accents disabled");
+            return source;
+        }
+        String s = source;
+        s = s.replace(F9_IN_AFTER, F9_IN_AFTER + "\nlayout(location = 4) flat in int v_CrystalAccent;");
+        s = s.replace(F9_DECLARE_AFTER, F9_DECLARE_AFTER + UNIFORMS_09 + FRAGMENT_FUNCTIONS);
+        s = s.replace(F_SHADE, "color = crystal_terrain(color, v_Color);");
+        patchedFragment = true;
+        return s;
+    }
+
+    public static String patchVertex09(String source) {
+        if (Boolean.getBoolean("crystal.bench.nopatch")) {
+            return source;
+        }
+        if (!once(source, V9_OUT_AFTER) || !once(source, V_UV)) {
+            LOGGER.warn("Crystal: Sodium terrain vertex shader changed shape; terrain desaturation and accents disabled");
+            return source;
+        }
+        String s = source;
+        s = s.replace(V9_OUT_AFTER, V9_OUT_AFTER + "\nlayout(location = 4) flat out int v_CrystalAccent;" + UNIFORMS_09 + VERTEX_FUNCTIONS);
         s = s.replace(V_UV, V_UV + "\n    v_CrystalAccent = crystal_accent(v_TexCoord);");
         patchedVertex = true;
         return s;

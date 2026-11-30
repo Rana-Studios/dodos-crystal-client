@@ -1,5 +1,7 @@
 package dev.ranastudios.crystal.dev;
 
+import dev.ranastudios.crystal.compat.Mc;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.logging.LogUtils;
 import dev.ranastudios.crystal.config.CrystalConfig;
@@ -286,7 +288,21 @@ public final class VisualAutopilot {
                     // Click Orb with the mouse, as a player does
                     CrystalOptionsScreen screen = (CrystalOptionsScreen) mc.screen;
                     int[] c = screen.presetButtonCentre("orb");
+                    // What the click lands on, so a failing check says why
+                    LOGGER.info("Crystal visual: Orb click at {},{} lands on {}", c[0], c[1], screen.getChildAt(c[0], c[1])
+                        .map(hit -> hit.getClass().getSimpleName() + (hit instanceof net.minecraft.client.gui.components.AbstractWidget a
+                            ? " '" + a.getMessage().getString() + "' " + a.getX() + "," + a.getY() + " " + a.getWidth() + "x" + a.getHeight() : ""))
+                        .orElse("nothing"));
                     screen.clickForTest(c[0], c[1]);
+                    LOGGER.info("Crystal visual: after the Orb click the model is {}", CrystalConfig.s(Settings.CRYSTAL_MODEL));
+                    if (!"orb".equals(CrystalConfig.s(Settings.CRYSTAL_MODEL))) {
+                        // Which link breaks: the button's own action, or the setting itself
+                        screen.pressPresetForTest("orb");
+                        LOGGER.info("Crystal visual: after pressing the Orb button directly the model is {}", CrystalConfig.s(Settings.CRYSTAL_MODEL));
+                        CrystalConfig.set(Settings.CRYSTAL_MODEL, "orb");
+                        LOGGER.info("Crystal visual: after setting it directly the model is {}", CrystalConfig.s(Settings.CRYSTAL_MODEL));
+                        set(Settings.CRYSTAL_MODEL, "pebble");
+                    }
                     check("clicking Orb picks it, lights only Orb and leaves no focus border (" + screen.litPresets() + " lit, focus "
                         + (screen.getFocused() == null ? "none" : "kept") + ")",
                         "orb".equals(CrystalConfig.s(Settings.CRYSTAL_MODEL)) && screen.litPresets() == 1 && screen.getFocused() == null);
@@ -328,11 +344,11 @@ public final class VisualAutopilot {
             // ---------------------------------------------------------------- in a world: build the scene
             case 11 -> {
                 if (mc.player != null && mc.level != null && PracticeSession.hud().phase() == PracticeSession.Phase.RUNNING) {
-                    mc.options.hideGui = true;
+                    Mc.hideGui(mc, true);
                     mc.options.setCameraType(CameraType.FIRST_PERSON);
                     onServer(p -> {
                         ServerLevel level = p.level();
-                        level.setDayTime(6000);
+                        Mc.setDayTime(level, 6000);
                         p.setGameMode(GameType.CREATIVE);
                         for (int x = -9; x <= 9; x++) {
                             for (int z = -3; z <= WALL_Z; z++) {
@@ -429,21 +445,24 @@ public final class VisualAutopilot {
                 mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
                 next(now);
             }
-            // Third person: the player keeps colour
+            // Third person: the player keeps colour. Sampled mid-torso: 26.1 frames the player closer than 1.21.x
             case 24 -> { if (t > 1.0) { hold(mc); capture(); next(now); } }
             case 25 -> {
-                chromaA = chroma(w / 2, h / 2 + 15, 3);
+                chromaA = chroma(w / 2, h / 2 + 35, 6);
+                //? if >=26.1 {
+                /*LOGGER.info("Crystal visual: player frame twin draws: {}", dev.ranastudios.crystal.render.grade.Keep.lastFrame());
+                *///?}
                 shot("player_third_person");
                 set(Settings.DESATURATION, false);
                 next(now);
             }
             case 26 -> { if (t > 0.4) { hold(mc); capture(); next(now); } }
             case 27 -> {
-                chromaB = chroma(w / 2, h / 2 + 15, 3);
+                chromaB = chroma(w / 2, h / 2 + 35, 6);
                 check(String.format("players keep their colour (chroma %.0f vs %.0f off)", chromaA, chromaB), chromaA > chromaB * 0.8 && chromaB > 15);
                 set(Settings.DESATURATION, true);
                 mc.options.setCameraType(CameraType.FIRST_PERSON);
-                mc.options.hideGui = false;
+                Mc.hideGui(mc, false);
                 onServer(p -> {
                     p.getInventory().setItem(0, new ItemStack(Items.RED_WOOL));
                     p.getInventory().setSelectedSlot(4);
@@ -461,7 +480,7 @@ public final class VisualAutopilot {
                 check(String.format("items in the hotbar keep their colour (red wool %d, %d, %d: saturation %.2f; the world at 25%% would be under 0.3)",
                     ARGB.red(px), ARGB.green(px), ARGB.blue(px), sat), sat > 0.6);
                 shot("hotbar");
-                mc.options.hideGui = true;
+                Mc.hideGui(mc, true);
                 next(now);
             }
             // ---------------------------------------------------------------- models
@@ -582,7 +601,7 @@ public final class VisualAutopilot {
                 if (t > 1.0) {
                     // The real key path: Minecraft handles the press on its next tick and sends the swap
                     net.minecraft.client.KeyMapping.click(com.mojang.blaze3d.platform.InputConstants.getKey(
-                        new net.minecraft.client.input.KeyEvent(org.lwjgl.glfw.GLFW.GLFW_KEY_F, 0, 0)));
+                        new net.minecraft.client.input.KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_F, 0, 0)));
                     next(now);
                 }
             }
@@ -647,7 +666,7 @@ public final class VisualAutopilot {
                     int made = particles(mc) - sampleA;
                     check("explosion particles off: none made (" + made + ", vs " + (int) chromaA + " neutral)", made <= 0 && chromaA > 0);
                     set(Settings.EXPLOSION_PARTICLES, "neutral");
-                    mc.options.hideGui = false;
+                    Mc.hideGui(mc, false);
                     // Refill highlight: the selected kit fills slot 0; empty it
                     onServer(p -> {
                         p.setGameMode(GameType.SURVIVAL);
@@ -686,7 +705,7 @@ public final class VisualAutopilot {
                 check("dark GUIs off: vanilla's light panel is back (" + luma + ")", luma > 150);
                 set(Settings.DARK_GUIS, true);
                 mc.setScreen(null);
-                mc.options.hideGui = true;
+                Mc.hideGui(mc, true);
                 next(now);
             }
             // ---------------------------------------------------------------- GPU cost
@@ -751,12 +770,16 @@ public final class VisualAutopilot {
         return sum / Math.max(1, n);
     }
 
+    /** Live particles. 1.21.x gives one number; 26.1 a count per particle kind ("kind: n, ..."), added up here. */
     private static int particles(Minecraft mc) {
-        try {
-            return Integer.parseInt(mc.particleEngine.countParticles().trim());
-        } catch (NumberFormatException e) {
-            return -1;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\d+").matcher(mc.particleEngine.countParticles());
+        int total = 0;
+        boolean any = false;
+        while (m.find()) {
+            total += Integer.parseInt(m.group());
+            any = true;
         }
+        return any ? total : -1;
     }
 
     private static void optionsShot(double t, long now, String name, Opt.Tab nextTab, String nextItem) {

@@ -1,5 +1,6 @@
 package dev.ranastudios.crystal.ui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.ranastudios.crystal.mp.ServerStore;
 import dev.ranastudios.crystal.mp.Servers;
 import net.minecraft.client.gui.GuiGraphics;
@@ -9,7 +10,6 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -218,7 +218,7 @@ public final class ServerEditScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER) {
+        if (event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_NUMPADENTER) {
             // Enter in the tag box adds the tag; anywhere else it saves
             if (getFocused() == tags && !tags.getValue().isBlank()) {
                 addTag(tags.getValue());

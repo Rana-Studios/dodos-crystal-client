@@ -10,8 +10,17 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(GameRenderer.class)
 abstract class HurtShakeMixin {
 
+    //? if >=26.1 {
+    /*// 26.1 reads the Damage Tilt option from the frame's options render state
+    @ModifyExpressionValue(method = "bobHurt", at = @At(value = "FIELD",
+        target = "Lnet/minecraft/client/renderer/state/OptionsRenderState;damageTiltStrength:D"))
+    private double crystal$shake(double tilt) {
+        return tilt * RenderTweaks.hurtShake();
+    }
+    *///?} else {
     @ModifyExpressionValue(method = "bobHurt", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/OptionInstance;get()Ljava/lang/Object;"))
     private Object crystal$shake(Object tilt) {
         return tilt instanceof Double d ? d * RenderTweaks.hurtShake() : tilt;
     }
+    //?}
 }

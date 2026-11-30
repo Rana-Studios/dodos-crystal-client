@@ -102,7 +102,7 @@ public final class Damage {
         if (raw <= 0.0f || DelveWorld.on(e.level())) {
             return raw;
         }
-        if (e.invulnerableTime - inTicks > 10) {
+        if (dev.ranastudios.crystal.compat.Mc.invulnerableTime(e) - inTicks > 10) {
             return Math.max(0.0f, raw - ((LivingEntityHurtAccessor) e).crystal$lastHurt());
         }
         return raw;

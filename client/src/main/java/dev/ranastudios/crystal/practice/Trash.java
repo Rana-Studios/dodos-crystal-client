@@ -27,10 +27,11 @@ public final class Trash {
             case OSX -> List.of("osascript", "-e", "tell application \"Finder\" to delete POSIX file (system attribute \"CRYSTAL_TRASH\")");
             default -> List.of("gio", "trash", "--", abs.toString());
         };
-        ProcessBuilder pb = new ProcessBuilder(cmd).redirectErrorStream(true);
+        // Output thrown away by the OS, not read here: reading it would wait for the command to end and
+        // the 30 s limit below would never start if the shell stalls (an error dialog, a slow Recycle Bin)
+        ProcessBuilder pb = new ProcessBuilder(cmd).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD);
         pb.environment().put("CRYSTAL_TRASH", abs.toString());
         Process p = pb.start();
-        p.getInputStream().transferTo(java.io.OutputStream.nullOutputStream());
         try {
             if (!p.waitFor(30, TimeUnit.SECONDS)) {
                 p.destroyForcibly();

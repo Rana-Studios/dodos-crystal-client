@@ -28,6 +28,8 @@ bottom; the first that fits wins. The engine (damage maths, aiming, clicks, D-56
 3. **A lit anchor in reach that hits hard** (pops you, or 3+ hearts after armour) goes off before
    anything new is placed, whoever placed it, unless it hurts the bot more than you (fine when it's
    2+ totems ahead).
+4. **Out of crystals and anchors** (hotbar, inventory and off-hand; D-71): an anchor already there
+   goes off and a crystal already down is broken, else it walks in and uses the sword.
 
 ## Phase 1: opener (usually costs 2 to 3 totems)
 
@@ -79,20 +81,21 @@ reaction time late, 250 ms at HT4, like a person).
 
 ## Every situation
 
-`python tools/ai_situations.py` lists every combination of the 11 facts below and what the bot
+`python tools/ai_situations.py` lists every combination of the 12 facts below and what the bot
 does in it, in the same order as the code (`--csv FILE` writes all of them as rows). Facts:
-refill needed · armour breaking · lit anchor hits hard · phase · height (bot below / level / bot
+refill needed · armour breaking · lit anchor hits hard · out of crystals and anchors (D-71) · phase · height (bot below / level / bot
 above) · you near a ledge · your save (none / obsidian / anchors) · totems (2+ behind / even /
 2+ ahead) · distance (close / over 4) · you standing still · tier group (LT5–LT4 / HT4 /
 LT3–LT2 / HT2 and up).
 
-20,736 situations, 16 outcomes:
+41,472 situations, 17 outcomes:
 
 | The bot does | Situations | What usually comes next |
 |---|---|---|
-| Refill | 10368 | the same situation about 0.6 s later, totems back in hand |
-| Disengage (pearl to the surface, else a wall box), then mend | 5184 | armour mended or you push in again, then the midgame |
-| Set off the lit anchor | 2592 | you pop or take 3+ hearts; then it rethinks |
+| Refill | 20736 | the same situation about 0.6 s later, totems back in hand |
+| Disengage (pearl to the surface, else a wall box), then mend | 10368 | armour mended or you push in again, then the midgame |
+| Set off the lit anchor | 5184 | you pop or take 3+ hearts; then it rethinks |
+| Out of ammo: what's down goes off, then the sword | 2592 | it walks in and swings until one of you dies |
 | Save itself (else anchor at your feet level) | 864 | it's covered; then the next rule |
 | Anchor next to your feet | 504 | you pop, or the height evens out |
 | Run up and crystal | 432 | you pop, or you leave the ledge |

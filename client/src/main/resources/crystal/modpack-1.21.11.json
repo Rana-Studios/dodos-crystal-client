@@ -1,0 +1,434 @@
+{
+  "minecraft": "1.21.11",
+  "mods": [
+    {
+      "id": "sodium",
+      "name": "Sodium",
+      "job": "Faster rendering",
+      "project": "sodium",
+      "version": "mc1.21.11-0.8.14-fabric",
+      "versionId": "rkdTcxoT",
+      "file": "sodium-fabric-0.8.14+mc1.21.11.jar",
+      "url": "https://cdn.modrinth.com/data/AANobbMI/versions/rkdTcxoT/sodium-fabric-0.8.14%2Bmc1.21.11.jar",
+      "size": 1909150,
+      "sha512": "04c43f9e8534b87a52c42ffd51b0e344d4ef92dc9cc52da33d13af6a18bf74b05380d2027f1e0db982698d0aff274c42741c1e21b313b0cd75ed3af005fc98d9",
+      "license": "LicenseRef-Polyform-Shield-1.0.0",
+      "modVersion": "0.8.14+mc1.21.11",
+      "provides": [
+        "indium"
+      ],
+      "nested": [
+        "fabric-api-base",
+        "fabric-block-view-api-v2",
+        "fabric-lifecycle-events-v1",
+        "fabric-renderer-api-v1",
+        "fabric-rendering-fluids-v1",
+        "fabric-rendering-v1",
+        "fabric-resource-loader-v0",
+        "fabric-resource-loader-v1",
+        "fabric-transitive-access-wideners-v1"
+      ],
+      "depends": {
+        "fabricloader": [
+          ">=0.16.0"
+        ],
+        "fabric-block-view-api-v2": [
+          "*"
+        ],
+        "fabric-rendering-fluids-v1": [
+          ">=2.0.0"
+        ],
+        "fabric-resource-loader-v0": [
+          "*"
+        ]
+      },
+      "breaks": {
+        "embeddium": [
+          "*"
+        ],
+        "optifabric": [
+          "*"
+        ],
+        "canvas": [
+          "*"
+        ],
+        "vulkanmod": [
+          "*"
+        ],
+        "optimalaim": [
+          "<2.0.0"
+        ],
+        "sodium-blendingregistry": [
+          "*"
+        ],
+        "ocrenderfix_sodium": [
+          "*"
+        ],
+        "betterfpsdist": [
+          "<=1.21-4.5"
+        ],
+        "bobby": [
+          "<5.2.4"
+        ],
+        "chunksfadein": [
+          "<2.0.2-1.21.2"
+        ],
+        "cull-less-leaves": [
+          "<=1.3.0"
+        ],
+        "cullleaves": [
+          "<=3.4.0-fabric"
+        ],
+        "custom_hud": [
+          "<3.4.2"
+        ],
+        "farsight": [
+          "<=1.21-4.3"
+        ],
+        "iceberg": [
+          "<1.2.7"
+        ],
+        "iris": [
+          "<=1.10.7"
+        ],
+        "movingelevators": [
+          "<=1.4.7"
+        ],
+        "notenoughcrashes": [
+          "<4.4.8"
+        ],
+        "noxesium": [
+          "<2.3.3"
+        ],
+        "reeses-sodium-options": [
+          "<2.0.2"
+        ],
+        "fabric-api": [
+          "<0.140.0"
+        ],
+        "sodium-extra": [
+          "<0.8.0"
+        ],
+        "audio_engine_tweaks": [
+          "<1.2.12"
+        ],
+        "sspb": [
+          "<6.0.0"
+        ],
+        "moreculling": [
+          "<1.6.0-beta.2"
+        ],
+        "simply-no-shading": [
+          "<7.6.2"
+        ],
+        "betterend": [
+          "<=21.0.11"
+        ],
+        "enchanteds_sodium_options": [
+          "<1.0.1"
+        ]
+      },
+      "sameJob": [
+        "vulkanmod",
+        "embeddium",
+        "canvas",
+        "optifabric"
+      ]
+    },
+    {
+      "id": "lithium",
+      "name": "Lithium",
+      "job": "Faster game logic (practice worlds run on your computer)",
+      "project": "lithium",
+      "version": "mc1.21.11-0.21.4-fabric",
+      "versionId": "Ow7wA0kG",
+      "file": "lithium-fabric-0.21.4+mc1.21.11.jar",
+      "url": "https://cdn.modrinth.com/data/gvQqBUqZ/versions/Ow7wA0kG/lithium-fabric-0.21.4%2Bmc1.21.11.jar",
+      "size": 900462,
+      "sha512": "f14a5c3d2fad786347ca25083f902139694f618b7c103947f2fd067a7c5ee88a63e1ef8926f7d693ea79ed7d00f57317bae77ef9c2d630bf5ed01ac97a752b94",
+      "license": "LGPL-3.0-only",
+      "modVersion": "0.21.4+mc1.21.11",
+      "provides": [],
+      "nested": [],
+      "depends": {
+        "fabricloader": [
+          ">=0.15.1"
+        ],
+        "minecraft": [
+          "1.21.11"
+        ]
+      },
+      "breaks": {
+        "optifabric": [
+          "*"
+        ]
+      },
+      "sameJob": []
+    },
+    {
+      "id": "ferritecore",
+      "name": "FerriteCore",
+      "job": "Less memory",
+      "project": "ferrite-core",
+      "version": "8.2.0-fabric",
+      "versionId": "Ii0gP3D8",
+      "file": "ferritecore-8.2.0-fabric.jar",
+      "url": "https://cdn.modrinth.com/data/uXXizFIs/versions/Ii0gP3D8/ferritecore-8.2.0-fabric.jar",
+      "size": 80138,
+      "sha512": "3210926a82eb32efd9bcebabe2f6c053daf5c4337eebc6d5bacba96d283510afbde646e7e195751de795ec70a2ea44fef77cb54bf22c8e57bb832d6217418869",
+      "license": "MIT",
+      "modVersion": "8.2.0",
+      "provides": [],
+      "nested": [],
+      "depends": {
+        "fabricloader": [
+          ">=0.14.21"
+        ],
+        "minecraft": [
+          ">=1.21.11 <1.22"
+        ]
+      },
+      "breaks": {
+        "hydrogen": [
+          "<=0.3"
+        ]
+      },
+      "sameJob": []
+    },
+    {
+      "id": "immediatelyfast",
+      "name": "ImmediatelyFast",
+      "job": "Faster HUD, text and GUI drawing",
+      "project": "immediatelyfast",
+      "version": "1.14.3+1.21.11-fabric",
+      "versionId": "4EwhsTu7",
+      "file": "ImmediatelyFast-Fabric-1.14.3+1.21.11.jar",
+      "url": "https://cdn.modrinth.com/data/5ZwdcRci/versions/4EwhsTu7/ImmediatelyFast-Fabric-1.14.3%2B1.21.11.jar",
+      "size": 302709,
+      "sha512": "2564cb28259352c3aa5759aceca62667de08a7860a40910dad40a043af851a074b2d75cef50b9fa6f1971febb3a5ecebe4067cbd4b60e63ef711b85f4bc21407",
+      "license": "LGPL-3.0-or-later",
+      "modVersion": "1.14.3+1.21.11",
+      "provides": [],
+      "nested": [
+        "net_lenni0451_reflect"
+      ],
+      "depends": {
+        "java": [
+          ">=21"
+        ],
+        "minecraft": [
+          "1.21.11"
+        ],
+        "fabricloader": [
+          ">=0.18.0"
+        ]
+      },
+      "breaks": {},
+      "sameJob": []
+    },
+    {
+      "id": "entityculling",
+      "name": "EntityCulling",
+      "job": "Skips entities you can't see",
+      "project": "entityculling",
+      "version": "1.12.2",
+      "versionId": "bTu42fvx",
+      "file": "entityculling-fabric-1.12.2-mc1.21.11.jar",
+      "url": "https://cdn.modrinth.com/data/NNAgCjsB/versions/bTu42fvx/entityculling-fabric-1.12.2-mc1.21.11.jar",
+      "size": 1543912,
+      "sha512": "049c01bf688fe2ddf1baba2223943b3437dea8e706982417bc4ede2547c664222a62b2842706c6789bb9853cf015544395beedd588fcd9608bf5091d8f927e9c",
+      "license": "LicenseRef-tr7zw-Protective-License",
+      "modVersion": "1.12.2",
+      "provides": [],
+      "nested": [
+        "transition",
+        "trender"
+      ],
+      "depends": {
+        "minecraft": [
+          "1.21.x"
+        ],
+        "fabric-api": [
+          "*"
+        ]
+      },
+      "breaks": {
+        "tlskincape": [
+          "*"
+        ]
+      },
+      "sameJob": []
+    },
+    {
+      "id": "moreculling",
+      "name": "More Culling",
+      "job": "Skips block faces you can't see",
+      "project": "moreculling",
+      "version": "1.6.2",
+      "versionId": "wOzykoLV",
+      "file": "moreculling-fabric-1.21.11-1.6.2.jar",
+      "url": "https://cdn.modrinth.com/data/51shyZVL/versions/wOzykoLV/moreculling-fabric-1.21.11-1.6.2.jar",
+      "size": 340975,
+      "sha512": "58cec88e84835c543d8604411f89a0984abe51f0332860354355ede290d2442fc33a86ecda1766e0b1a82ba4edfab27f3c9f6855c0af3234e200218b892756f2",
+      "license": "GPL-3.0-only",
+      "modVersion": "1.6.2",
+      "provides": [],
+      "nested": [
+        "conditional-mixin",
+        "conditional_mixin",
+        "mixinsquared"
+      ],
+      "depends": {
+        "fabricloader": [
+          ">=0.15.0"
+        ],
+        "minecraft": [
+          ">=1.21"
+        ],
+        "java": [
+          ">=21"
+        ],
+        "cloth-config": [
+          ">=16.0.0"
+        ]
+      },
+      "breaks": {
+        "sodium": [
+          "<=0.6.6"
+        ]
+      },
+      "sameJob": []
+    },
+    {
+      "id": "cloth-config",
+      "name": "Cloth Config v20",
+      "job": "Settings library MoreCulling needs",
+      "project": "cloth-config",
+      "version": "21.11.153+fabric",
+      "versionId": "xuX40TN5",
+      "file": "cloth-config-21.11.153-fabric.jar",
+      "url": "https://cdn.modrinth.com/data/9s6osm5g/versions/xuX40TN5/cloth-config-21.11.153-fabric.jar",
+      "size": 1148427,
+      "sha512": "8f455489d4b71069e998568cf4e1450116f4360a4eb481cd89117f629c6883164886cf63ca08ac4fc929dd13d1112152755a6216d4a1498ee6406ef102093e51",
+      "license": "LGPL-3.0-only",
+      "modVersion": "21.11.153",
+      "provides": [
+        "cloth-config2"
+      ],
+      "nested": [
+        "cloth-basic-math"
+      ],
+      "depends": {
+        "fabricloader": [
+          ">=0.14.0"
+        ],
+        "minecraft": [
+          ">=1.21.9-"
+        ]
+      },
+      "breaks": {},
+      "sameJob": []
+    },
+    {
+      "id": "badoptimizations",
+      "name": "BadOptimizations",
+      "job": "Small speed-ups all over",
+      "project": "badoptimizations",
+      "version": "2.4.1",
+      "versionId": "Q3Dusz2j",
+      "file": "BadOptimizations-2.4.1-1.21.11.jar",
+      "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/Q3Dusz2j/BadOptimizations-2.4.1-1.21.11.jar",
+      "size": 269545,
+      "sha512": "ff91f1866f21a13a32d379080b8efb5d4e07577591228c1d307b34d052696c9bdcbaf7706208dfbac56abc2c29482a15edcbf11f69fc0a01e459c4c20a5c2c28",
+      "license": "ISC",
+      "modVersion": "2.4.1",
+      "provides": [],
+      "nested": [
+        "com_github_llamalad7_mixinextras"
+      ],
+      "depends": {
+        "minecraft": [
+          ">=1.21.10"
+        ],
+        "fabricloader": [
+          ">=0.15.0"
+        ]
+      },
+      "breaks": {},
+      "sameJob": []
+    },
+    {
+      "id": "krypton",
+      "name": "Krypton",
+      "job": "Faster networking",
+      "project": "krypton",
+      "version": "0.2.10",
+      "versionId": "O9LmWYR7",
+      "file": "krypton-0.2.10.jar",
+      "url": "https://cdn.modrinth.com/data/fQEb0iXm/versions/O9LmWYR7/krypton-0.2.10.jar",
+      "size": 270195,
+      "sha512": "4dcd7228d1890ddfc78c99ff284b45f9cf40aae77ef6359308e26d06fa0d938365255696af4cc12d524c46c4886cdcd19268c165a2bf0a2835202fe857da5cab",
+      "license": "LGPL-3.0-only",
+      "modVersion": "0.2.10",
+      "provides": [],
+      "nested": [
+        "com_velocitypowered_velocity-native"
+      ],
+      "depends": {
+        "fabricloader": [
+          ">=0.11.3"
+        ],
+        "minecraft": [
+          ">=1.21"
+        ]
+      },
+      "breaks": {},
+      "sameJob": []
+    },
+    {
+      "id": "modmenu",
+      "name": "Mod Menu",
+      "job": "Opens other mods' settings from CC's Mods screen",
+      "project": "modmenu",
+      "version": "17.0.1",
+      "versionId": "cLkYaVuL",
+      "file": "modmenu-17.0.1.jar",
+      "url": "https://cdn.modrinth.com/data/mOgUt4GM/versions/cLkYaVuL/modmenu-17.0.1.jar",
+      "size": 960882,
+      "sha512": "cb68cc39c8da66d05a1d2054a0e7b62144881e0cdb5fd681bc4f337b1313fafac394246f4e0aa0c4b6343db9e9750250a00c1bb72689b762da685ce1ccfee51f",
+      "license": "MIT",
+      "modVersion": "17.0.1",
+      "provides": [],
+      "nested": [
+        "fabric-api-base",
+        "fabric-key-binding-api-v1",
+        "fabric-lifecycle-events-v1",
+        "fabric-resource-loader-v1",
+        "fabric-screen-api-v1",
+        "placeholder-api"
+      ],
+      "depends": {
+        "fabric-resource-loader-v1": [
+          "*"
+        ],
+        "fabric-screen-api-v1": [
+          "*"
+        ],
+        "fabric-key-binding-api-v1": [
+          "*"
+        ],
+        "fabric-lifecycle-events-v1": [
+          "*"
+        ],
+        "fabricloader": [
+          ">=0.17.2"
+        ],
+        "minecraft": [
+          ">=1.21.11 <26"
+        ]
+      },
+      "breaks": {},
+      "sameJob": []
+    }
+  ]
+}

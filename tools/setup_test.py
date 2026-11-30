@@ -35,7 +35,7 @@ RUN = ROOT / "client" / ("run-setup" if MC == "1.21.11" else f"run-setup-{MC}")
 MODS = RUN / "mods"
 STATE = RUN / ".crystal" / "modpack-state.json"
 SHOT = RUN / "setup-window.png"
-PACK = json.loads((ROOT / "client/src/main/resources/crystal/modpack.json").read_text(encoding="utf-8"))["mods"]
+PACK = json.loads((ROOT / f"client/src/main/resources/crystal/modpack-{MC}.json").read_text(encoding="utf-8"))["mods"]
 results = []
 
 

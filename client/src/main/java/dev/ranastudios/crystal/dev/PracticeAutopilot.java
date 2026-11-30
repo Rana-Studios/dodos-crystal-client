@@ -142,9 +142,15 @@ public final class PracticeAutopilot {
             case 8 -> {
                 if (t > 1.0) {
                     check("Esc menu open", mc.screen instanceof PauseScreen);
-                    // Invite Friends was dropped: the slot is vanilla's Open to LAN again (D-60)
+                    // Invite Friends was dropped: the slot is vanilla's Open to LAN again (D-60). 26.1 moved Open to LAN
+                    // into its World Options screen, so there the slot is that button
+                    //? if >=26.1 {
+                    /*String lanKey = "options.worldOptions.button";
+                    *///?} else {
+                    String lanKey = "menu.shareToLan";
+                    //?}
                     boolean lan = mc.screen != null && mc.screen.children().stream().anyMatch(c -> c instanceof net.minecraft.client.gui.components.AbstractWidget w
-                        && w.getMessage().getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents tc && tc.getKey().equals("menu.shareToLan")
+                        && w.getMessage().getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents tc && tc.getKey().equals(lanKey)
                         && w.active);
                     check("the Esc menu has vanilla's Open to LAN, usable", lan);
                     shot("pause_menu");
@@ -210,6 +216,7 @@ public final class PracticeAutopilot {
                 if (mc.screen instanceof PracticeScreen && mc.level == null) {
                     WorldStore store = PracticeWorlds.store();
                     try {
+                        LOGGER.info("Crystal practice: duplicating, exporting, importing");
                         WorldStore.Entry copy = store.duplicate(store.get(world.id()).orElseThrow(), System.currentTimeMillis());
                         var zip = store.root().getParent().resolve("tmp").resolve("autopilot-export.zip");
                         Files.createDirectories(zip.getParent());
@@ -218,6 +225,7 @@ public final class PracticeAutopilot {
                         check("duplicate + export + import", Files.exists(imported.dir().resolve("level.dat")));
                         Files.deleteIfExists(zip);
                         WorldZip.deleteTree(copy.dir());
+                        LOGGER.info("Crystal practice: moving the import to the Recycle Bin");
                         Trash.move(imported.dir());
                         check("delete moved the world to the Recycle Bin", !Files.exists(imported.dir()));
                     } catch (Exception e) {

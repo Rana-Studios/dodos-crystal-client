@@ -1,5 +1,6 @@
 package dev.ranastudios.crystal.ui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.ranastudios.crystal.mp.PingStats;
 import dev.ranastudios.crystal.mp.ServerStore;
 import dev.ranastudios.crystal.mp.Servers;
@@ -20,7 +21,6 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
 import org.jspecify.annotations.Nullable;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -288,17 +288,17 @@ public final class ServersScreen extends Screen {
         if (r == null) {
             return false;
         }
-        if (event.button() == GLFW.GLFW_MOUSE_BUTTON_RIGHT && r.server() != null) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT && r.server() != null) {
             selected = r.server().id;
             card = new Card(r.server(), (int) mx, (int) my);
             layoutRows();
             return true;
         }
-        if (event.button() == GLFW.GLFW_MOUSE_BUTTON_RIGHT && r.folder() != null) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT && r.folder() != null) {
             card = new FolderCard(r.folder(), (int) mx, (int) my);
             return true;
         }
-        if (event.button() != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
             return false;
         }
         pressed = r.folder() != null ? r.folder() : r.server();
@@ -369,11 +369,11 @@ public final class ServersScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (card != null && event.key() == GLFW.GLFW_KEY_ESCAPE) {
+        if (card != null && event.key() == InputConstants.KEY_ESCAPE) {
             card = null;
             return true;
         }
-        if ((event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER) && selectedEntry() != null && card == null) {
+        if ((event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_NUMPADENTER) && selectedEntry() != null && card == null) {
             join(selectedEntry());
             return true;
         }

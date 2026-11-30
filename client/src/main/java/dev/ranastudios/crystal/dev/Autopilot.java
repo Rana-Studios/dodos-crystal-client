@@ -1,5 +1,6 @@
 package dev.ranastudios.crystal.dev;
 
+import dev.ranastudios.crystal.compat.Mc;
 import com.mojang.logging.LogUtils;
 import dev.ranastudios.crystal.mode.CrystalMode;
 import dev.ranastudios.crystal.render.compat.sodium.TerrainSaturation;
@@ -117,7 +118,7 @@ public final class Autopilot {
                     return;
                 }
                 mc.options.renderDistance().set(12);
-                mc.options.hideGui = true;
+                Mc.hideGui(mc, true);
                 // Advance first: opening a world draws frames, which re-enter onFrame
                 next(now);
                 if (mc.getLevelSource().levelExists(WORLD)) {
@@ -231,11 +232,22 @@ public final class Autopilot {
      */
     private static void logTitleWidgets(Minecraft mc, String mode) {
         LOGGER.info("Crystal autopilot: {} title {}", mode, dev.ranastudios.crystal.ui.EssentialTitle.describe());
+        java.util.Set<String> shown = new java.util.TreeSet<>();
         for (var child : mc.screen.children()) {
             if (child instanceof net.minecraft.client.gui.components.AbstractWidget w) {
                 LOGGER.info("Crystal autopilot: {} title widget {} '{}' at {},{} {}", mode, w.getClass().getSimpleName(),
                     w.getMessage().getString(), w.getX(), w.getY(), w.visible ? "SHOWN" : "hidden");
+                if (w.visible) {
+                    shown.add(w.getMessage().getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t
+                        ? t.getKey() : w.getMessage().getString());
+                }
             }
+        }
+        if ("crystal".equals(mode)) {
+            // D-70: Practice, Multiplayer, Mods, the crystal button, Options and Quit; nothing else
+            java.util.Set<String> want = new java.util.TreeSet<>(List.of("crystal.menu.practice", "menu.multiplayer", "crystal.menu.mods",
+                "crystal.menu.toggle", "menu.options", "menu.quit"));
+            LOGGER.info("Crystal autopilot check: {} crystal title shows only {} (shows {})", shown.equals(want) ? "PASS" : "FAIL", want, shown);
         }
     }
 }

@@ -26,9 +26,22 @@ public final class CrystalMixinPlugin implements IMixinConfigPlugin {
     @Override
     public void acceptTargets(Set<String> myTargets, Set<String> otherTargets) {}
 
+    /** Mixins for one Minecraft version only (M10, D-68): their classes exist only in that version's build. */
     @Override
     public List<String> getMixins() {
-        return null;
+        // Mixin skips shouldApplyMixin for the mixins listed here, so the Sodium ones are only listed with a Sodium they
+        // fit: a missing target class would stop the game from starting (a first launch, before the pack is downloaded)
+        boolean sodium = SodiumCompat.usable();
+        //? if >=26.1 {
+        /*List<String> all = new java.util.ArrayList<>(List.of("grade.PreparedRenderTypeMixin", "grade.RenderTypeAccessor",
+            "render.TotemPopMixin", "ui.GuiGraphicsAccessor"));
+        if (sodium) {
+            all.addAll(List.of("sodium.ShaderChunkRendererMixin", "sodium.DefaultChunkRendererMixin"));
+        }
+        return all;
+        *///?} else {
+        return sodium ? List.of("sodium.DefaultShaderInterfaceMixin", "sodium.ShaderLoaderMixin") : List.of();
+        //?}
     }
 
     @Override

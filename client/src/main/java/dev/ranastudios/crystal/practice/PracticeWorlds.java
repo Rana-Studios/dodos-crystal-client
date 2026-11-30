@@ -46,6 +46,8 @@ public final class PracticeWorlds {
     private static long lastTick;
     /** Set when a practice world is left: the next title screen hands over to the Practice list. */
     private static @Nullable String returnTo;
+    /** A practice world being created: its game rules are set when its server starts. */
+    private static @Nullable String freshWorld;
 
     private PracticeWorlds() {}
 
@@ -83,6 +85,14 @@ public final class PracticeWorlds {
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(PracticeWorlds::finish));
         ClientTickEvents.END_CLIENT_TICK.register(PracticeWorlds::tick);
+        // 26.1 took game rules out of a new world's settings, so they're set here, as the new world's server starts
+        // (on 1.21.11 too, where the settings already carry them: one path for every version)
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+            if (freshWorld != null && playing != null && freshWorld.equals(playing.id())) {
+                server.overworld().getGameRules().setAll(newWorldRules(), server);
+            }
+            freshWorld = null;
+        });
     }
 
     /**
@@ -103,6 +113,7 @@ public final class PracticeWorlds {
         dev.ranastudios.crystal.kits.KitLoader.publish();
         WorldOpenFlows flows = new WorldOpenFlows(mc, LevelStorageSource.createDefault(store().root()));
         Runnable cancelled = () -> {
+            freshWorld = null;
             finish();
             returnTo = null;
             mc.setScreen(back.get());
@@ -110,6 +121,7 @@ public final class PracticeWorlds {
         if (Files.exists(entry.dir().resolve("level.dat"))) {
             flows.openWorld(entry.id(), cancelled);
         } else {
+            freshWorld = entry.id();
             flows.createFreshLevel(entry.id(), levelSettings(entry.meta()), new WorldOptions(0L, false, false),
                 FLAT_PRESETS.contains(entry.meta().preset) ? PracticeWorlds::freeplayWorld : PracticeWorlds::voidWorld, back.get());
         }
@@ -118,8 +130,9 @@ public final class PracticeWorlds {
     /** Drills played on endless flat mushroom fields (D-50, D-52). */
     private static final java.util.Set<String> FLAT_PRESETS = java.util.Set.of("freeplay", "refill", "d_tap", "hit_crystal", "ai_combat", "ccc");
 
-    private static LevelSettings levelSettings(WorldMeta meta) {
-        GameRules rules = new GameRules(FeatureFlags.DEFAULT_FLAGS, new GameRuleMap.Builder()
+    /** No mobs, no day cycle, no weather. */
+    private static GameRuleMap newWorldRules() {
+        return new GameRuleMap.Builder()
             .set(GameRules.ADVANCE_TIME, false)
             .set(GameRules.ADVANCE_WEATHER, false)
             .set(GameRules.SPAWN_MOBS, false)
@@ -129,15 +142,29 @@ public final class PracticeWorlds {
             .set(GameRules.SPAWN_WANDERING_TRADERS, false)
             .set(GameRules.RESPAWN_RADIUS, 0)
             .set(GameRules.SHOW_ADVANCEMENT_MESSAGES, false)
-            .build());
+            .build();
+    }
+
+    private static LevelSettings levelSettings(WorldMeta meta) {
         // Commands on: it's the player's own practice world
-        return new LevelSettings(meta.name, GameType.SURVIVAL, false, Difficulty.NORMAL, true, rules, WorldDataConfiguration.DEFAULT);
+        //? if >=26.1 {
+        /*return new LevelSettings(meta.name, GameType.SURVIVAL, new LevelSettings.DifficultySettings(Difficulty.NORMAL, false, false),
+            true, WorldDataConfiguration.DEFAULT);
+        *///?} else {
+        return new LevelSettings(meta.name, GameType.SURVIVAL, false, Difficulty.NORMAL, true,
+            new GameRules(FeatureFlags.DEFAULT_FLAGS, newWorldRules()), WorldDataConfiguration.DEFAULT);
+        //?}
+    }
+
+    /** Vanilla's flat world preset (overworld, nether, end); the overworld generator is swapped for the drill's. */
+    private static WorldDimensions flatDimensions(HolderLookup.Provider registries) {
+        return registries.lookupOrThrow(Registries.WORLD_PRESET).getOrThrow(WorldPresets.FLAT).value().createWorldDimensions();
     }
 
     /** Vanilla's "The Void" flat preset as the overworld; drills build their own arenas. */
     private static WorldDimensions voidWorld(HolderLookup.Provider registries) {
         var preset = registries.lookupOrThrow(Registries.FLAT_LEVEL_GENERATOR_PRESET).getOrThrow(FlatLevelGeneratorPresets.THE_VOID);
-        return WorldPresets.createFlatWorldDimensions(registries)
+        return flatDimensions(registries)
             .replaceOverworldGenerator(registries, new FlatLevelSource(preset.value().settings()));
     }
 
@@ -157,7 +184,7 @@ public final class PracticeWorlds {
         layers.add(new net.minecraft.world.level.levelgen.flat.FlatLayerInfo(3, net.minecraft.world.level.block.Blocks.DIRT));
         layers.add(new net.minecraft.world.level.levelgen.flat.FlatLayerInfo(1, net.minecraft.world.level.block.Blocks.MYCELIUM));
         settings.updateLayers();
-        return WorldPresets.createFlatWorldDimensions(registries)
+        return flatDimensions(registries)
             .replaceOverworldGenerator(registries, new FlatLevelSource(settings));
     }
 

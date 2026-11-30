@@ -21,6 +21,26 @@ abstract class ShaderManagerMixin {
                                                          Operation<ImmutableMap.Builder<?, ?>> original,
                                                          @Local(argsOnly = true) Identifier file) {
         Object patched = "minecraft".equals(file.getNamespace()) ? ShaderPatch.patch(file.getPath(), (String) source) : source;
+        //? if >=26.1 {
+        /*// Sodium 0.9 (26.1) loads its terrain shaders here too
+        if ("sodium".equals(file.getNamespace()) && dev.ranastudios.crystal.render.compat.SodiumCompat.usable()) {
+            if (file.getPath().endsWith("blocks/block_layer_opaque.fsh")) {
+                patched = dev.ranastudios.crystal.render.compat.sodium.TerrainSaturation.patchFragment09((String) source);
+            } else if (file.getPath().endsWith("blocks/block_layer_opaque.vsh")) {
+                patched = dev.ranastudios.crystal.render.compat.sodium.TerrainSaturation.patchVertex09((String) source);
+            }
+        }
+        *///?}
         return original.call(builder, key, patched);
     }
+
+    //? if >=26.1 {
+    /*// 26.1 loads includes on their own: the fog include gets the CrystalGrade field and the grading functions
+    @WrapOperation(method = "loadInclude", at = @At(value = "INVOKE",
+        target = "Lcom/mojang/renderpearl/api/pipeline/ShaderSource$CachedIncludeSource;create(Lnet/minecraft/resources/Identifier;Ljava/lang/String;)Lcom/mojang/renderpearl/api/pipeline/ShaderSource$CachedIncludeSource;"))
+    private static com.mojang.renderpearl.api.pipeline.ShaderSource.CachedIncludeSource crystal$patchInclude(Identifier id, String source,
+            Operation<com.mojang.renderpearl.api.pipeline.ShaderSource.CachedIncludeSource> original) {
+        return original.call(id, "minecraft".equals(id.getNamespace()) ? ShaderPatch.patchInclude(id.getPath(), source) : source);
+    }
+    *///?}
 }

@@ -6,6 +6,15 @@ plugins {
 // This file is shared by every Minecraft version in client/versions/ (Stonecutter, M10, D-68); it runs once per
 // version, from that version's folder. Its numbers are in client/versions/<version>/gradle.properties.
 def mc = sc.current.version
+// 26.1+ needs Java 25; 1.21.x runs on Java 21
+def javaVersion = sc.current.parsed.matches('>=26.1') ? 25 : 21
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(javaVersion)
+}
+tasks.withType(JavaCompile).configureEach {
+    options.release = javaVersion
+    options.compilerArgs += ['-Xmaxerrs', '5000']
+}
 version = "${rootProject.version}+${mc}"
 
 // Game folders: client/run, run-prod, ... for 1.21.11 (as before M10), client/run-<version>, ... for the others
@@ -32,12 +41,16 @@ dependencies {
     minecraft "com.mojang:minecraft:${mc}"
     // Mojang's names: mapped on obfuscated versions, the game's own names from 26.1 (no mapping step)
     loomx.applyMojangMappings()
-    modImplementation "net.fabricmc:fabric-loader:$loader_version"
+    modImplementation "net.fabricmc:fabric-loader:${property('deps.fabric_loader')}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${property('deps.fabric_api')}"
     // Terrain desaturation patches Sodium's shader. CC compiles against it and dev runs load it; players get it
     // from CC's optimization pack on first launch (M9, D-61), so it is not part of CC's own dependencies
     modCompileOnly "maven.modrinth:sodium:${property('deps.sodium')}"
     modLocalRuntime "maven.modrinth:sodium:${property('deps.sodium')}"
+    // The shader unit test reads Sodium's shaders: below 26.1 the local runtime above reaches the tests, from 26.1 it doesn't
+    if (sc.current.parsed.matches('>=26.1')) {
+        testRuntimeOnly "maven.modrinth:sodium:${property('deps.sodium')}"
+    }
 
     implementation project(':protocol')
     include project(':protocol')
@@ -69,6 +82,10 @@ loom {
             property 'crystal.bench', project.hasProperty('titleOnly') ? 'false' : 'true'
             if (project.hasProperty('nopatch')) {
                 property 'crystal.bench.nopatch', 'true'
+            }
+            if (project.hasProperty('mixinAudit')) {
+                property 'mixin.debug.countInjections', 'true'
+                property 'crystal.mixinAudit', 'true'
             }
             programArgs '--width', '1920', '--height', '1080'
         }
@@ -246,10 +263,22 @@ tasks.register('bundleServerJars') {
 
 processResources {
     def props = [version: project.version.toString(), minecraft: project.property('mod.mc_compat').toString(),
-                 sodium: project.property('mod.sodium_range').toString()]
+                 sodium: project.property('mod.sodium_range').toString(),
+                 loader: project.property('deps.fabric_loader').toString(), java: javaVersion.toString()]
     inputs.properties props
     filesMatching('fabric.mod.json') {
         expand props
+    }
+    // -PmixinAudit: every mixin's failures are logged in one launch instead of crashing at the first (D-68 ports)
+    def mixinAudit = project.hasProperty('mixinAudit')
+    inputs.property 'mixinAudit', mixinAudit
+    filesMatching('crystal.mixins.json') {
+        expand java: javaVersion.toString(), required: (!mixinAudit).toString(), require: mixinAudit ? '0' : '1'
+    }
+    // The optimization pack pinned for this Minecraft version (tools/pin_modpack.py) is the jar's crystal/modpack.json
+    exclude { it.path.startsWith('crystal/modpack-') && it.name != "modpack-${project.name}.json" }
+    filesMatching("crystal/modpack-${project.name}.json") {
+        name = 'modpack.json'
     }
     dependsOn 'bundleServerJars'
     from(serverJars)

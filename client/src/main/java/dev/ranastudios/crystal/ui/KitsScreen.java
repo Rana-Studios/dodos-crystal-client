@@ -1,5 +1,6 @@
 package dev.ranastudios.crystal.ui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.logging.LogUtils;
 import dev.ranastudios.crystal.kits.ClientFacts;
 import dev.ranastudios.crystal.kits.KitLoader;
@@ -21,7 +22,6 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
-import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;
@@ -321,19 +321,19 @@ public final class KitsScreen extends Screen {
             return false;
         }
         if (i == entries.size()) {
-            if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+            if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
                 newKit();
             }
             return true;
         }
         KitStore.Entry e = entries.get(i);
-        if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && onEdit(i, event.x(), event.y())) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && onEdit(i, event.x(), event.y())) {
             edit(e);
-        } else if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && onMore(i, event.x(), event.y())) {
+        } else if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && onMore(i, event.x(), event.y())) {
             openMenu(e, (int) event.x(), (int) event.y());
-        } else if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+        } else if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             use(e);
-        } else if (event.button() == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
+        } else if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
             openMenu(e, (int) event.x(), (int) event.y());
         }
         return true;
@@ -348,7 +348,7 @@ public final class KitsScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (menu != null && event.key() == GLFW.GLFW_KEY_ESCAPE) {
+        if (menu != null && event.key() == InputConstants.KEY_ESCAPE) {
             menu = null;
             return true;
         }
@@ -543,7 +543,7 @@ public final class KitsScreen extends Screen {
 
         @Override
         public boolean keyPressed(KeyEvent event) {
-            if (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER) {
+            if (event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_NUMPADENTER) {
                 save();
                 return true;
             }

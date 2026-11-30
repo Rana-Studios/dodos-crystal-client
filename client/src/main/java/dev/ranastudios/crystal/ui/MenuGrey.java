@@ -21,7 +21,7 @@ public final class MenuGrey {
     public static final RenderPipeline GREY = RenderPipelines.register(
         RenderPipeline.builder(RenderPipelines.GUI_TEXTURED_SNIPPET)
             .withLocation(Identifier.fromNamespaceAndPath("crystal", "pipeline/gui_grey"))
-            .withFragmentShader(Identifier.fromNamespaceAndPath("crystal", "core/gui_grey"))
+            .withFragmentShader(dev.ranastudios.crystal.compat.Mc.shader("core/gui_grey"))
             .build());
 
     /** A picture counts as a background when it covers this share of the screen both ways. */

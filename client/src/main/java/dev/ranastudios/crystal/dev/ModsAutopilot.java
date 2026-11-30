@@ -1,5 +1,6 @@
 package dev.ranastudios.crystal.dev;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.logging.LogUtils;
 import dev.ranastudios.crystal.boot.ModSync;
 import dev.ranastudios.crystal.mode.CrystalMode;
@@ -137,14 +138,14 @@ public final class ModsAutopilot {
 
     /** Escape, like the player: some settings screens (Cloth Config's) only go back on the key or their buttons. */
     private static void escape(Screen s) {
-        s.keyPressed(new net.minecraft.client.input.KeyEvent(org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE, 0, 0));
+        s.keyPressed(new net.minecraft.client.input.KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE, 0, 0));
         // Cloth Config asks "quit without saving?" (More Culling's screen counts as edited even untouched): Discard
         if (mc().screen instanceof net.minecraft.client.gui.screens.ConfirmScreen c) {
             line("Crystal mods: " + s.getClass().getSimpleName() + " asked to confirm quitting, pressing its first button");
             c.children().stream().filter(w -> w instanceof net.minecraft.client.gui.components.AbstractButton).findFirst()
                 .map(w -> (net.minecraft.client.gui.components.AbstractButton) w)
                 .ifPresent(btn -> c.mouseClicked(new net.minecraft.client.input.MouseButtonEvent(btn.getX() + 2, btn.getY() + 2,
-                    new net.minecraft.client.input.MouseButtonInfo(0, 0)), false));
+                    new net.minecraft.client.input.MouseButtonInfo(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT, 0)), false));
         }
     }
 
@@ -386,7 +387,8 @@ public final class ModsAutopilot {
                     click("testmod", "switch");
                 });
                 step(() -> confirm("turning on Test Mod offers Krypton, which has no file", () -> true));
-                step(() -> check("Krypton downloads right away (Fabric would refuse Test Mod without it at the next start)", screen().testBusy()));
+                step(() -> check("Krypton downloads right away (Fabric would refuse Test Mod without it at the next start)",
+                    screen().testBusy() || screen().testDownloadsStarted() == 1));
                 step(() -> again = screen().testBusy());
                 step(() -> {
                     ModList.Mod k = mod("krypton");
