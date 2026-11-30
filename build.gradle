@@ -1,3 +1,11 @@
+// loom-back-compat (settings.gradle) puts both Loom variants on the root build's classpath
+buildscript {
+    repositories {
+        maven { url = 'https://maven.fabricmc.net/' }
+        gradlePluginPortal()
+    }
+}
+
 subprojects {
     group = 'dev.ranastudios.crystal'
     version = rootProject.version

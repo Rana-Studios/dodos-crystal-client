@@ -1,9 +1,26 @@
 pluginManagement {
     repositories {
         maven { url = 'https://maven.fabricmc.net/' }
+        maven { url = 'https://maven.kikugie.dev/releases' }
         gradlePluginPortal()
     }
 }
 
+plugins {
+    // One client codebase, one jar per Minecraft version (M10, D-68): client/versions/<version>/
+    id 'dev.kikugie.stonecutter' version '0.10'
+    // Picks Loom's variant per version: fabric-loom-remap below 26.1, fabric-loom (unobfuscated) from 26.1
+    id 'dev.kikugie.loom-back-compat' version '0.4.3'
+}
+
 rootProject.name = 'crystal'
 include 'protocol', 'client', 'core'
+
+stonecutter {
+    kotlinController = false
+    centralScript = 'build.gradle'
+    create('client') {
+        versions '1.21.11'
+        vcsVersion = '1.21.11'
+    }
+}

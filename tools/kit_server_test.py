@@ -28,6 +28,8 @@ import urllib.request
 import uuid
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+# Minecraft version to test (M10): --mc 26.3; 1.21.11 by default
+MC = sys.argv[sys.argv.index("--mc") + 1] if "--mc" in sys.argv else "1.21.11"
 DIR = ROOT / "build/paper-test"
 VERSION = "1.21.11"
 PORT = 25599
@@ -116,7 +118,7 @@ def main():
         print(f"Paper is up on localhost:{PORT}; running the kit test")
         log_path = DIR / "client.log"
         with open(log_path, "w", encoding="utf-8") as log:
-            gradle(":client:runKitTest", f"-PkitServer=localhost:{PORT}", log=log)
+            gradle(f":client:{MC}:runKitTest", f"-PkitServer=localhost:{PORT}", log=log)
         client = log_path.read_text(encoding="utf-8", errors="replace").splitlines()
         seen = set()
         for line in client:

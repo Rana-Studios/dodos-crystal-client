@@ -3,7 +3,8 @@ version: '${version}'
 main: dev.ranastudios.crystal.core.CrystalCore
 api-version: '1.21.11'
 description: "Server side of Dodo's Crystal Client - kit loading over the crystal:bridge channel."
-authors: [Rana Studios]
+authors: [Edo1811]
+website: https://github.com/Rana-Studios/dodos-crystal-client
 permissions:
   crystal.kit.load:
     description: "Load a Dodo's Crystal Client kit on this server."

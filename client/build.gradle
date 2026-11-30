@@ -1,6 +1,15 @@
 plugins {
-    id 'fabric-loom' version "$loom_version"
+    // Loom for this Minecraft version (settings.gradle): fabric-loom-remap below 26.1, fabric-loom from 26.1
+    id 'dev.kikugie.loom-back-compat'
 }
+
+// This file is shared by every Minecraft version in client/versions/ (Stonecutter, M10, D-68); it runs once per
+// version, from that version's folder. Its numbers are in client/versions/<version>/gradle.properties.
+def mc = sc.current.version
+version = "${rootProject.version}+${mc}"
+
+// Game folders: client/run, run-prod, ... for 1.21.11 (as before M10), client/run-<version>, ... for the others
+def gameDir = { String name -> mc == '1.21.11' ? "../../${name}" : "../../${name}-${mc}" }
 
 base {
     archivesName = 'dodos-crystal-client'
@@ -20,24 +29,24 @@ configurations {
 }
 
 dependencies {
-    minecraft "com.mojang:minecraft:$minecraft_version"
-    // Yarn stops at 1.21.11; Mojang's names carry over to every later version
-    mappings loom.officialMojangMappings()
+    minecraft "com.mojang:minecraft:${mc}"
+    // Mojang's names: mapped on obfuscated versions, the game's own names from 26.1 (no mapping step)
+    loomx.applyMojangMappings()
     modImplementation "net.fabricmc:fabric-loader:$loader_version"
-    modImplementation "net.fabricmc.fabric-api:fabric-api:$fabric_api_version"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${property('deps.fabric_api')}"
     // Terrain desaturation patches Sodium's shader. CC compiles against it and dev runs load it; players get it
     // from CC's optimization pack on first launch (M9, D-61), so it is not part of CC's own dependencies
-    modCompileOnly "maven.modrinth:sodium:$sodium_version"
-    modLocalRuntime "maven.modrinth:sodium:$sodium_version"
+    modCompileOnly "maven.modrinth:sodium:${property('deps.sodium')}"
+    modLocalRuntime "maven.modrinth:sodium:${property('deps.sodium')}"
 
     implementation project(':protocol')
     include project(':protocol')
 
     // The launcher-like test run (prodTitleTest) loads these as ordinary mod jars
-    productionRuntimeMods "net.fabricmc.fabric-api:fabric-api:$fabric_api_version"
-    productionRuntimeMods "maven.modrinth:sodium:$sodium_version"
+    productionRuntimeMods "net.fabricmc.fabric-api:fabric-api:${property('deps.fabric_api')}"
+    productionRuntimeMods "maven.modrinth:sodium:${property('deps.sodium')}"
     // The first-launch setup test (M9, D-61) starts with CC and Fabric API only: CC downloads the rest
-    setupTestMods "net.fabricmc.fabric-api:fabric-api:$fabric_api_version"
+    setupTestMods "net.fabricmc.fabric-api:fabric-api:${property('deps.fabric_api')}"
 
     testImplementation 'org.yaml:snakeyaml:2.3'
     testImplementation platform("org.junit:junit-bom:$junit_version")
@@ -49,13 +58,13 @@ loom {
     runs {
         client {
             // A separate game folder per run config keeps .crystal/ out of the repo root
-            runDir 'run'
+            runDir gameDir('run')
         }
         // Self test: title toggle screenshots, then the terrain saturation bench
         // (-Pnopatch measures Sodium's unpatched shader for comparison)
         autopilot {
             client()
-            runDir 'run'
+            runDir gameDir('run')
             property 'crystal.autopilot', 'true'
             property 'crystal.bench', project.hasProperty('titleOnly') ? 'false' : 'true'
             if (project.hasProperty('nopatch')) {
@@ -66,70 +75,70 @@ loom {
         // Practice worlds self test: create, play, restart, leave, reopen, file actions
         practiceTest {
             client()
-            runDir 'run'
+            runDir gameDir('run')
             property 'crystal.practiceTest', 'true'
             programArgs '--width', '1280', '--height', '720'
         }
         // Delve rules self test: every rule checked against delve-rules.json, then the same crystal in a vanilla world
         delveTest {
             client()
-            runDir 'run'
+            runDir gameDir('run')
             property 'crystal.delveTest', 'true'
             programArgs '--width', '1280', '--height', '720'
         }
         // Obi Cycle self test: perfect and sloppy runs, both rulesets, HUD and results screenshots
         obiTest {
             client()
-            runDir 'run'
+            runDir gameDir('run')
             property 'crystal.obiTest', 'true'
             programArgs '--width', '1280', '--height', '720'
         }
         // M7 stage 1 self test: Freeplay and its dummy in both rulesets (skin, kit, head, pops, death, respawn, HUD)
         freeplayTest {
             client()
-            runDir 'run'
+            runDir gameDir('run')
             property 'crystal.freeplayTest', 'true'
             programArgs '--width', '1280', '--height', '720', '--username', 'CrystalTest'
         }
         // M7 stage 2 self test: Anchor Drill and Safe Anchor played by a bot in both rulesets
         anchorTest {
             client()
-            runDir 'run'
+            runDir gameDir('run')
             property 'crystal.anchorTest', 'true'
             programArgs '--width', '1280', '--height', '720', '--username', 'CrystalTest'
         }
         // M7 stage 3 self test: Refill, D-Tap and Hit-Crystal played by a bot
         stage3Test {
             client()
-            runDir 'run'
+            runDir gameDir('run')
             property 'crystal.stage3Test', 'true'
             programArgs '--width', '1280', '--height', '720', '--username', 'CrystalTest'
         }
         // M7 stage 4 self test: AI Combat v1, a bot fight in both rulesets
         aiTest {
             client()
-            runDir 'run'
+            runDir gameDir('run')
             property 'crystal.aiTest', 'true'
             programArgs '--width', '1280', '--height', '720', '--username', 'CrystalTest'
         }
         // M8 stage 1 self test against a real Paper server: create, EULA, boot, join, CrystalCore, SimpleWarps, stop, crash clean-up
         customTest {
             client()
-            runDir 'run'
+            runDir gameDir('run')
             property 'crystal.customTest', 'true'
             programArgs '--width', '1280', '--height', '720', '--username', 'CrystalTest'
         }
         // M5 self test: Crystal Options, desaturation by pixel, models, optimizers under 300 ms ping, dark GUIs, GPU cost
         visualTest {
             client()
-            runDir 'run'
+            runDir gameDir('run')
             property 'crystal.visualTest', 'true'
             programArgs '--width', '1280', '--height', '720', '--username', 'CrystalTest'
         }
         // M6 self test against a Paper server (tools/mp_server_test.py runs it): list, pings, join, reconnect, kick
         mpTest {
             client()
-            runDir 'run'
+            runDir gameDir('run')
             property 'crystal.mpTest', 'true'
             property 'crystal.mpServer', project.findProperty('mpServer')?.toString() ?: 'localhost:25599'
             programArgs '--width', '1280', '--height', '720', '--username', 'CrystalTest'
@@ -138,7 +147,7 @@ loom {
         // With -PkitServer=host:port it also loads kits through CrystalCore (tools/kit_server_test.py runs that).
         kitTest {
             client()
-            runDir 'run'
+            runDir gameDir('run')
             property 'crystal.kitTest', 'true'
             if (project.hasProperty('kitServer')) {
                 property 'crystal.kitServer', project.property('kitServer').toString()
@@ -148,7 +157,7 @@ loom {
         // Fast restart prototype: restarts once in preLaunch, then plays normally
         relaunch {
             client()
-            runDir 'run'
+            runDir gameDir('run')
             property 'crystal.testRelaunch', 'true'
             property 'crystal.autopilot', 'true'
             property 'crystal.bench', 'false'
@@ -160,10 +169,10 @@ loom {
 // (no remapping at start, so mods that break in the dev run, like Essential, work).
 // Put the extra mod jars in client/run-prod/extra-mods; CC, Fabric API and Sodium are added here.
 tasks.register('prodTitleTest', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
-    mods.from(tasks.named('remapJar'))
+    mods.from(loomx.modJar)
     mods.from(configurations.productionRuntimeMods)
-    mods.from(fileTree('run-prod/extra-mods') { include '*.jar' })
-    runDir = file('run-prod')
+    mods.from(fileTree(gameDir('run-prod') + '/extra-mods') { include '*.jar' })
+    runDir = file(gameDir('run-prod'))
     jvmArgs.addAll('-Dcrystal.autopilot=true', '-Dcrystal.bench=false')
     programArgs.addAll('--width', '1920', '--height', '1080')
 }
@@ -172,8 +181,8 @@ tasks.register('prodTitleTest', net.fabricmc.loom.task.prod.ClientProductionRunT
 // optimization pack into run-setup/mods and restarts. tools/setup_test.py runs it several times with a fresh folder.
 tasks.register('prodSetupTest', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
     // setFrom: Loom's default list (productionRuntimeMods) has Sodium, which the player doesn't start with
-    mods.setFrom(tasks.named('remapJar'), configurations.setupTestMods)
-    runDir = file('run-setup')
+    mods.setFrom(loomx.modJar, configurations.setupTestMods)
+    runDir = file(gameDir('run-setup'))
     outputs.upToDateWhen { false }
     jvmArgs.addAll('-Dcrystal.setupTest=true')
     if (project.hasProperty('setupShot')) {
@@ -185,8 +194,8 @@ tasks.register('prodSetupTest', net.fabricmc.loom.task.prod.ClientProductionRunT
 // M9 stage 2 (D-62): the Mods screen in the same launcher-like run, driven by tools/mods_test.py. Restart now
 // starts the next games outside Gradle, so the driver follows client/run-mods/mods-test.log
 tasks.register('prodModsTest', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
-    mods.setFrom(tasks.named('remapJar'), configurations.setupTestMods)
-    runDir = file('run-mods')
+    mods.setFrom(loomx.modJar, configurations.setupTestMods)
+    runDir = file(gameDir('run-mods'))
     outputs.upToDateWhen { false }
     jvmArgs.addAll('-Dcrystal.modsTest=true')
     programArgs.addAll('--width', '1280', '--height', '720')
@@ -194,8 +203,8 @@ tasks.register('prodModsTest', net.fabricmc.loom.task.prod.ClientProductionRunTa
 
 // The same launcher-like run on client/run-mods/ with no test driving it, for playing it by hand
 tasks.register('prodPlay', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
-    mods.setFrom(tasks.named('remapJar'), configurations.setupTestMods)
-    runDir = file('run-mods')
+    mods.setFrom(loomx.modJar, configurations.setupTestMods)
+    runDir = file(gameDir('run-mods'))
     outputs.upToDateWhen { false }
 }
 
@@ -236,9 +245,11 @@ tasks.register('bundleServerJars') {
 }
 
 processResources {
-    inputs.property 'version', project.version
+    def props = [version: project.version.toString(), minecraft: project.property('mod.mc_compat').toString(),
+                 sodium: project.property('mod.sodium_range').toString()]
+    inputs.properties props
     filesMatching('fabric.mod.json') {
-        expand 'version': project.version
+        expand props
     }
     dependsOn 'bundleServerJars'
     from(serverJars)
@@ -246,4 +257,9 @@ processResources {
 
 test {
     useJUnitPlatform()
+}
+
+// The licence travels inside the jar (MIT, D-67)
+tasks.withType(Jar).configureEach {
+    from(rootProject.file('LICENSE')) { rename { 'LICENSE-dodos-crystal-client' } }
 }

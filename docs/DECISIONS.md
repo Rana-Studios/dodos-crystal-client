@@ -526,3 +526,21 @@ What stays: the short form **CC** (option tooltips, the servers list tag), **cry
 
 **Why:** Edo, after seeing the smooth logo: "im not convinced about the font. What if that exact font was pixel art". Previews at 128, 192 and 256 pixels wide were compared; 256 is the widest, so its letters stay closest to Anton. Edo: "yes, go with 256".
 
+## D-67 — MIT licence, credited to Edo1811 (Nov 23, 2026)
+
+**Decision:** CC and CrystalCore are MIT licensed: anyone may use, copy, change and share the code, as long as the licence text stays with it. The copyright holder is **Rana Studios** (the GitHub organisation the repo lives in, github.com/Rana-Studios/dodos-crystal-client); the credit points to Edo: `authors: ["Edo1811"]` in fabric.mod.json (Mod Menu and Modrinth show it) and in CrystalCore's plugin.yml, with links to the repo. `LICENSE` is in the repo root and inside both jars (`LICENSE-dodos-crystal-client`). SimpleWarps is MIT too, and the Anton font only ships as a drawn picture, so nothing bundled conflicts.
+
+**Why:** Modrinth needs a licence for every project, and the repo had none (fabric.mod.json said All-Rights-Reserved). Edo: "only thing left is adding mit license"; "make it rana studios with all credits pointing towards me". His GitHub name is used for the credit.
+
+## D-68 — M10: ports to Minecraft 26.3 and 1.21.5, one codebase (Nov 23, 2026)
+
+**Decision:**
+- CC gets a jar for **Minecraft 26.3** (the newest release, Sept 2026) and for **1.21.5**, next to 1.21.11. ".5" is 1.21.5: there is no 26.5.
+- **One codebase with Stonecutter** (a Gradle plugin): the shared code has comment markers where versions differ, and Stonecutter builds each version's jar from it. A fix or a feature is written once.
+- **Every feature on every version**: drills, AI Combat, kits, the Mods screen and the optimization pack (pinned per version), Custom worlds, Crystal Options, models, the terrain shader, the title art. Crystal mode off stays vanilla on all three.
+- **Order:** stage 0, the multi-version build with 1.21.11 only, every self test passing as before; stage 1, **26.3** (closest to the code as written: Java 25, the unobfuscated game, Sodium 0.9); stage 2, **1.21.5** (the hardest: menus are drawn the pre-1.21.6 way, texture paths are `ResourceLocation`, Sodium 0.6). Each stage ends with every self test on every version and its own PR.
+- **Custom worlds on 1.21.5** use Paper's newest **alpha** build (Paper never marked a 1.21.5 build stable; 111 alpha builds exist). Every other version keeps "newest stable".
+- **Build:** Gradle runs on Java 25 (Stonecutter 0.10 refuses Java 21, Loom 1.18+ needs 25), downloaded by Gradle itself (Eclipse Adoptium); Loom 1.19.4 through loom-back-compat 0.4.3; Groovy build scripts kept. Client tasks name their version (`:client:1.21.11:runClient`), the Python self tests take `--mc <version>`.
+
+**Why:** Edo: "porting to .5 and 26.3"; "everything shall have everything"; "use alpha" for Paper on 1.21.5; the build approach and the order were left to Claude ("your call", "idc"). Separate branches per version were the alternative: simpler at first, but every later fix would be copied by hand three times. 26.3 goes first because most new players are on it and its changes are closer to what CC is written for, so the multi-version setup is proven before the biggest port. Checked Nov 23, 2026: Fabric, Fabric API and all ten pack mods exist for both versions; Paper 1.21.5 only has alpha builds.
+

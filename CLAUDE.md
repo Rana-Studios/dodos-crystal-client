@@ -1,6 +1,6 @@
 # Dodo's Crystal Client
 
-Fabric client for crystal PvP (MC 1.21.11, Java 21, Mojang mappings) plus
+Fabric client for crystal PvP (MC 1.21.11; 26.3 and 1.21.5 coming in M10, D-68; Mojang mappings) plus
 CrystalCore, a Paper plugin. Looks like vanilla until crystal mode is on.
 Edo owns everything.
 
@@ -11,7 +11,7 @@ memory of a previous session.
 
 | File | Covers |
 |---|---|
-| `docs/DESIGN-v0_27.md` | everything: toggle, practice, kits, HUD, multiplayer, options, visuals, bundled mods, architecture, milestones |
+| `docs/DESIGN-v0_28.md` | everything: toggle, practice, kits, HUD, multiplayer, options, visuals, bundled mods, architecture, milestones |
 | `docs/DECISIONS.md` | resolved decisions with reasoning — check before re-opening anything |
 | `docs/ai-combat-fight-script.md` | how the AI Combat bot decides what to do (Edo's fight script, D-58); `python tools/ai_situations.py` lists every situation |
 
@@ -29,36 +29,39 @@ that needs updating. Never let the docs and the conversation diverge silently.
 | `client/` | the Fabric mod. Packages per DESIGN §Tech architecture |
 | `core/` | CrystalCore, Paper plugin |
 
-Build: `./gradlew build` (Gradle wrapper; Loom 1.17 is the newest that runs on
-Java 21). Run: `./gradlew :client:runClient`. Self test with screenshots and the
-terrain shader bench: `./gradlew :client:runAutopilot` (`-PtitleOnly`,
-`-Pnopatch`). Fast restart prototype: `./gradlew :client:runRelaunch`. Practice worlds self test
+Build: `./gradlew build` (Gradle wrapper, run on Java 25, which Gradle downloads itself;
+Loom 1.19.4 through loom-back-compat). The client is multi-version with Stonecutter (D-68):
+shared code in `client/src/`, one project per Minecraft version in `client/versions/<version>/`,
+so every client task names its version (`:client:1.21.11:...` below; jars in
+`client/versions/<version>/build/libs/`). The Python self tests take `--mc <version>` (1.21.11 by default). Run: `./gradlew :client:1.21.11:runClient`. Self test with screenshots and the
+terrain shader bench: `./gradlew :client:1.21.11:runAutopilot` (`-PtitleOnly`,
+`-Pnopatch`). Fast restart prototype: `./gradlew :client:1.21.11:runRelaunch`. Practice worlds self test
 (create, play, restart, leave, reopen, duplicate, export, import, Recycle Bin):
-`./gradlew :client:runPracticeTest`; it logs "Crystal practice check" lines.
-Delve rules self test: `./gradlew :client:runDelveTest` ("Crystal delve check"
-lines). Obi Cycle self test: `./gradlew :client:runObiTest` ("Crystal obi
-check" lines). Kit self test: `./gradlew :client:runKitTest` ("Crystal kit check"
+`./gradlew :client:1.21.11:runPracticeTest`; it logs "Crystal practice check" lines.
+Delve rules self test: `./gradlew :client:1.21.11:runDelveTest` ("Crystal delve check"
+lines). Obi Cycle self test: `./gradlew :client:1.21.11:runObiTest` ("Crystal obi
+check" lines). Kit self test: `./gradlew :client:1.21.11:runKitTest` ("Crystal kit check"
 lines); with a real Paper server and CrystalCore: `python tools/kit_server_test.py`
 (downloads Paper into build/paper-test/; EULA accepted by Edo, D-29). M5 self test
 (Crystal Options, desaturation checked by reading real pixels, models, optimizers
-under simulated ping, dark GUIs, GPU cost): `./gradlew :client:runVisualTest`
+under simulated ping, dark GUIs, GPU cost): `./gradlew :client:1.21.11:runVisualTest`
 ("Crystal visual check" lines; it restores config.json at the end). M6 self test with
 a real Paper server (server list, pings, join, reconnect after the server is killed,
 no reconnect after a kick): `python tools/mp_server_test.py` ("Crystal mp check"
 lines). M7 stage 1 self test (Freeplay and its dummy, both rulesets):
-`./gradlew :client:runFreeplayTest` ("Crystal freeplay check" lines). M7 stage 2
-(Anchor Drill and Safe Anchor, a bot in both rulesets): `./gradlew :client:runAnchorTest`
+`./gradlew :client:1.21.11:runFreeplayTest` ("Crystal freeplay check" lines). M7 stage 2
+(Anchor Drill and Safe Anchor, a bot in both rulesets): `./gradlew :client:1.21.11:runAnchorTest`
 ("Crystal anchor check" lines). M7 stage 3 (Refill, D-Tap, Hit-Crystal, a bot in both
-rulesets): `./gradlew :client:runStage3Test` ("Crystal stage3 check" lines). M7 stage 4 (AI Combat v1, both rulesets):
-`./gradlew :client:runAiTest` ("Crystal ai check" lines). M8 stage 1 (Custom worlds against a real Paper server: EULA, boot, join, CrystalCore,
-SimpleWarps, stop, crash clean-up): `./gradlew :client:runCustomTest` ("Crystal custom check" lines). M9 stage 1 (the optimization pack on a first launch, run like a launcher, nine launches of
+rulesets): `./gradlew :client:1.21.11:runStage3Test` ("Crystal stage3 check" lines). M7 stage 4 (AI Combat v1, both rulesets):
+`./gradlew :client:1.21.11:runAiTest` ("Crystal ai check" lines). M8 stage 1 (Custom worlds against a real Paper server: EULA, boot, join, CrystalCore,
+SimpleWarps, stop, crash clean-up): `./gradlew :client:1.21.11:runCustomTest` ("Crystal custom check" lines). M9 stage 1 (the optimization pack on a first launch, run like a launcher, nine launches of
 `client/run-setup/`): `python -I tools/setup_test.py` ("Crystal setup check" lines); refresh the pack's saved rules with
 `python -I tools/pin_modpack.py` (`--update` moves the pins to the newest versions). M9 stage 2 (the Mods screen in the same launcher-like run,
 seven games of `client/run-mods/`, five of them started by Restart now): `python -I tools/mods_test.py`
 ("Crystal mods check" lines). The title logo and the Pebble icons: `python -I tools/make_title_art.py` (previews in
 `build/title-art/`). The title
 screen with real mod jars (Essential, Barium, Mod Menu), run like a launcher:
-`./gradlew :client:prodTitleTest`, with the jars in `client/run-prod/extra-mods`.
+`./gradlew :client:1.21.11:prodTitleTest`, with the jars in `client/run-prod/extra-mods`.
 At the start of every milestone run `python tools/sync_delve_rules.py`
 and then the unit tests: a failing DelveRulesMatchTest means the live delvepvp
 server changed (D-15).

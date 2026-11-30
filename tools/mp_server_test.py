@@ -74,7 +74,7 @@ def main():
             sys.exit("Paper didn't start within 10 minutes")
         print(f"Paper is up on localhost:{kst.PORT}; running the multiplayer test")
         log_path = kst.DIR / "client-mp.log"
-        cmd = [str(kst.ROOT / ("gradlew.bat" if sys.platform == "win32" else "gradlew")), ":client:runMpTest",
+        cmd = [str(kst.ROOT / ("gradlew.bat" if sys.platform == "win32" else "gradlew")), f":client:{kst.MC}:runMpTest",
                f"-PmpServer=localhost:{kst.PORT}", "--console=plain"]
         with open(log_path, "w", encoding="utf-8") as log:
             client = subprocess.Popen(cmd, cwd=kst.ROOT, stdout=log, stderr=subprocess.STDOUT)
