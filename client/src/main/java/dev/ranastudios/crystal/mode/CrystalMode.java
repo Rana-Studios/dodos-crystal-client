@@ -34,7 +34,7 @@ public final class CrystalMode {
     }
 
     private static State state = new State();
-    private static Spring spring = new Spring(0.0);
+    private static Spring spring = new Spring(0.0, Spring.TITLE_STIFFNESS, Spring.TITLE_DAMPING);
     private static long lastFrameNanos;
 
     private CrystalMode() {}
@@ -70,7 +70,7 @@ public final class CrystalMode {
             case "off" -> state.on = false;
             default -> { }
         }
-        spring = new Spring(state.on ? 1.0 : 0.0);
+        spring = new Spring(state.on ? 1.0 : 0.0, Spring.TITLE_STIFFNESS, Spring.TITLE_DAMPING);
     }
 
     public static boolean on() {
