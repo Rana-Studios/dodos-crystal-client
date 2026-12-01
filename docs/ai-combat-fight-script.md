@@ -64,8 +64,9 @@ Always ends in a d-tap, an anchor or a disengage. Checked top to bottom:
 **Last resort:** if it can't settle on anything, it anchors. It never stands idle: after half a
 second without acting it takes the best move of any kind; with nothing worth doing it walks in, and
 when it's close and you're behind cover it circles sideways for an angle. Two blocks below you it
-builds two obsidian against the wall and crystals off the top one (clicked on its side); deeper than
-that it towers up (obsidian under its feet at the top of a jump).
+builds two obsidian against the wall and crystals off the top one (clicked on its side). When it can't
+reach you from where it stands, it finds its way (D-75): it walks, jumps up blocks, drops down, bridges
+gaps and towers up with obsidian, and only when no way on foot gets it closer does it pearl to you.
 
 **Your crystals** that would pop you or do 3+ hearts get broken first, like lit anchors.
 

@@ -9,28 +9,33 @@ import static org.junit.jupiter.api.Assertions.*;
 class ObiCycleScoreTest {
 
     @Test
-    void thirteenActionsPerSecondWithNoMissesIs100() {
+    void tenActionsPerSecondWithNoMissesIs100() {
+        // D-75: 10 a second is the top (it was 13, D-24)
+        assertEquals(100, ObiCycleDrill.score(10.0, 1.0));
         assertEquals(100, ObiCycleDrill.score(13.0, 1.0));
         assertEquals(Rank.UNREAL, Rank.of(100));
     }
 
     @Test
     void scoreFollowsTheCurve() {
-        // Edo's first real run (D-24): 4.3 actions/s at 89% is Okay, not Bad
-        assertEquals(39, ObiCycleDrill.score(4.3, 0.89));
-        assertEquals(Rank.OKAY, Rank.of(39));
-        assertEquals(56, ObiCycleDrill.score(6.0, 1.0));
-        assertEquals(82, ObiCycleDrill.score(10.0, 1.0));
+        // The numbers Edo agreed to (D-75): 4 a second 58, 6 a second 74, 8 a second 87, 10 a second 100
+        assertEquals(58, ObiCycleDrill.score(4.0, 1.0));
+        assertEquals(74, ObiCycleDrill.score(6.0, 1.0));
+        assertEquals(87, ObiCycleDrill.score(8.0, 1.0));
+        // Edo's first real run (D-24): 4.3 actions/s at 89% is Good now
+        assertEquals(54, ObiCycleDrill.score(4.3, 0.89));
+        assertEquals(Rank.GOOD, Rank.of(54));
         // The sloppy self-test run: an action every 3 ticks, 60% accuracy
-        assertEquals(36, ObiCycleDrill.score(20.0 / 3.0, 0.6));
+        assertEquals(47, ObiCycleDrill.score(20.0 / 3.0, 0.6));
         assertEquals(0, ObiCycleDrill.score(0.0, 1.0));
     }
 
     @Test
-    void unrealNeedsAboutTwelveActionsPerSecondWithoutMisses() {
-        assertEquals(95, ObiCycleDrill.score(12.2, 1.0));
-        assertEquals(94, ObiCycleDrill.score(12.2, 0.99));
-        assertTrue(ObiCycleDrill.score(13.0, 0.94) < 95);
+    void unrealNeedsAboutNineActionsPerSecondWithoutMisses() {
+        assertEquals(95, ObiCycleDrill.score(9.2, 1.0));
+        assertEquals(94, ObiCycleDrill.score(9.1, 1.0));
+        assertEquals(94, ObiCycleDrill.score(9.2, 0.99));
+        assertTrue(ObiCycleDrill.score(10.0, 0.94) < 95);
     }
 
     @Test
