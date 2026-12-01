@@ -7,14 +7,24 @@
 uniform samplerCube Sampler0;
 
 layout(location = 0) in vec3 texCoord0;
+layout(location = 1) in vec2 crystalClip;
 
 layout(location = 0) out vec4 fragColor;
 
-// ColorModulator.x = saturation (1 = vanilla), .y = blur radius in radians
+// ColorModulator.x = saturation (1 = vanilla), .y = blur radius in radians, .z = moved up (panorama.vsh),
+// .w = one page of the crystal-mode switch (D-73): 10 + line keeps what's above the line, -10 + line what's below it
+// (the line in screen space, -1 bottom to 1 top); vanilla's 1 keeps everything
 const int TAPS = 16;
 const float GOLDEN_ANGLE = 2.39996323;
 
 void main() {
+    float page = ColorModulator.w;
+    if (abs(page) > 5.0) {
+        float y = crystalClip.x / crystalClip.y;
+        if (page > 0.0 ? y < page - 10.0 : y >= page + 10.0) {
+            discard;
+        }
+    }
     vec3 dir = normalize(texCoord0);
     float radius = ColorModulator.y;
     vec4 color;

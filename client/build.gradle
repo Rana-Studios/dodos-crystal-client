@@ -194,6 +194,17 @@ tasks.register('prodTitleTest', net.fabricmc.loom.task.prod.ClientProductionRunT
     programArgs.addAll('--width', '1920', '--height', '1080')
 }
 
+// The practice worlds self test the way a launcher runs it, with the extra mods of prodTitleTest (Mod Menu, Essential):
+// checks the crystal Esc menu with those mods' buttons in it (D-73)
+tasks.register('prodPracticeTest', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+    mods.from(loomx.modJar)
+    mods.from(configurations.productionRuntimeMods)
+    mods.from(fileTree(gameDir('run-prod') + '/extra-mods') { include '*.jar' })
+    runDir = file(gameDir('run-prod'))
+    jvmArgs.addAll('-Dcrystal.practiceTest=true')
+    programArgs.addAll('--width', '1280', '--height', '720')
+}
+
 // M9 stage 1 (D-61): a first launch the way a launcher runs it, CC and Fabric API only; CC downloads its
 // optimization pack into run-setup/mods and restarts. tools/setup_test.py runs it several times with a fresh folder.
 tasks.register('prodSetupTest', net.fabricmc.loom.task.prod.ClientProductionRunTask) {

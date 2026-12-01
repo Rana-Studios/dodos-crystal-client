@@ -31,10 +31,6 @@ public final class Settings {
     public static final Opt.Int RECONNECT_ATTEMPTS = add(new Opt.Int("reconnect_attempts", Tab.GENERAL, "multiplayer", 5, 0, 0, 20, 1, "", null));
 
     // ------------------------------------------------------------------ Aesthetic
-    public static final Opt.Bool DESATURATION = add(new Opt.Bool("desaturation", Tab.AESTHETIC, "world", true, null));
-    public static final Opt.Int SATURATION = add(new Opt.Int("saturation", Tab.AESTHETIC, "world", 25, 100, 0, 100, 5, "%", null));
-    public static final Opt.Choice TINT = add(new Opt.Choice("tint", Tab.AESTHETIC, "world", "neutral", "neutral",
-        List.of("cool", "neutral", "warm"), null));
     public static final Opt.Choice ACCENT_CRYSTAL = add(new Opt.Choice("accent_crystal", Tab.AESTHETIC, "accents", "purple", "vanilla", COLOURS, null));
     public static final Opt.Choice ACCENT_ANCHOR = add(new Opt.Choice("accent_anchor", Tab.AESTHETIC, "accents", "orange", "vanilla", COLOURS, null));
     public static final Opt.Choice RIM_LIGHT = add(new Opt.Choice("rim_light", Tab.AESTHETIC, "players", "subtle", "off",
@@ -84,12 +80,17 @@ public final class Settings {
     public static final Opt.Bool PEARL_TRAIL = add(new Opt.Bool("pearl_trail", Tab.MODELS, "pearl", true, null));
 
     // ------------------------------------------------------------------ Render
-    public static final Opt.Choice EXPLOSION_PARTICLES = add(new Opt.Choice("explosion_particles", Tab.RENDER, "", "neutral", "neutral", NRO, null));
-    public static final Opt.Choice OWN_EXPLOSION_FLASH = add(new Opt.Choice("own_explosion_flash", Tab.RENDER, "", "off", "neutral",
+    // The world's colour: moved here from Aesthetic (D-73)
+    public static final Opt.Bool DESATURATION = add(new Opt.Bool("desaturation", Tab.RENDER, "world", true, null));
+    public static final Opt.Int SATURATION = add(new Opt.Int("saturation", Tab.RENDER, "world", 25, 100, 0, 100, 5, "%", null));
+    public static final Opt.Choice TINT = add(new Opt.Choice("tint", Tab.RENDER, "world", "neutral", "neutral",
+        List.of("cool", "neutral", "warm"), null));
+    public static final Opt.Choice EXPLOSION_PARTICLES = add(new Opt.Choice("explosion_particles", Tab.RENDER, "effects", "neutral", "neutral", NRO, null));
+    public static final Opt.Choice OWN_EXPLOSION_FLASH = add(new Opt.Choice("own_explosion_flash", Tab.RENDER, "effects", "off", "neutral",
         List.of("neutral", "off"), null));
-    public static final Opt.Choice TOTEM_PARTICLES = add(new Opt.Choice("totem_particles", Tab.RENDER, "", "neutral", "neutral", NRO, null));
-    public static final Opt.Choice HURT_SHAKE = add(new Opt.Choice("hurt_shake", Tab.RENDER, "", "neutral", "neutral", NRO, null));
-    public static final Opt.Choice FIRE_HEIGHT = add(new Opt.Choice("fire_height", Tab.RENDER, "", "neutral", "neutral",
+    public static final Opt.Choice TOTEM_PARTICLES = add(new Opt.Choice("totem_particles", Tab.RENDER, "effects", "neutral", "neutral", NRO, null));
+    public static final Opt.Choice HURT_SHAKE = add(new Opt.Choice("hurt_shake", Tab.RENDER, "effects", "neutral", "neutral", NRO, null));
+    public static final Opt.Choice FIRE_HEIGHT = add(new Opt.Choice("fire_height", Tab.RENDER, "effects", "neutral", "neutral",
         List.of("neutral", "low", "off"), null));
 
     // ------------------------------------------------------------------ Combat (D-03, D-35)

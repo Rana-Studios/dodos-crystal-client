@@ -42,6 +42,11 @@ public final class Autopilot {
     private static long stepStart;
     private static long lastFrame;
     private static boolean warm;
+    /** Title only: the crystal-mode start-up screen, shown by one resource reload (D-73). */
+    private static boolean loadingShot;
+    /** Title only: a shot halfway through the swipe into Practice (D-73); nanoTime it started, 0 = not yet. */
+    private static long swipeAt;
+    private static boolean swipeShot;
     private static long terrainCompleteSince;
     private static final List<Long> frames = new ArrayList<>();
     private static final List<String> results = new ArrayList<>();
@@ -102,14 +107,37 @@ public final class Autopilot {
                 if (t > 1.2) {
                     shot("title_on");
                     logTitleWidgets(mc, "crystal");
+                    if (!Boolean.getBoolean("crystal.bench")) {
+                        mc.reloadResourcePacks();
+                    }
                     next(now);
                 }
             }
             case 4 -> {
                 // Leave the title in crystal mode: the bench checks the restored state after restart
                 if (!Boolean.getBoolean("crystal.bench")) {
+                    if (!loadingShot && t > 0.4) {
+                        loadingShot = true;
+                        shot("loading");
+                    }
                     // Screenshots save on another thread: give the last one time to land
-                    if (t < 1.5) {
+                    if (t < 1.5 || mc.getOverlay() != null) {
+                        return;
+                    }
+                    if (swipeAt == 0) {
+                        swipeAt = now;
+                        mc.setScreen(new dev.ranastudios.crystal.ui.PracticeScreen(mc.screen));
+                        return;
+                    }
+                    double swipe = (now - swipeAt) / 1e9;
+                    if (!swipeShot) {
+                        if (swipe > 0.08) {
+                            swipeShot = true;
+                            shot("swipe");
+                        }
+                        return;
+                    }
+                    if (swipe < 1.5) {
                         return;
                     }
                     LOGGER.info("Crystal autopilot: title shots done");

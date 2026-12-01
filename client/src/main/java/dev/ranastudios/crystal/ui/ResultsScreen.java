@@ -32,7 +32,10 @@ import java.util.Locale;
  */
 public final class ResultsScreen extends Screen {
     private static final int W = 300;
-    private static final int H = 222;
+    /** The card's height with up to four stat rows; more rows make it taller (D-73). */
+    private static final int MIN_H = 222;
+    private static final int STATS_Y = 96;
+    private static final int STAT_ROW = 12;
     private static final long COUNT_START = 380;
     private static final long COUNT_MS = 1100;
     private static final long PUNCH_MS = 170;
@@ -122,10 +125,10 @@ public final class ResultsScreen extends Screen {
     protected void init() {
         locked.clear();
         int left = (width - W) / 2;
-        int top = (height - H) / 2;
+        int top = (height - cardH()) / 2;
         // Try again is wider: its label carries the Space hint
         int bw = (W - 32 - 120) / 2;
-        int by = top + H - 30;
+        int by = top + cardH() - 30;
         locked.add(addRenderableWidget(new CButton(left + 12, by, 120, 20, Component.translatable("crystal.results.again"),
             CButton.Kind.PRIMARY, b -> again())));
         locked.add(addRenderableWidget(new CButton(left + 136, by, bw, 20, Component.translatable("crystal.results.settings"),
@@ -265,6 +268,7 @@ public final class ResultsScreen extends Screen {
 
         float slide = (float) card.position();
         int left = (width - W) / 2;
+        int H = cardH();
         int top = (height - H) / 2 + Math.round((1f - slide) * 60);
         // Unreal: a light shake right after the stamp
         if (rank == Rank.UNREAL && stamped() && now - stampAt < 450) {
@@ -296,11 +300,11 @@ public final class ResultsScreen extends Screen {
             g.drawString(font, Integer.toString(shown), 0, 0, ARGB.color(a, Style.TEXT), false);
         }
         pose.popMatrix();
-        if (won == null) {
+        if (scored()) {
             g.drawString(font, Component.translatable("crystal.results.score"), left + 14, top + 78, ARGB.color(a, Style.TEXT_FAINT), false);
         }
 
-        if (stamped() && won == null) {
+        if (stamped() && scored()) {
             renderStamp(g, left + W - 82, top + 56, now);
             renderParticles(g, left + W - 82, top + 56, now);
         }
@@ -309,32 +313,57 @@ public final class ResultsScreen extends Screen {
         float fade = stamped() ? Math.clamp((now - stampAt - 150) / (float) STATS_FADE, 0f, 1f) : 0f;
         int sa = (int) (255 * fade);
         if (sa > 4) {
-            int sy = top + 96;
-            int colW = (W - 28) / 2;
-            // Two columns, unless a label and its value don't fit half the card: then one per row
-            int cols = 2;
-            for (DrillRun.Stat s : stats) {
-                if (font.width(Component.translatable(s.label())) + font.width(s.value()) + 18 > colW) {
-                    cols = 1;
-                }
-            }
-            if (cols == 1) {
-                colW = W - 28;
-            }
+            int sy = top + STATS_Y;
+            int cols = columns();
+            int colW = (W - 28) / cols;
             for (int i = 0; i < stats.size(); i++) {
                 DrillRun.Stat s = stats.get(i);
                 int sx = left + 14 + (i % cols) * colW;
-                int yy = sy + (i / cols) * 12;
-                g.drawString(font, Component.translatable(s.label()), sx, yy, ARGB.color(sa, Style.TEXT_DIM), false);
-                g.drawString(font, s.value(), sx + colW - 10 - font.width(s.value()), yy, ARGB.color(sa, Style.TEXT), false);
+                int yy = sy + (i / cols) * STAT_ROW;
+                // The value always shows whole; a label too long for what's left is cut short
+                int valueW = font.width(s.value());
+                String label = Component.translatable(s.label()).getString();
+                int room = colW - 10 - valueW - 6;
+                if (font.width(label) > room) {
+                    label = font.plainSubstrByWidth(label, Math.max(0, room - font.width("..."))) + "...";
+                }
+                g.drawString(font, label, sx, yy, ARGB.color(sa, Style.TEXT_DIM), false);
+                g.drawString(font, s.value(), sx + colW - 10 - valueW, yy, ARGB.color(sa, Style.TEXT), false);
             }
-            // Below the four stat rows (last one at +132): best on the left, last runs on the right
-            if (won == null) {
-                renderBest(g, left + 14, top + 162, sa);
-                renderSparkline(g, left + W - 14 - 90, top + 152, 90, 22, sa);
+            // Under the stat rows: best on the left, last runs on the right
+            if (scored()) {
+                int below = sy + rows() * STAT_ROW;
+                renderBest(g, left + 14, below + 18, sa);
+                renderSparkline(g, left + W - 14 - 90, below + 8, 90, 22, sa);
             }
         }
         Style.widgets(g, children(), mx, my, partialTick);
+    }
+
+    /** A drill with a score: not AI Combat's WIN / LOSS, not CCC's winner headline (those have no stamp, best or last runs). */
+    private boolean scored() {
+        return won == null && headline == null;
+    }
+
+    /** Two columns, unless a label and its value don't fit half the card: then one per row. */
+    private int columns() {
+        int half = (W - 28) / 2;
+        for (DrillRun.Stat s : stats) {
+            if (font.width(Component.translatable(s.label())) + font.width(s.value()) + 18 > half) {
+                return 1;
+            }
+        }
+        return 2;
+    }
+
+    private int rows() {
+        int cols = columns();
+        return (stats.size() + cols - 1) / cols;
+    }
+
+    /** Tall enough for every stat row, then best and last runs (scored drills), then the buttons. */
+    private int cardH() {
+        return Math.max(MIN_H, STATS_Y + rows() * STAT_ROW + (scored() ? 30 : 0) + 48);
     }
 
     private int rankColour(long now) {

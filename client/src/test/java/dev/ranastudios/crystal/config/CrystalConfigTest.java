@@ -140,7 +140,7 @@ class CrystalConfigTest {
     void resettingATabLeavesTheOthers() {
         CrystalConfig.set(Settings.SATURATION, 60);
         CrystalConfig.set(Settings.FAST_CRYSTAL, true);
-        CrystalConfig.resetTab(Opt.Tab.AESTHETIC);
+        CrystalConfig.resetTab(Opt.Tab.RENDER);
         assertEquals(25, CrystalConfig.i(Settings.SATURATION));
         assertTrue(CrystalConfig.on(Settings.FAST_CRYSTAL));
     }

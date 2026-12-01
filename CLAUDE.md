@@ -11,7 +11,7 @@ memory of a previous session.
 
 | File | Covers |
 |---|---|
-| `docs/DESIGN-v0_31.md` | everything: toggle, practice, kits, HUD, multiplayer, options, visuals, bundled mods, architecture, milestones |
+| `docs/DESIGN-v0_32.md` | everything: toggle, practice, kits, HUD, multiplayer, options, visuals, bundled mods, architecture, milestones |
 | `docs/DECISIONS.md` | resolved decisions with reasoning — check before re-opening anything |
 | `docs/ai-combat-fight-script.md` | how the AI Combat bot decides what to do (Edo's fight script, D-58); `python tools/ai_situations.py` lists every situation |
 
@@ -62,7 +62,8 @@ seven games of `client/run-mods/`, five of them started by Restart now): `python
 (exit code 0xC0000005 at font loading, even with no mods; D-72): check the exit code before blaming CC. The title logo and the Pebble icons: `python -I tools/make_title_art.py` (previews in
 `build/title-art/`). The title
 screen with real mod jars (Essential, Barium, Mod Menu), run like a launcher:
-`./gradlew :client:1.21.11:prodTitleTest`, with the jars in `client/run-prod/extra-mods`.
+`./gradlew :client:1.21.11:prodTitleTest`, with the jars in `client/run-prod/extra-mods`; the Practice self test with
+the same jars (the crystal Esc menu with Mod Menu and Essential, D-73): `./gradlew :client:1.21.11:prodPracticeTest`.
 At the start of every milestone run `python tools/sync_delve_rules.py`
 and then the unit tests: a failing DelveRulesMatchTest means the live delvepvp
 server changed (D-15).

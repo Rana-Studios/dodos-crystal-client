@@ -17,7 +17,6 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.util.ARGB;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.PlainTextButton;
 import net.minecraft.client.gui.components.SpriteIconButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -44,28 +43,26 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Both button sets live in the one vanilla title screen; the crystal-mode spring
- * slides one set out and the other in, so toggling never switches screens.
- * Options and Quit belong to both sets and stay put; Accessibility slides out with
- * the vanilla set, and the version and copyright lines fade out in place (D-70).
- * The crystal button replaces the language button in both
- * modes (language stays reachable in Options); it is the one CC trace with
- * crystal mode off. Buttons other mods add (Mod Menu's "Mods") belong to the
- * vanilla set: shown in vanilla mode where that mod put them, hidden in crystal
- * mode.
+ * Both title screens live in the one vanilla title screen as two pages: the
+ * crystal-mode spring pushes the vanilla page (panorama, logo, splash, every
+ * button and line) up off the screen and the crystal page in from below, flat,
+ * with no fading (D-73). Toggling never switches screens. Options, Quit and the
+ * crystal button are on both pages: the crystal page has its own copies (D-70).
+ * The crystal button replaces the language button in both modes (language stays
+ * reachable in Options); it is the one CC trace with crystal mode off. Buttons
+ * other mods add (Mod Menu's "Mods") belong to the vanilla page: shown in vanilla
+ * mode where that mod put them, gone in crystal mode.
  */
 @Mixin(TitleScreen.class)
 abstract class TitleScreenMixin extends Screen implements TitleArrange.Target {
-    /** How far a button set travels while fading, in GUI pixels. */
-    @Unique private static final int SLIDE = 24;
-    /** In both sets: crystal mode keeps only Practice, Multiplayer, Mods, the crystal button and these (D-70). */
+    /** On both pages: crystal mode keeps only Practice, Multiplayer, Mods, the crystal button and these (D-70). */
     @Unique private static final Set<String> SHARED = Set.of("menu.options", "menu.quit");
 
     @Unique private final List<AbstractWidget> crystal$vanilla = new ArrayList<>();
     @Unique private final List<AbstractWidget> crystal$crystal = new ArrayList<>();
     @Unique private final Map<AbstractWidget, Integer> crystal$baseY = new IdentityHashMap<>();
-    /** The copyright line: fades out in place with crystal mode on (D-70). */
-    @Unique private final List<AbstractWidget> crystal$fade = new ArrayList<>();
+    /** Where the crystal page's first button (Practice) is: the logo fills the space above it (D-73). */
+    @Unique private int crystal$topY;
     /** Every widget already sorted (or deliberately left alone), so late arrivals are spotted. */
     @Unique private final Set<GuiEventListener> crystal$seen = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
 
@@ -79,34 +76,32 @@ abstract class TitleScreenMixin extends Screen implements TitleArrange.Target {
         crystal$vanilla.clear();
         crystal$crystal.clear();
         crystal$baseY.clear();
-        crystal$fade.clear();
         crystal$seen.clear();
         AbstractWidget language = null;
 
-        // Everything vanilla or other mods put on the title screen slides out,
-        // except Options and Quit; the copyright line fades in place
+        // Everything vanilla or other mods put on the title screen is on the vanilla page.
         // The crystal set starts where Singleplayer is: other mods' widgets can sit
         // anywhere (Essential keeps hidden helper buttons near the top)
         int topY = height / 4 + 48;
+        List<AbstractWidget> shared = new ArrayList<>();
         for (GuiEventListener child : List.copyOf(children())) {
             crystal$seen.add(child);
             if (!(child instanceof AbstractWidget w)) {
                 continue;
             }
-            if (w instanceof PlainTextButton) {
-                crystal$fade.add(w);
-                continue;
-            }
             String key = crystal$key(w);
             if ("options.language".equals(key)) {
                 language = w;
-            } else if (!SHARED.contains(key)) {
-                crystal$vanilla.add(w);
-                if ("menu.singleplayer".equals(key)) {
-                    topY = w.getY();
-                }
+                continue;
+            }
+            crystal$vanilla.add(w);
+            if ("menu.singleplayer".equals(key)) {
+                topY = w.getY();
+            } else if (SHARED.contains(key)) {
+                shared.add(w);
             }
         }
+        crystal$topY = topY;
 
         int x = width / 2 - 100;
         crystal$crystal.add(addRenderableWidget(Button.builder(Component.translatable("crystal.menu.practice"),
@@ -119,18 +114,32 @@ abstract class TitleScreenMixin extends Screen implements TitleArrange.Target {
                 b -> minecraft.setScreen(new ModsScreen(this)))
             .bounds(x, topY + 48, 200, 20).build()));
 
-        SpriteIconButton toggle = SpriteIconButton.builder(Component.translatable("crystal.menu.toggle"), b -> CrystalMode.toggle(), true)
-            .width(20)
-            .sprite(Identifier.fromNamespaceAndPath("crystal", "icon/crystal_mode"), 15, 15)
-            .build();
-        toggle.setTooltip(Tooltip.create(Component.translatable("crystal.menu.toggle")));
+        // Options and Quit: the crystal page has its own, where the vanilla page has them
+        for (AbstractWidget w : shared) {
+            boolean options = "menu.options".equals(crystal$key(w));
+            crystal$crystal.add(addRenderableWidget(Button.builder(w.getMessage(), options
+                    ? b -> minecraft.setScreen(new net.minecraft.client.gui.screens.options.OptionsScreen(this, minecraft.options))
+                    : b -> minecraft.stop())
+                .bounds(w.getX(), w.getY(), w.getWidth(), w.getHeight()).build()));
+        }
+
+        // The crystal button, on both pages, where the language button was
+        for (int page = 0; page < 2; page++) {
+            SpriteIconButton toggle = SpriteIconButton.builder(Component.translatable("crystal.menu.toggle"), b -> CrystalMode.toggle(), true)
+                .width(20)
+                .sprite(Identifier.fromNamespaceAndPath("crystal", "icon/crystal_mode"), 15, 15)
+                .build();
+            toggle.setTooltip(Tooltip.create(Component.translatable("crystal.menu.toggle")));
+            if (language != null) {
+                toggle.setPosition(language.getX(), language.getY());
+            }
+            addRenderableWidget(toggle);
+            (page == 0 ? crystal$vanilla : crystal$crystal).add(toggle);
+        }
         if (language != null) {
-            toggle.setPosition(language.getX(), language.getY());
             removeWidget(language);
         }
-        addRenderableWidget(toggle);
-        crystal$seen.addAll(crystal$crystal);
-        crystal$seen.add(toggle);
+        crystal$seen.addAll(children());
 
         for (AbstractWidget w : crystal$vanilla) {
             crystal$baseY.put(w, w.getY());
@@ -150,6 +159,8 @@ abstract class TitleScreenMixin extends Screen implements TitleArrange.Target {
     private static final int CRYSTAL$LOGO_H = 37;
     @Unique
     private static SplashRenderer crystal$version;
+    @Unique
+    private static Component crystal$versionText;
 
     /** Crystal mode: "Dodo's Crystal Client" in place of MINECRAFT / JAVA EDITION, faded with the switch. */
     //? if >=26.1 {
@@ -162,13 +173,53 @@ abstract class TitleScreenMixin extends Screen implements TitleArrange.Target {
     private void crystal$logo(LogoRenderer logo, GuiGraphics g, int width, float alpha, Operation<Void> original) {
         float p = CrystalMode.progress();
         if (p < 1f) {
-            original.call(logo, g, width, alpha * (1f - p));
+            g.pose().pushMatrix();
+            g.pose().translate(0f, -p * height);
+            original.call(logo, g, width, alpha);
+            g.pose().popMatrix();
         }
         if (p > 0f) {
-            int y = LogoRenderer.DEFAULT_HEIGHT_OFFSET + (51 - CRYSTAL$LOGO_H) / 2; // centred where logo and edition stood
-            g.blit(RenderPipelines.GUI_TEXTURED, CRYSTAL$LOGO, width / 2 - 128, y, 0f, 0f, 256, CRYSTAL$LOGO_H, 256, CRYSTAL$LOGO_H, 256, CRYSTAL$LOGO_H,
-                ARGB.white(alpha * p));
+            float[] l = crystal$logoLayout();
+            g.pose().pushMatrix();
+            g.pose().translate(l[1], l[2] + (1f - p) * height);
+            g.pose().scale(l[0], l[0]);
+            g.blit(RenderPipelines.GUI_TEXTURED, CRYSTAL$LOGO, 0, 0, 0f, 0f, 256, CRYSTAL$LOGO_H, 256, CRYSTAL$LOGO_H, 256, CRYSTAL$LOGO_H,
+                ARGB.white(alpha));
+            g.pose().popMatrix();
         }
+    }
+
+    /** The version splash's text size against the logo's pixel size. */
+    @Unique private static final float CRYSTAL$SPLASH_SIZE = 1.1f;
+    /** How far the splash's raised right end reaches up into the logo picture, in logo pixels: its bottom rows are
+     * only the y's tail, so the splash tucks under "nt" without touching it. */
+    @Unique private static final float CRYSTAL$SPLASH_TUCK = 8f;
+    @Unique private static final float CRYSTAL$SIN = (float) Math.sin(Math.PI / 9);
+    @Unique private static final float CRYSTAL$COS = (float) Math.cos(Math.PI / 9);
+
+    /**
+     * The crystal logo fills the space above Practice (D-73): as big as fits between the top of the window and
+     * Practice with the splash under its right end, at most 90% of the width, in whole screen pixels per logo
+     * pixel so the pixel art stays sharp. {scale, x, y} of the logo's top-left corner.
+     */
+    @Unique
+    private float[] crystal$logoLayout() {
+        float margin = 8f;
+        float j = crystal$splashW();
+        // Splash under the logo: from its raised right end down to its lower left end (rotated 20 degrees, text 9 high)
+        float below = CRYSTAL$SPLASH_SIZE * (CRYSTAL$SIN * j + 9f * CRYSTAL$COS) - CRYSTAL$SPLASH_TUCK;
+        float tall = CRYSTAL$LOGO_H + below;
+        float fit = Math.min(width * 0.9f / 256f, (crystal$topY - 2f * margin) / tall);
+        float gui = (float) minecraft.getWindow().getGuiScale();
+        float s = Math.max(1f, (float) Math.floor(fit * gui)) / gui;
+        float x = Math.round((width - 256f * s) / 2f * gui) / gui;
+        float y = Math.round(Math.max(2f, (crystal$topY - tall * s) / 2f) * gui) / gui;
+        return new float[] {s, x, y};
+    }
+
+    @Unique
+    private float crystal$splashW() {
+        return crystal$versionText == null ? 36f : font.width(crystal$versionText);
     }
 
     /** Crystal mode: the version as the yellow splash ("v0.1.0"), faded with the switch. */
@@ -182,7 +233,10 @@ abstract class TitleScreenMixin extends Screen implements TitleArrange.Target {
     private void crystal$splash(SplashRenderer splash, GuiGraphics g, int width, Font font, float alpha, Operation<Void> original) {
         float p = CrystalMode.progress();
         if (p < 1f) {
-            original.call(splash, g, width, font, alpha * (1f - p));
+            g.pose().pushMatrix();
+            g.pose().translate(0f, -p * height);
+            original.call(splash, g, width, font, alpha);
+            g.pose().popMatrix();
         }
         if (p > 0f) {
             if (crystal$version == null) {
@@ -192,12 +246,26 @@ abstract class TitleScreenMixin extends Screen implements TitleArrange.Target {
                 if (plus > 0) {
                     v = v.substring(0, plus);
                 }
-                crystal$version = new SplashRenderer(Component.literal("v" + v).withStyle(ChatFormatting.YELLOW));
+                crystal$versionText = Component.literal("v" + v).withStyle(ChatFormatting.YELLOW);
+                crystal$version = new SplashRenderer(crystal$versionText);
             }
-            // A little lower than vanilla's: CC's logo runs the full width, and the splash would cover its last letters
+            // Under the logo's right end, its raised end just touching the logo's bottom edge, sized with the logo
+            // (D-73). Vanilla draws it at (width / 2 + 123, 69) at 1.8 x 100 / (text + 32), pulsing 1.8 to 1.7:
+            // moved and rescaled from there, keeping the pulse
+            float[] l = crystal$logoLayout();
+            float s = l[0];
+            float j = crystal$splashW();
+            float k = CRYSTAL$SPLASH_SIZE * s;
+            float right = l[1] + 256f * s;
+            float bottom = l[2] + CRYSTAL$LOGO_H * s;
+            float cx = right - k * (j / 2f * CRYSTAL$COS + 8f * CRYSTAL$SIN);
+            float cy = bottom + k * (CRYSTAL$SIN * j / 2f + 8f * CRYSTAL$COS) - CRYSTAL$SPLASH_TUCK * s;
+            float f = k * (j + 32f) / 180f;
             g.pose().pushMatrix();
-            g.pose().translate(4f, 14f);
-            original.call(crystal$version, g, width, font, alpha * p);
+            g.pose().translate(cx, cy + (1f - p) * height);
+            g.pose().scale(f, f);
+            g.pose().translate(-(width / 2f + 123f), -69f);
+            original.call(crystal$version, g, width, font, alpha);
             g.pose().popMatrix();
         }
     }
@@ -211,9 +279,10 @@ abstract class TitleScreenMixin extends Screen implements TitleArrange.Target {
         target = "Lnet/minecraft/client/gui/GuiGraphics;drawString(Lnet/minecraft/client/gui/Font;Ljava/lang/String;III)V"))
     //?}
     private void crystal$versionLine(GuiGraphics g, Font font, String text, int x, int y, int colour, Operation<Void> original) {
-        float keep = 1f - CrystalMode.progress();
-        if (keep > 0.01f) {
-            original.call(g, font, text, x, y, ARGB.color(Math.round(ARGB.alpha(colour) * keep), colour));
+        // On the vanilla page: pushed up with it
+        float p = CrystalMode.progress();
+        if (p < 1f) {
+            original.call(g, font, text, x, y - Math.round(p * height), colour);
         }
     }
 
@@ -231,36 +300,29 @@ abstract class TitleScreenMixin extends Screen implements TitleArrange.Target {
         // Widgets other mods add later (Essential's notice badges, once its
         // notifications arrive) belong to the vanilla set too
         for (GuiEventListener child : children()) {
-            if (crystal$seen.add(child) && child instanceof AbstractWidget w && !(w instanceof PlainTextButton)
-                && !SHARED.contains(crystal$key(w))) {
+            if (crystal$seen.add(child) && child instanceof AbstractWidget w) {
                 crystal$vanilla.add(w);
                 crystal$baseY.put(w, w.getY());
             }
         }
+        // Two flat pages: the vanilla one p of a screen up, the crystal one right under it
+        int up = Math.round(p * height);
         for (AbstractWidget w : crystal$vanilla) {
-            crystal$place(w, crystal$baseY.get(w) - Math.round(p * SLIDE), 1.0f - p);
+            crystal$place(w, crystal$baseY.get(w) - up);
         }
         for (AbstractWidget w : crystal$crystal) {
-            crystal$place(w, crystal$baseY.get(w) + Math.round((1.0f - p) * SLIDE), p);
+            crystal$place(w, crystal$baseY.get(w) + height - up);
         }
-        for (AbstractWidget w : crystal$fade) {
-            crystal$place(w, w.getY(), 1.0f - p);
-        }
-        // Essential draws its title UI itself, badges included: off with the vanilla set
-        EssentialTitle.update(1.0f - p <= 0.01f);
-    }
-
-    @Inject(method = "removed", at = @At("HEAD"))
-    private void crystal$restoreEssential(CallbackInfo ci) {
-        EssentialTitle.update(false);
+        // Essential draws its title UI itself, badges included, and can't move with the page: off as soon as it moves
+        // (and on every other screen while crystal mode is on: GameRendererMixin, D-73)
+        EssentialTitle.update(p > 0f);
     }
 
     @Unique
-    private static void crystal$place(AbstractWidget w, int y, float alpha) {
+    private void crystal$place(AbstractWidget w, int y) {
         w.setY(y);
-        w.setAlpha(alpha);
-        // Hidden widgets can't be hovered, focused or narrated
-        w.visible = alpha > 0.01f;
+        // Off the screen: can't be hovered, focused or narrated
+        w.visible = y + w.getHeight() > 0 && y < height;
     }
 
     @Unique

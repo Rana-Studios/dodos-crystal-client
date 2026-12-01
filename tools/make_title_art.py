@@ -4,6 +4,8 @@
                                   like Minecraft's logo: CC's purple in three bands, a dark outline, a 1 px shadow
   gui/sprites/icon/crystal_mode.png  the crystal mode button, 15x15 pixel art of the Pebble crystal model
                                   (a rounded cube on its corner, frosted, with a bright sphere inside)
+  gui/sprites/icon/gear.png       the settings gear (Mods screen, the crystal Esc menu), 13x13 white pixel art
+                                  with 8 teeth and a hole, tinted when drawn
   ../icon.png                     the client's icon, 128x128: the same Pebble as 32x32 pixel art, scaled 4x,
                                   centred on CC's dark rounded tile
 
@@ -194,6 +196,33 @@ def pixel_pebble(n):
     return out
 
 
+GEAR = [
+    ".....###.....",
+    ".##..###..##.",
+    ".###########.",
+    "..#########..",
+    "..#########..",
+    "#####...#####",
+    "#####...#####",
+    "#####...#####",
+    "..#########..",
+    "..#########..",
+    ".###########.",
+    ".##..###..##.",
+    ".....###.....",
+]
+
+
+def gear():
+    img = Image.new("RGBA", (13, 13), (0, 0, 0, 0))
+    for y, row in enumerate(GEAR):
+        for x, c in enumerate(row):
+            if c == "#":
+                img.putpixel((x, y), (255, 255, 255, 255))
+    img.save(TEX / "gui/sprites/icon/gear.png")
+    return img
+
+
 def icons():
     button = pixel_pebble(15)
     p = TEX / "gui/sprites/icon/crystal_mode.png"
@@ -216,6 +245,7 @@ def main():
     PREVIEW.mkdir(parents=True, exist_ok=True)
     img = logo()
     button, big = icons()
+    cog = gear()
     # Previews: the logo on a dark and a light background, the icons scaled up with no smoothing
     for name, bg in (("logo_dark", (24, 24, 30)), ("logo_light", (150, 170, 200))):
         p = Image.new("RGBA", (img.width + 16, img.height + 16), bg + (255,))
@@ -225,6 +255,9 @@ def main():
     sheet.alpha_composite(button.resize((15 * 16, 15 * 16), Image.NEAREST), (16, 16))
     sheet.alpha_composite(big.resize((256, 256), Image.NEAREST), (15 * 16 + 48, 16))
     sheet.convert("RGB").save(PREVIEW / "icons.png")
+    cogs = Image.new("RGBA", (13 * 8 + 32, 13 * 8 + 32), (24, 24, 30, 255))
+    cogs.alpha_composite(cog.resize((13 * 8, 13 * 8), Image.NEAREST), (16, 16))
+    cogs.convert("RGB").save(PREVIEW / "gear.png")
     print("logo", img.size, "button", button.size, "icon", big.size)
 
 

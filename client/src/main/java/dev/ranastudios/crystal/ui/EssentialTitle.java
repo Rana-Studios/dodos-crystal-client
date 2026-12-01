@@ -8,12 +8,13 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Crystal mode hides all of Essential on the title screen (D-46). Hiding its
- * helper buttons hides most of its UI, but its badges ("NEW", the unread
- * message count) are drawn regardless. Essential draws its UI on overlay
- * layers, so while the title is in crystal mode CC switches off every layer
- * below its pop-ups (BelowScreen up to AboveScreen); pop-up boxes (Modal),
- * toasts (Notifications) and anything above keep working. CC only switches back on what it
+ * Crystal mode hides all of Essential's menu UI, on the title screen (D-46) and,
+ * since D-73, on every screen (the Esc menu, and no one-frame flash when a
+ * screen closes). Hiding its helper buttons hides most of its UI, but its badges
+ * ("NEW", the unread message count) are drawn regardless. Essential draws its UI
+ * on overlay layers, so while crystal mode is on CC switches off every layer
+ * below its pop-ups (BelowScreen up to AboveScreen), checked every frame;
+ * pop-up boxes (Modal), toasts (Notifications) and anything above keep working. CC only switches back on what it
  * switched off. Done by name, without depending on Essential: without
  * Essential, or if Essential changes these names, this does nothing.
  */
@@ -33,7 +34,7 @@ public final class EssentialTitle {
 
     private EssentialTitle() {}
 
-    /** Each title frame: hide = the vanilla set is hidden (crystal mode). */
+    /** Every frame: hide = crystal mode is on (or switching). */
     public static void update(boolean hide) {
         if (broken || !hide && HIDDEN.isEmpty()) {
             return;
@@ -53,7 +54,7 @@ public final class EssentialTitle {
                 }
                 if (hidOne) {
                     // Where Essential's badges are, for when one still shows (D-46)
-                    LOGGER.info("Crystal: crystal-mode title, {}", describe());
+                    LOGGER.info("Crystal: crystal mode, {}", describe());
                 }
             } else {
                 for (Object layer : HIDDEN) {

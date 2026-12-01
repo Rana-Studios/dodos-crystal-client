@@ -196,7 +196,8 @@ public final class CrystalOptionsScreen extends Screen {
         rows.clear();
         String q = search == null ? "" : search.getValue().strip().toLowerCase(Locale.ROOT);
         boolean searching = !q.isEmpty();
-        boolean preview = !searching && (tab == Opt.Tab.AESTHETIC || tab == Opt.Tab.MODELS);
+        // Render shows the Aesthetic scene too: the world's colour settings live there (D-73)
+        boolean preview = !searching && (tab == Opt.Tab.AESTHETIC || tab == Opt.Tab.MODELS || tab == Opt.Tab.RENDER);
         rowsX = cx;
         rowsW = cw;
         previewW = previewH = 0;
@@ -856,11 +857,15 @@ public final class CrystalOptionsScreen extends Screen {
             return;
         }
         boolean aesthetic = tab == Opt.Tab.AESTHETIC;
-        // Aesthetic: the 3D scene over a sky, and an inventory strip under it for Dark GUIs and Refill highlight
+        boolean sky = aesthetic || tab == Opt.Tab.RENDER;
+        // Aesthetic and Render: the 3D scene over a sky; Aesthetic adds an inventory strip under it for Dark GUIs and
+        // Refill highlight
         int sceneH = aesthetic ? previewH - STRIP : previewH;
-        if (aesthetic) {
+        if (sky) {
             g.fillGradient(previewX + 1, previewY + 1, previewX + previewW - 1, previewY + sceneH,
                 Grade.previewColour(0xFF6F9EF5), Grade.previewColour(0xFFC4DAFF));
+        }
+        if (aesthetic) {
             int slots = Math.min(Strip.ITEMS.size(), (previewW - 6) / 18);
             inventoryStrip(g, previewX + (previewW - slots * 18) / 2, previewY + sceneH + 5, slots);
         }
@@ -886,8 +891,8 @@ public final class CrystalOptionsScreen extends Screen {
             previewX + 1, previewY + 1, previewX + previewW - 1, previewY + sceneH - 1, scale, g.scissorStack.peek()));
         //?}
         String hint = Component.translatable("crystal.options.preview_drag").getString();
-        g.drawString(font, hint, previewX + 4, aesthetic ? previewY + 4 : previewY + sceneH - 11, aesthetic ? 0xAA20242C : Style.TEXT_FAINT, false);
-        if (!Grade.wanted() && tab == Opt.Tab.AESTHETIC) {
+        g.drawString(font, hint, previewX + 4, sky ? previewY + 4 : previewY + sceneH - 11, sky ? 0xAA20242C : Style.TEXT_FAINT, false);
+        if (!Grade.wanted() && sky) {
             String off = Component.translatable("crystal.options.desaturation_off").getString();
             g.drawString(font, off, previewX + 4, previewY + 4, Style.TEXT_FAINT, false);
         }

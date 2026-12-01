@@ -29,6 +29,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
@@ -146,7 +147,8 @@ public final class ModList {
                     m.depends.add(d.getModId());
                 }
             }
-            boolean library = md.containsCustomValue("modmenu") && badges(md).contains("library");
+            boolean library = md.containsCustomValue("modmenu") && badges(md).contains("library")
+                || KNOWN_LIBRARIES.contains(m.id) || languageAdapter(c);
             Path file = c.getOrigin().getKind() == ModOrigin.Kind.PATH && c.getOrigin().getPaths().size() == 1
                 ? c.getOrigin().getPaths().get(0) : null;
             if (file != null && Files.isRegularFile(file) && sameDir(file.getParent(), mods)) {
@@ -353,6 +355,29 @@ public final class ModList {
         }
     }
 
+    /**
+     * Libraries that don't carry Mod Menu's "library" badge: they do nothing by themselves and are only
+     * there because other mods need them (D-73).
+     */
+    private static final Set<String> KNOWN_LIBRARIES = Set.of("fabric-language-kotlin", "fabric-language-scala",
+        "architectury", "yet_another_config_lib_v3", "owo", "geckolib", "cloth-config", "cloth-config2", "midnightlib",
+        "fzzy_config", "forgeconfigapiport", "puzzleslib", "balm", "collective", "resourcefullib", "libipn", "kotlinforforge");
+
+    /** Whether a loaded mod adds a language to Fabric (its fabric.mod.json has "languageAdapters"). */
+    private static boolean languageAdapter(ModContainer c) {
+        try {
+            Optional<Path> json = c.findPath("fabric.mod.json");
+            if (json.isEmpty()) {
+                return false;
+            }
+            try (var r = Files.newBufferedReader(json.get())) {
+                return JsonParser.parseReader(r).getAsJsonObject().has("languageAdapters");
+            }
+        } catch (IOException | RuntimeException e) {
+            return false;
+        }
+    }
+
     private static Set<String> badges(ModMetadata md) {
         Set<String> out = new HashSet<>();
         try {
@@ -482,7 +507,8 @@ public final class ModList {
         if (o.has("depends") && o.get("depends").isJsonObject()) {
             depends.addAll(o.getAsJsonObject("depends").keySet());
         }
-        boolean library = false;
+        // Mods that teach Fabric a language (Fabric Language Kotlin) only exist for other mods
+        boolean library = KNOWN_LIBRARIES.contains(id) || o.has("languageAdapters");
         try {
             for (JsonElement b : o.getAsJsonObject("custom").getAsJsonObject("modmenu").getAsJsonArray("badges")) {
                 library |= b.getAsString().equals("library");

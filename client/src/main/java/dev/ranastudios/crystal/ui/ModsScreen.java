@@ -555,9 +555,9 @@ public final class ModsScreen extends Screen {
             int gx = gearX();
             int gy = y + 6;
             if (has) {
-                Style.box(g, gx, gy, BTN, BTN, onGear ? Style.ACCENT : Style.CARD_HOVER, onGear ? Style.ACCENT : Style.BORDER);
+                Style.box(g, gx - 1, gy - 1, BTN + 1, BTN + 1, onGear ? Style.ACCENT : Style.CARD_HOVER, onGear ? Style.ACCENT : Style.BORDER);
             }
-            gear(g, gx + BTN / 2, gy + BTN / 2, has ? (onGear ? Style.TEXT : Style.TEXT_DIM) : Style.BORDER);
+            Style.gear(g, gx + (BTN - Style.GEAR_SIZE) / 2, gy + (BTN - Style.GEAR_SIZE) / 2, has ? (onGear ? Style.TEXT : Style.TEXT_DIM) : Style.BORDER);
             if (onGear) {
                 tooltip = Component.translatable(has ? "crystal.mods.settings" : m.on && !m.loaded ? "crystal.mods.settings.after"
                     : !m.on ? "crystal.mods.settings.off" : "crystal.mods.settings.none").getString();
@@ -657,18 +657,6 @@ public final class ModsScreen extends Screen {
                 g.fill(cx - 1 + d, cy + i, cx + d, cy + i + 1, c);
             }
         }
-    }
-
-    private static void gear(GuiGraphics g, int cx, int cy, int c) {
-        g.fill(cx - 3, cy - 4, cx + 4, cy - 3, c);          // ring
-        g.fill(cx - 3, cy + 3, cx + 4, cy + 4, c);
-        g.fill(cx - 4, cy - 3, cx - 3, cy + 3, c);
-        g.fill(cx + 3, cy - 3, cx + 4, cy + 3, c);
-        g.fill(cx - 1, cy - 6, cx + 2, cy - 4, c);          // teeth
-        g.fill(cx - 1, cy + 4, cx + 2, cy + 6, c);
-        g.fill(cx - 6, cy - 1, cx - 4, cy + 2, c);
-        g.fill(cx + 4, cy - 1, cx + 6, cy + 2, c);
-        g.fill(cx - 1, cy - 1, cx + 2, cy + 2, c);          // hub
     }
 
     private static void lock(GuiGraphics g, int cx, int cy, int c) {

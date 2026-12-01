@@ -39,6 +39,15 @@ public final class Style {
     }
 
     /** Filled rect with a 1 px border. */
+    /** The settings gear (tools/make_title_art.py): 13 x 13 white pixel art, tinted. */
+    public static final net.minecraft.resources.Identifier GEAR = net.minecraft.resources.Identifier.fromNamespaceAndPath("crystal", "icon/gear");
+    public static final int GEAR_SIZE = 13;
+
+    /** The gear with its top-left corner at x, y, in colour c. */
+    public static void gear(GuiGraphics g, int x, int y, int c) {
+        g.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, GEAR, x, y, GEAR_SIZE, GEAR_SIZE, c);
+    }
+
     public static void box(GuiGraphics g, int x, int y, int w, int h, int fill, int border) {
         g.fill(x, y, x + w, y + h, fill);
         g.renderOutline(x, y, w, h, border);
