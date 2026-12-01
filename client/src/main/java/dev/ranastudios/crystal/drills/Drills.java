@@ -24,9 +24,10 @@ public final class Drills {
         ALL.add(AirDrill.hitCrystal());
         ALL.add(new AiCombatDrill());
         ALL.add(new CustomDrill());
+        // CCC, two bots fighting while you watch: in release builds too since 0.9.1 (D-76)
+        ALL.add(new CccDrill());
         if (FabricLoader.getInstance().isDevelopmentEnvironment()) {
-            // CCC takes Stand Still's place in the list; Stand Still stays for the self tests (D-57)
-            ALL.add(new CccDrill());
+            // Stand Still is only for the self tests (D-57)
             ALL.add(new StandStillDrill());
         } else if (Boolean.getBoolean("crystal.practiceTest")) {
             // The practice self test run like a launcher (prodPracticeTest, D-73) drills Stand Still too

@@ -22,7 +22,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * CCC, Computer Crystal Championship (dev only, D-57): two AI Combat bots fight each other on the
+ * CCC, Computer Crystal Championship (D-57; in release builds since D-76): two AI Combat bots fight each other on the
  * flat mushroom fields, each with a tier and a kit, for a set number of fights, optionally fast
  * forwarded (the server's tick rate). The player watches as a spectator; the bots ignore them.
  * The results say how many each side won. WIN/LOSS on the results screen is Bot A's side of it.

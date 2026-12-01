@@ -23,7 +23,7 @@ import java.util.List;
  * Crystal Options' slide-up) and screens outside CC (except the crystal title) are left alone.
  */
 public final class ScreenSwipe {
-    private static final long SWIPE_MS = 260;
+    private static final long SWIPE_MS = 310;
     private static final long RISE_MS = 160;
     private static final int RISE = 12;
 

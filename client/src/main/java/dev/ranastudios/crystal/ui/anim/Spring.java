@@ -8,6 +8,12 @@ public final class Spring {
     /** Damping 35 at stiffness 300 is just past critical (34.64): no overshoot, ~490 ms to settle. */
     public static final double STIFFNESS = 300.0;
     public static final double DAMPING = 35.0;
+    /**
+     * The title page push (D-76): one tick slower than the rest, fully at rest in 642 ms instead of 592 (99% there in
+     * 440 ms instead of 400). Damping 32 at stiffness 250 is just past critical (31.62): still no overshoot.
+     */
+    public static final double TITLE_STIFFNESS = 250.0;
+    public static final double TITLE_DAMPING = 32.0;
 
     private static final double MAX_STEP = 1.0 / 480.0;
     /** A frame hitch longer than this is treated as this long, so the spring never jumps. */

@@ -115,6 +115,9 @@ public final class PracticeAutopilot {
                         level.getChunkSource().getGenerator().getClass().getSimpleName(), mc.player.blockPosition(),
                         level.getBlockState(new net.minecraft.core.BlockPos(5, 100, 5)), level.getBlockState(new net.minecraft.core.BlockPos(5, -61, 5)));
                     check("world opened and player joined", true);
+                    // In the launcher-like run (prodPracticeTest) this is a release build: CCC is offered there too (D-76)
+                    check("the Create screen offers CCC (" + (net.fabricmc.loader.api.FabricLoader.getInstance().isDevelopmentEnvironment() ? "dev" : "release") + " build)",
+                        dev.ranastudios.crystal.drills.Drills.listed().stream().anyMatch(d -> d.id().equals("ccc")));
                     next(now);
                 }
             }

@@ -222,7 +222,7 @@ abstract class TitleScreenMixin extends Screen implements TitleArrange.Target {
         return crystal$versionText == null ? 36f : font.width(crystal$versionText);
     }
 
-    /** Crystal mode: the version as the yellow splash ("v0.1.0"), faded with the switch. */
+    /** Crystal mode: the version as the yellow splash ("v0.9.1"), faded with the switch. */
     //? if >=26.1 {
     /*@WrapOperation(method = "extractRenderState", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/client/gui/components/SplashRenderer;extractRenderState(Lnet/minecraft/client/gui/GuiGraphics;ILnet/minecraft/client/gui/Font;F)V"))
@@ -241,7 +241,7 @@ abstract class TitleScreenMixin extends Screen implements TitleArrange.Target {
         if (p > 0f) {
             if (crystal$version == null) {
                 String v = FabricLoader.getInstance().getModContainer("crystal").map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("dev");
-                // "0.1.0+1.21.11": the jar's Minecraft version (M10) isn't part of what players see
+                // "0.9.1+1.21.11": the jar's Minecraft version (M10) isn't part of what players see
                 int plus = v.indexOf('+');
                 if (plus > 0) {
                     v = v.substring(0, plus);
