@@ -20,8 +20,8 @@ import java.util.UUID;
 /**
  * Obi Cycle (DESIGN §Presets): obsidian on the spot, a crystal on it, break
  * it; the drill takes the obsidian away and the loop starts again. Score =
- * 100 × actions per second ÷ 20 × accuracy: one action every tick with no
- * misses is 100 (D-18).
+ * 100 × min(1, actions per second ÷ 10)^0.6 × accuracy: 10 a second with no
+ * misses is 100 (D-75; was D-18, then D-24).
  */
 public final class ObiCycleDrill implements Drill {
     static final Setting.ChoiceSetting MODE =
@@ -32,12 +32,12 @@ public final class ObiCycleDrill implements Drill {
         new Setting.IntSetting("rounds", "crystal.drill.obi_cycle.rounds", 20, 5, 100, 5, "");
 
     /**
-     * Actions per second that score 100 (D-24). Just above the fastest hands:
-     * 10 a second is already Insane.
+     * Actions per second that score 100 (D-75, was 13 in D-24): 10 a second
+     * with no misses is a perfect run.
      */
-    static final double TOP_APS = 13.0;
-    /** Below 1 the curve gives normal speeds more room than a straight line. */
-    static final double CURVE = 0.75;
+    static final double TOP_APS = 10.0;
+    /** Below 1 the curve gives normal speeds more room than a straight line (D-75: 0.6, was 0.75). */
+    static final double CURVE = 0.6;
     /** The spot: bedrock two blocks in front of the spawn, obsidian goes on top. */
     static final BlockPos SPOT = new BlockPos(0, 0, 2);
 

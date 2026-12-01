@@ -42,7 +42,9 @@ import java.util.Set;
  * and sets off an anchor in the same tick, never sets one off with a sword, never uses an elytra,
  * mace or spear, and breaks crystals the player places (a reaction time later at the soonest). A slow
  * bot eats a golden apple when low and, weakened and hit, swaps its hotbar totem in a reaction time
- * after the pop, then dies: a win. CCC: four fast-forwarded fights, HT4 against LT5, all counted.
+ * after the pop, then dies: a win. Climb (D-75): the player stands on a 7-high obsidian tower 10 blocks
+ * away, out of reach from the ground; the bot climbs at least 3 blocks up beside it, close enough to reach the
+ * top (towering, or a pearl as the last resort), within 30 s, and wins. CCC: four fast-forwarded fights, HT4 against LT5, all counted.
  * "Crystal ai check" lines in the log.
  */
 public final class AiAutopilot {
@@ -60,6 +62,7 @@ public final class AiAutopilot {
         new Scenario("Autopilot AI passive delve", WorldMeta.DELVE, "ai_combat", "passive", "lt5", 0, 0, 0),
         new Scenario("Autopilot AI passive vanilla", WorldMeta.VANILLA, "ai_combat", "steal", "lt3", 0, 0, 0),
         new Scenario("Autopilot AI slow then win", WorldMeta.VANILLA, "ai_combat", "win", "custom", 4, 450, 25),
+        new Scenario("Autopilot AI climb", WorldMeta.VANILLA, "ai_combat", "climb", "lt3", 0, 0, 0),
         new Scenario("Autopilot CCC", WorldMeta.VANILLA, "ccc", "ccc", "", 0, 0, 0));
 
     // Server thread
@@ -71,6 +74,10 @@ public final class AiAutopilot {
     private static volatile int gapplesAt400 = -1;
     private static volatile int retotem = -1;
     private static volatile String deathScreen = "?";
+    // Climb (D-75): the top of the player's tower, where it stands, and how long the bot took to get up
+    private static int climbTop = Integer.MIN_VALUE;
+    private static @org.jspecify.annotations.Nullable BlockPos climbAt;
+    private static volatile int climbTicks = -1;
 
     private AiAutopilot() {}
 
@@ -116,6 +123,9 @@ public final class AiAutopilot {
         gapplesAt300 = -1;
         gapplesAt400 = -1;
         retotem = -1;
+        climbTop = Integer.MIN_VALUE;
+        climbAt = null;
+        climbTicks = -1;
         bot = s;
         if (!registered) {
             registered = true;
@@ -177,6 +187,10 @@ public final class AiAutopilot {
                 placed++;
             }
         }
+        if ("climb".equals(s.plan())) {
+            climb(p, d);
+            return;
+        }
         if (!"win".equals(s.plan())) {
             return;
         }
@@ -205,6 +219,37 @@ public final class AiAutopilot {
         }
     }
 
+    /**
+     * At 3 s: a 3 by 3 obsidian tower, 7 high, 10 blocks behind the player, and the player on top of it (out of
+     * reach from the ground, so the bot has to climb). Knocked off, the player is put back up.
+     */
+    private static void climb(ServerPlayer p, Dummy d) {
+        ServerLevel level = (ServerLevel) p.level();
+        if (ticks == 60) {
+            Vec3 away = p.position().subtract(d.position()).multiply(1, 0, 1).normalize();
+            BlockPos base = BlockPos.containing(p.position().add(away.scale(10)));
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    for (int y = 0; y < 7; y++) {
+                        level.setBlockAndUpdate(base.offset(dx, y, dz), Blocks.OBSIDIAN.defaultBlockState());
+                    }
+                }
+            }
+            climbAt = base.above(7);
+            climbTop = climbAt.getY();
+        }
+        if (climbAt == null) {
+            return;
+        }
+        if (ticks % 20 == 0 && p.getY() < climbTop - 0.5) {
+            p.teleportTo(level, climbAt.getX() + 0.5, climbTop, climbAt.getZ() + 0.5, Set.of(), p.getYRot(), 0.0f, false);
+        }
+        if (climbTicks < 0 && d.getY() >= climbTop - 4.0 && Math.hypot(d.getX() - p.getX(), d.getZ() - p.getZ()) < 5.0) {
+            climbTicks = ticks - 60;
+            LOGGER.info("Crystal ai: climb reached in {} ticks", climbTicks);
+        }
+    }
+
     public static void onFrame() {
         if (!enabled) {
             return;
@@ -224,6 +269,11 @@ public final class AiAutopilot {
             case 1 -> {
                 if (scenario >= SCENARIOS.size()) {
                     step = 99;
+                    return;
+                }
+                String only = System.getenv("CRYSTAL_AI_ONLY");
+                if (only != null && !only.equals(SCENARIOS.get(scenario).plan())) {
+                    scenario++; // a single scenario while debugging: CRYSTAL_AI_ONLY=<plan>
                     return;
                 }
                 if (mc.level == null && (mc.screen instanceof TitleScreen || mc.screen instanceof PracticeScreen)) {
@@ -306,6 +356,14 @@ public final class AiAutopilot {
             st.sameTickChargeSetOff == 0 && st.setOffWithSword == 0);
         boolean banned = st.itemsUsed.stream().anyMatch(i -> i.contains("elytra") || i.contains("mace") || i.contains("spear") || i.contains("crossbow") || i.contains("firework"));
         check(n + ": no elytra, mace, spear or crossbow (" + st.itemsUsed + ")", !banned);
+        if ("climb".equals(s.plan())) {
+            LOGGER.info("Crystal ai: {} paths {} towers {} bridges {} path pearls {} pearls {}", n, st.paths, st.towers, st.bridges, st.pathPearls, st.pearls);
+            check(n + ": the bot climbs 3 blocks up the player's 7-high tower, within reach of its top, within 30 s (" + climbTicks + " ticks; " + st.towers + " towered, "
+                + st.bridges + " bridged, " + st.pathPearls + " path pearls)", climbTicks >= 0 && climbTicks <= 600);
+            check(n + ": it planned a way there (" + st.paths + " paths)", st.paths > 0);
+            check(n + ": a player who never fights back loses (" + r.won() + ")", Boolean.FALSE.equals(r.won()));
+            return;
+        }
         if ("win".equals(s.plan())) {
             check(n + ": at 5 hearts with no absorption it eats a golden apple (" + gapplesAt300 + " -> " + gapplesAt400 + ")",
                 gapplesAt300 >= 0 && gapplesAt400 > gapplesAt300);

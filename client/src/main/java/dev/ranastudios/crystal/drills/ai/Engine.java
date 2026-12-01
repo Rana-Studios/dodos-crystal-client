@@ -79,6 +79,8 @@ public final class Engine {
         public int actions, crystalsPlaced, crystalsBroken, stolen, dtaps, obsidian, anchorsPlaced, anchorsCharged, anchorsSetOff, hits;
         public int sameTickChargeSetOff, setOffWithSword, waitedForAim, plansDropped, inventories, swaps, gapples, covers, pearls, xp, saves;
         public final Map<String, Integer> modes = new HashMap<>();
+        /** D-75: paths planned, obsidian bridged, pearls thrown because there was no way on foot. */
+        public int paths, bridges, pathPearls;
         public int idleMax, disengages, openersBroken, boxes, defensive, switches, litAnchors, towers;
         public int maxClicksInASecond, minStealTicks = -1;
         public float maxTurn;
@@ -298,6 +300,16 @@ public final class Engine {
     /** Nothing in reach or sight: walk in toward the target, into its hole if it's in one. */
     private boolean reposition;
     private @Nullable BlockPos towerFrom;
+    // The way to the target (D-75): the path, the step being walked, and how it steers this tick
+    private @Nullable List<PathFinder.Node> path;
+    private int pathIndex;
+    private int pathPlanned = -100;
+    private @Nullable BlockPos pathGoal;
+    private @Nullable Vec3 nav;
+    private boolean navJump;
+    private double navBest = Double.MAX_VALUE;
+    private int navProgress;
+    private int navFails;
     private int lastBusy;
     /** Where it walks to on its own (a wall to box against); null = it moves by the fight. */
     private @Nullable Vec3 walkTo;
@@ -473,6 +485,9 @@ public final class Engine {
 
     /** The fight script: refill comes first (in defend), then the opener, midgame or endgame (Edo, D-58). */
     private @Nullable Option script(ServerLevel level, LivingEntity t, Damage.Body tb, List<Option> options) {
+        // Steering along a path holds only while the script keeps choosing to walk it (navigate sets it again)
+        nav = null;
+        towerFrom = null;
         if (openerStart < 0) {
             surfaceY = ground(level, self.blockPosition()).getY();
             openerStart = tick;
@@ -515,7 +530,11 @@ public final class Engine {
                 m = options.stream().filter(o -> is(o, "hit")).findFirst().orElse(null);
             }
             reposition = m == null;
-            return m;
+            if (m != null) {
+                nav = null;
+                return m;
+            }
+            return navigate(level, tb.pos());
         }
         Option best;
         if (mode == Mode.OPENER) {
@@ -535,25 +554,138 @@ public final class Engine {
         }
         // Nothing it can reach or see: it walks in until something is (never idle)
         reposition = best == null && mode != Mode.WALK_IN && tick - Math.max(lastActionTick, 0) > 10;
-        if (reposition && slot(Items.OBSIDIAN) >= 0
-                && ground(level, BlockPos.containing(tb.pos())).getY() - ground(level, self.blockPosition()).getY() >= 2) {
-            // 2+ blocks below with nothing in reach: climb out, obsidian under its own feet at the top of a jump
-            if (self.onGround() && towerFrom == null) {
-                towerFrom = self.blockPosition();
-                self.setDeltaMovement(0, 0.42, 0);
-                return null;
+        if (best == null && (reposition || mode == Mode.WALK_IN)) {
+            // Nothing to do from here: find the way to them (D-75)
+            return navigate(level, tb.pos());
+        }
+        nav = null;
+        return best;
+    }
+
+    /**
+     * The way to the target when nothing is in reach (D-75): plans a path ({@link PathFinder}) and walks it, jumping
+     * up single blocks and dropping down; a bridge or a tower step returns the obsidian placement as the move. The
+     * path is planned again every 2 s, when the target has moved off its end, and after 1.5 s without getting closer.
+     * Twice 1.5 s without getting closer and no way found: a pearl towards them, as a last resort.
+     */
+    private @Nullable Option navigate(ServerLevel level, Vec3 to) {
+        BlockPos goal = ground(level, BlockPos.containing(to));
+        BlockPos feet = self.blockPosition();
+        double d = Math.hypot(to.x - self.getX(), to.z - self.getZ()) + Math.max(0, goal.getY() - feet.getY());
+        if (d < navBest - 0.5) {
+            navBest = d;
+            navProgress = tick;
+            navFails = 0;
+        }
+        boolean noProgress = tick - navProgress > 30;
+        towerFrom = null;
+        if (self.onGround() && (path == null || tick - pathPlanned > 40 || pathGoal == null || pathGoal.distManhattan(goal) > 2 || noProgress)) {
+            if (noProgress) {
+                navFails++;
+                navProgress = tick;
+                navBest = d;
             }
-            if (towerFrom != null && self.getY() >= towerFrom.getY() + 1.0 && placeable(level, towerFrom)) {
-                BlockPos spot = towerFrom;
-                towerFrom = null;
-                stats.towers++;
-                return new Option(List.of(new Use(Kind.OBSIDIAN, spot.below(), spot)), 0.0f, 0.0f, 0, 0, false, "tower", spot);
-            }
-            if (towerFrom != null && self.onGround() && self.getY() < towerFrom.getY() + 0.5 && tick - lastActionTick > 30) {
-                towerFrom = null; // the jump didn't work; try again
+            path = PathFinder.find(blocks(level), feet.getX(), feet.getY(), feet.getZ(), goal.getX(), goal.getY(), goal.getZ(), 2.5,
+                Math.min(count(Items.OBSIDIAN, 0, 9), 16));
+            pathIndex = 1;
+            pathPlanned = tick;
+            pathGoal = goal;
+            stats.paths++;
+        }
+        if (navFails >= 2 && (path == null || path.size() <= 1) && slot(Items.ENDER_PEARL) >= 0 && tick - pearlTick > 60) {
+            // Last resort: no way there on foot, so a pearl to where they stand
+            Throw th = pearlAt(level, Vec3.atBottomCenterOf(goal));
+            if (th != null) {
+                navFails = 0;
+                stats.pathPearls++;
+                nav = null;
+                return new Option(List.of(th), 0.0f, 0.0f, 0, 0, false, "path pearl", goal);
             }
         }
-        return best;
+        navJump = false;
+        if (path == null) {
+            // No way found and no closer place: the old walk-in (and circling) takes over
+            return null;
+        }
+        nav = Vec3.ZERO;
+        while (pathIndex < path.size()) {
+            PathFinder.Node n = path.get(pathIndex);
+            double dx = n.x() + 0.5 - self.getX(), dz = n.z() + 0.5 - self.getZ();
+            if (n.move() != PathFinder.Move.TOWER && dx * dx + dz * dz < 0.09 && Math.abs(self.getY() - n.y()) < 0.6) {
+                pathIndex++;
+                continue;
+            }
+            double l = Math.sqrt(dx * dx + dz * dz);
+            Vec3 dir = l > 1.0E-3 ? new Vec3(dx / l, 0, dz / l) : Vec3.ZERO;
+            switch (n.move()) {
+                case BRIDGE -> {
+                    BlockPos spot = new BlockPos(n.x(), n.y() - 1, n.z());
+                    if (!level.getBlockState(spot).isSolid()) {
+                        // Stand at the edge and place the block it walks on next
+                        BlockPos click = support(level, spot);
+                        if (click == null || !placeable(level, spot) || slot(Items.OBSIDIAN) < 0) {
+                            path = null; // can't place there after all: plan again
+                            nav = null;
+                            return null;
+                        }
+                        stats.bridges++;
+                        return new Option(List.of(new Use(Kind.OBSIDIAN, click, spot)), 0.0f, 0.0f, 0, 0, false, "bridge", spot);
+                    }
+                    nav = dir;
+                }
+                case TOWER -> {
+                    BlockPos under = new BlockPos(n.x(), n.y() - 1, n.z());
+                    if (level.getBlockState(under).isSolid()) {
+                        pathIndex++; // placed: on to the next step
+                        continue;
+                    }
+                    if ((Math.abs(dx) > 0.15 || Math.abs(dz) > 0.15) && self.onGround()) {
+                        // Over the spot first, the whole body inside its column (it is 0.6 wide), slowing as it gets there
+                        nav = dir.scale(Math.min(1.0, l * 2.0));
+                        return null;
+                    }
+                    // Jump, and place obsidian under its own feet at the top of the jump (looking down at it meanwhile)
+                    towerFrom = under;
+                    if (self.onGround()) {
+                        self.setDeltaMovement(0, 0.42, 0);
+                        return null;
+                    }
+                    if (self.getY() >= under.getY() + 1.0 && placeable(level, under)) {
+                        towerFrom = null;
+                        stats.towers++;
+                        return new Option(List.of(new Use(Kind.OBSIDIAN, under.below(), under)), 0.0f, 0.0f, 0, 0, false, "tower", under);
+                    }
+                }
+                case UP -> {
+                    nav = dir;
+                    navJump = l < 1.2;
+                }
+                default -> nav = dir;
+            }
+            return null;
+        }
+        // At the end of the way: close enough, the fight takes over
+        nav = null;
+        return null;
+    }
+
+    /** The level as the path finder sees it: solid to stand on, open to stand in. */
+    private static PathFinder.Blocks blocks(ServerLevel level) {
+        return new PathFinder.Blocks() {
+            private final BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+
+            @Override
+            public boolean solid(int x, int y, int z) {
+                BlockState st = level.getBlockState(p.set(x, y, z));
+                return st.isFaceSturdy(level, p, Direction.UP);
+            }
+
+            @Override
+            public boolean open(int x, int y, int z) {
+                BlockState st = level.getBlockState(p.set(x, y, z));
+                return st.getCollisionShape(level, p).isEmpty() && st.getFluidState().isEmpty() && !st.is(Blocks.FIRE);
+            }
+        };
     }
 
     private void nextOpenerStep(int steps) {
@@ -1542,6 +1674,14 @@ public final class Engine {
     // ------------------------------------------------------------------ movement (Stage D refines)
 
     private void move(ServerLevel level, LivingEntity t, Seen s, Vec3 aim) {
+        if (nav != null && plan.isEmpty() && walkTo == null && !disengaging) {
+            // Following its way to the target (D-75); like holding forward, it keeps steering in the air,
+            // so a jump up a block carries it onto the block
+            boolean jump = self.onGround() && (navJump || self.horizontalCollision && nav.lengthSqr() > 0);
+            double speed = self.onGround() ? 0.2 : 0.12;
+            self.setDeltaMovement(nav.x * speed, jump ? 0.42 : self.getDeltaMovement().y, nav.z * speed);
+            return;
+        }
         if (!self.onGround()) {
             return;
         }

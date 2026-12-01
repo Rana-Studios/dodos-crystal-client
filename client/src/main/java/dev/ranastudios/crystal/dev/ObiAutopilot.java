@@ -36,7 +36,7 @@ import java.util.List;
  * Dev-only (-Dcrystal.obiTest=true): a bot plays Obi Cycle through the real
  * game paths (right-click obsidian, right-click crystal, hit the crystal) while
  * clicks are counted as real clicks would be. A perfect run (one action every
- * tick, above the 13 a second that scores 100) must be Unreal; a sloppy one (an action every 3 ticks, 2 extra clicks
+ * tick, above the 10 a second that scores 100, D-75) must be Unreal; a sloppy one (an action every 3 ticks, 2 extra clicks
  * per cycle) must show exactly those misses. Both rulesets; the player must
  * come out untouched. "Crystal obi check" lines in the log.
  */
@@ -218,7 +218,7 @@ public final class ObiAutopilot {
                     check("sloppy run: 5 cycles in rounds mode (" + r.stat("crystal.stat.cycles") + ")", "5".equals(r.stat("crystal.stat.cycles")));
                     check("sloppy run: 2 extra clicks a cycle = 10 misses (" + r.stat("crystal.stat.misses") + ")", "10".equals(r.stat("crystal.stat.misses")));
                     check("sloppy run: accuracy 15 of 25 = 60% (" + r.stat("crystal.stat.accuracy") + ")", "60%".equals(r.stat("crystal.stat.accuracy")));
-                    check("sloppy run scores Okay (" + r.score() + ", expected about 36)", r.score() >= 31 && r.score() <= 41);
+                    check("sloppy run scores Okay (" + r.score() + ", expected about 47)", r.score() >= 42 && r.score() <= 49);
                     check("previous best kept, no NEW PB (" + r.previousBest() + ")", r.previousBest() >= 95);
                     shot("obi_results_sloppy");
                     next(now);
