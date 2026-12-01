@@ -54,9 +54,14 @@
     "TitleScreenMixin",
     "ToastManagerMixin",
     "ui.ContainerScreenMixin",
+    "ui.LevelLoadingScreenAccessor",
+    "ui.LoadingOverlayMixin",
+    "ui.LoadingScreenMixin",
     "ui.GuiGraphicsDarkMixin",
     "ui.GuiGraphicsGreyMixin",
-    "ui.OptionsScreenMixin"
+    "ui.OptionsScreenMixin",
+    "ui.ScreenSetMixin",
+    "ui.ScreenSwipeMixin"
   ],
   "injectors": {
     "defaultRequire": ${require}

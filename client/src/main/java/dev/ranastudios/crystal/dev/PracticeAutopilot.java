@@ -153,6 +153,7 @@ public final class PracticeAutopilot {
                         && w.getMessage().getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents tc && tc.getKey().equals(lanKey)
                         && w.active);
                     check("the Esc menu has vanilla's Open to LAN, usable", lan);
+                    pauseMenuChecks(mc);
                     shot("pause_menu");
                     mc.setScreen(new DrillScreen(mc.screen));
                     next(now);
@@ -248,5 +249,48 @@ public final class PracticeAutopilot {
             }
             default -> {}
         }
+    }
+
+    /**
+     * The crystal Esc menu (D-73): Mods where Options was, a gear just left of it, no Mod Menu button, no two buttons
+     * overlapping, and none of Essential's menu UI.
+     */
+    private static void pauseMenuChecks(net.minecraft.client.Minecraft mc) {
+        java.util.List<net.minecraft.client.gui.components.AbstractWidget> ws = new java.util.ArrayList<>();
+        for (var c : mc.screen.children()) {
+            // Essential's proxies are empty stand-ins its own (hidden) menu layer draws over: not buttons
+            if (c instanceof net.minecraft.client.gui.components.AbstractWidget w && w.visible && !w.getClass().getName().startsWith("gg.essential.")) {
+                ws.add(w);
+                LOGGER.info("Crystal practice: Esc menu widget {} '{}' at {},{} {}x{}", w.getClass().getSimpleName(), w.getMessage().getString(),
+                    w.getX(), w.getY(), w.getWidth(), w.getHeight());
+            }
+        }
+        java.util.function.Function<net.minecraft.client.gui.components.AbstractWidget, String> key = w ->
+            w.getMessage().getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents tc ? tc.getKey() : "";
+        var mods = ws.stream().filter(w -> key.apply(w).equals("crystal.menu.mods")).findFirst().orElse(null);
+        var gear = ws.stream().filter(w -> key.apply(w).equals("menu.options")).findFirst().orElse(null);
+        check("the Esc menu has Mods", mods != null);
+        check("the Esc menu has Kits and Drill", ws.stream().anyMatch(w -> key.apply(w).equals("crystal.pause.kits"))
+            && ws.stream().anyMatch(w -> key.apply(w).equals("crystal.pause.drill")));
+        check("the Esc menu has the Options gear just left of Mods, 20 wide", mods != null && gear != null && gear.getWidth() == 20
+            && gear.getY() == mods.getY() && gear.getX() + gear.getWidth() + 4 == mods.getX());
+        check("the Esc menu has no Mod Menu button", ws.stream().noneMatch(w -> key.apply(w).startsWith("modmenu.")
+            || w.getClass().getName().startsWith("com.terraformersmc.modmenu.")));
+        boolean overlap = false;
+        for (int i = 0; i < ws.size(); i++) {
+            for (int j = i + 1; j < ws.size(); j++) {
+                var a = ws.get(i);
+                var b = ws.get(j);
+                if (a.getX() < b.getX() + b.getWidth() && b.getX() < a.getX() + a.getWidth()
+                    && a.getY() < b.getY() + b.getHeight() && b.getY() < a.getY() + a.getHeight()) {
+                    LOGGER.info("Crystal practice: '{}' overlaps '{}'", a.getMessage().getString(), b.getMessage().getString());
+                    overlap = true;
+                }
+            }
+        }
+        check("no two Esc menu buttons overlap", !overlap);
+        String essential = dev.ranastudios.crystal.ui.EssentialTitle.describe();
+        LOGGER.info("Crystal practice: Esc menu {}", essential);
+        check("none of Essential's menu UI shows over the Esc menu", !essential.matches(".*(BelowScreen|BelowScreenContent|AboveScreenContent|AboveScreen)=SHOWN.*"));
     }
 }

@@ -46,6 +46,8 @@ public final class PracticeWorlds {
     private static long lastTick;
     /** Set when a practice world is left: the next title screen hands over to the Practice list. */
     private static @Nullable String returnTo;
+    /** The player is in the practice world being played: leaving it ends the session even if no disconnect event comes. */
+    private static boolean joined;
     /** A practice world being created: its game rules are set when its server starts. */
     private static @Nullable String freshWorld;
 
@@ -76,6 +78,7 @@ public final class PracticeWorlds {
     public static void init() {
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
             if (playing != null) {
+                joined = true;
                 playing.meta().lastPlayed = System.currentTimeMillis();
                 save();
                 var server = client.getSingleplayerServer();
@@ -189,6 +192,11 @@ public final class PracticeWorlds {
     }
 
     private static void tick(Minecraft mc) {
+        if (joined && mc.level == null) {
+            // With some mod sets (Edo's, in prodPracticeTest) leaving a world fires no Fabric disconnect event:
+            // without this the session kept running and leaving landed on the title screen, not the Practice list
+            finish();
+        }
         if (returnTo != null && mc.level == null && (mc.screen instanceof TitleScreen || mc.screen instanceof dev.ranastudios.crystal.ui.ServersScreen
                 || mc.screen instanceof net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen)) {
             // Leaving a singleplayer world lands on the title screen, leaving a Custom world's server on the server list
@@ -221,7 +229,9 @@ public final class PracticeWorlds {
 
     /** Left the world (or never got in): save the bookkeeping and end the session. */
     private static void finish() {
+        joined = false;
         if (playing != null) {
+            LOGGER.info("Crystal: left practice world {}", playing.id());
             save();
             returnTo = playing.id();
             playing = null;

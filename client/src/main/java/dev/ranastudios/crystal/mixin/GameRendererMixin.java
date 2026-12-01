@@ -22,6 +22,8 @@ abstract class GameRendererMixin {
     private void crystal$frameStart(DeltaTracker deltaTracker, boolean renderLevel, CallbackInfo ci) {
     //?}
         dev.ranastudios.crystal.dev.FrameGpuTimer.begin();
+        // Crystal mode hides Essential's menu UI on every screen, checked each frame so none of it flashes (D-73)
+        dev.ranastudios.crystal.ui.EssentialTitle.update(dev.ranastudios.crystal.mode.CrystalMode.progress() > 0f);
     }
 
     // TAIL: the frame is drawn, so screenshots capture it; frame-to-frame timing is the same

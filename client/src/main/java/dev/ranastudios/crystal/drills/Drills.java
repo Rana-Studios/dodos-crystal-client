@@ -28,6 +28,9 @@ public final class Drills {
             // CCC takes Stand Still's place in the list; Stand Still stays for the self tests (D-57)
             ALL.add(new CccDrill());
             ALL.add(new StandStillDrill());
+        } else if (Boolean.getBoolean("crystal.practiceTest")) {
+            // The practice self test run like a launcher (prodPracticeTest, D-73) drills Stand Still too
+            ALL.add(new StandStillDrill());
         }
     }
 
