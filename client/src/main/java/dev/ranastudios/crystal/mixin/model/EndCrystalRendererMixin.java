@@ -27,6 +27,7 @@ abstract class EndCrystalRendererMixin {
         if (!CrystalMode.on() || state.beamOffset != null) {
             return;
         }
+        dev.ranastudios.crystal.render.model.CrystalShatter.seen(state.x, state.y, state.z);
         CrystalModel model = CrystalModel.current();
         if (model == null) {
             return;

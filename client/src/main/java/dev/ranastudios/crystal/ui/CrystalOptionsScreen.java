@@ -49,6 +49,9 @@ public final class CrystalOptionsScreen extends Screen {
     /** Remembered across openings, like the Practice screen's tab. */
     private static Opt.Tab tab = Opt.Tab.GENERAL;
     private static String modelItem = "crystal";
+    /** The crystal's four pages (D-73). */
+    private static final List<String> CRYSTAL_PAGES = List.of("crystal", "core", "movement", "extras");
+    private static String crystalPage = "crystal";
 
     private final Screen parent;
     private final Spring open = new Spring(0.0);
@@ -155,6 +158,29 @@ public final class CrystalOptionsScreen extends Screen {
                     presetButtons.add(addRenderableWidget(new CButton(bx, byy, bw, 16, Component.translatable("crystal.options.crystal_model." + preset),
                         b -> CrystalConfig.set(Settings.CRYSTAL_MODEL, preset))));
                 }
+                // The crystal's pages, under the presets
+                int rowsTop = cy + ((CRYSTAL_PRESETS.size() + cols - 1) / cols) * 19 + 3;
+                // Each as wide as its name needs, the room left shared out, so no name is cut
+                int[] widths = new int[CRYSTAL_PAGES.size()];
+                int need = 0;
+                for (int i = 0; i < widths.length; i++) {
+                    widths[i] = font.width(Component.translatable("crystal.options.crystal_page." + CRYSTAL_PAGES.get(i))) + 10;
+                    need += widths[i];
+                }
+                int spare = Math.max(0, cw - 74 - 3 * (widths.length - 1) - need) / widths.length;
+                int bx = cx + 74;
+                for (int i = 0; i < CRYSTAL_PAGES.size(); i++) {
+                    String page = CRYSTAL_PAGES.get(i);
+                    int w = widths[i] + spare;
+                    int x = bx;
+                    bx += w + 3;
+                    addRenderableWidget(new CButton(x, rowsTop, w, 16, Component.translatable("crystal.options.crystal_page." + page),
+                        b -> {
+                            crystalPage = page;
+                            scroll = 0;
+                            rebuildWidgets();
+                        }).selected(page.equals(crystalPage)));
+                }
             }
         }
         layoutRows();
@@ -179,7 +205,8 @@ public final class CrystalOptionsScreen extends Screen {
             return 0;
         }
         int cols = presetColumns();
-        return ((CRYSTAL_PRESETS.size() + cols - 1) / cols) * 19 + 3;
+        // The presets, then the crystal's page buttons (D-73)
+        return ((CRYSTAL_PRESETS.size() + cols - 1) / cols) * 19 + 3 + 21;
     }
 
     private void switchTab(Opt.Tab t) {
@@ -250,6 +277,9 @@ public final class CrystalOptionsScreen extends Screen {
                 if (tab == Opt.Tab.MODELS && o == Settings.CRYSTAL_MODEL) {
                     continue;
                 }
+                if (tab == Opt.Tab.MODELS && "crystal".equals(modelItem) && !Settings.crystalPage(o).equals(crystalPage)) {
+                    continue;
+                }
                 if (!o.group().isEmpty() && !o.group().equals(group) && tab != Opt.Tab.MODELS) {
                     group = o.group();
                     rows.add(new Row(null, "crystal.options.group." + group, y, HEAD));
@@ -277,6 +307,7 @@ public final class CrystalOptionsScreen extends Screen {
     private static String modelGroup(Opt<?> o) {
         return switch (o.group()) {
             case "crystal", "anchor", "totem", "pearl" -> o.group();
+            case "crystal_fx" -> "crystal";
             default -> "blocks";
         };
     }
@@ -1017,6 +1048,12 @@ public final class CrystalOptionsScreen extends Screen {
     public static void showTab(Opt.Tab t, String item) {
         tab = t;
         modelItem = item;
+    }
+
+    /** The tab, model item and crystal page the next Crystal Options opens on (self test). */
+    public static void showTab(Opt.Tab t, String item, String page) {
+        showTab(t, item);
+        crystalPage = page;
     }
 
 }

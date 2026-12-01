@@ -72,6 +72,8 @@ public final class VisualAutopilot {
     private static boolean enabled = Boolean.getBoolean("crystal.visualTest");
     private static int step;
     private static long stepStart;
+    private static int shatteredBefore;
+    private static boolean shatterShot;
     private static final List<String> results = new ArrayList<>();
     private static Path backup;
 
@@ -213,7 +215,81 @@ public final class VisualAutopilot {
             }
             case 2 -> optionsShot(t, now, "general", Opt.Tab.AESTHETIC, "crystal");
             case 3 -> optionsShot(t, now, "aesthetic", Opt.Tab.MODELS, "crystal");
-            case 4 -> optionsShot(t, now, "models_crystal", Opt.Tab.MODELS, "anchor");
+            case 4 -> {
+                if (t > 0.9) {
+                    shot("options_models_crystal");
+                    // The crystal's Extras page with every extra on (D-73)
+                    // The ring belongs to the crystal model: Pebble with a ring is a Custom crystal
+                    CrystalModel.preset("pebble").toCustom();
+                    set(Settings.CRYSTAL_RING, true);
+                    set(Settings.RING_COUNT, 2);
+                    set(Settings.SPARKLES, true);
+                    set(Settings.HALO, true);
+                    set(Settings.BASE_GLOW, true);
+                    set(Settings.ORBS, 2);
+                    set(Settings.BEAM, true);
+                    CrystalOptionsScreen.showTab(Opt.Tab.MODELS, "crystal", "extras");
+                    mc.setScreen(new CrystalOptionsScreen(new TitleScreen()));
+                    step = 950;
+                    stepStart = now;
+                }
+            }
+            case 950 -> {
+                if (t > 1.2) {
+                    shot("options_models_crystal_extras");
+                    for (var o : java.util.List.of(Settings.CRYSTAL_RING, Settings.SPARKLES, Settings.HALO, Settings.BASE_GLOW, Settings.BEAM)) {
+                        set(o, false);
+                    }
+                    set(Settings.CRYSTAL_MODEL, "pebble");
+                    set(Settings.ORBS, 0);
+                    set(Settings.RING_COUNT, 1);
+                    // Through the screen, as a player's change: picking a core shape on a preset starts a Custom crystal
+                    if (mc.screen instanceof CrystalOptionsScreen o) {
+                        o.changeForTest(Settings.CORE_SHAPE, "octahedron");
+                        o.changeForTest(Settings.CRYSTAL_OPACITY, 20);
+                    }
+                    CrystalOptionsScreen.showTab(Opt.Tab.MODELS, "crystal", "core");
+                    mc.setScreen(new CrystalOptionsScreen(new TitleScreen()));
+                    step = 951;
+                    stepStart = now;
+                }
+            }
+            case 951 -> {
+                if (t > 1.2) {
+                    shot("options_models_crystal_core");
+                    check("a core or opacity change makes the crystal Custom (D-73)", "custom".equals(CrystalConfig.s(Settings.CRYSTAL_MODEL)));
+                    set(Settings.CRYSTAL_MODEL, "pebble");
+                    set(Settings.PIP_STYLE, "ring");
+                    set(Settings.PIP_SIDES, true);
+                    set(Settings.ANCHOR_TOP_GLOW, true);
+                    set(Settings.ANCHOR_FACE, true);
+                    CrystalOptionsScreen.showTab(Opt.Tab.MODELS, "anchor", "crystal");
+                    mc.setScreen(new CrystalOptionsScreen(new TitleScreen()));
+                    step = 952;
+                    stepStart = now;
+                }
+            }
+            case 952 -> {
+                if (t > 1.2) {
+                    shot("options_models_anchor_styles");
+                    set(Settings.PIP_STYLE, "number");
+                    step = 953;
+                    stepStart = now;
+                }
+            }
+            case 953 -> {
+                if (t > 0.6) {
+                    shot("options_models_anchor_number");
+                    set(Settings.PIP_STYLE, "squares");
+                    for (var o : java.util.List.of(Settings.PIP_SIDES, Settings.ANCHOR_TOP_GLOW, Settings.ANCHOR_FACE)) {
+                        set(o, false);
+                    }
+                    CrystalOptionsScreen.showTab(Opt.Tab.MODELS, "anchor", "crystal");
+                    mc.setScreen(new CrystalOptionsScreen(new TitleScreen()));
+                    step = 5;
+                    stepStart = now;
+                }
+            }
             case 5 -> optionsShot(t, now, "models_anchor", Opt.Tab.MODELS, "blocks");
             case 6 -> optionsShot(t, now, "models_blocks", Opt.Tab.MODELS, "pearl");
             case 7 -> optionsShot(t, now, "models_pearl", Opt.Tab.RENDER, "crystal");
@@ -511,7 +587,31 @@ public final class VisualAutopilot {
             case 32 -> modelShot(t, now, "orb");
             case 33 -> modelShot(t, now, "prism");
             case 34 -> modelShot(t, now, "shard");
-            case 35 -> modelShot(t, now, "halo");
+            case 35 -> {
+                modelShot(t, now, "halo");
+                if (step == 36) {
+                    // Every extra on, in the world (D-73)
+                    set(Settings.CRYSTAL_MODEL, "pebble");
+                    set(Settings.SPARKLES, true);
+                    set(Settings.HALO, true);
+                    set(Settings.BASE_GLOW, true);
+                    set(Settings.ORBS, 3);
+                    set(Settings.BEAM, true);
+                    step = 960;
+                }
+            }
+            case 960 -> {
+                hold(mc, 22f);
+                if (t > 1.2) {
+                    shot("crystal_extras");
+                    for (var o : java.util.List.of(Settings.SPARKLES, Settings.HALO, Settings.BASE_GLOW, Settings.BEAM)) {
+                        set(o, false);
+                    }
+                    set(Settings.ORBS, 0);
+                    step = 36;
+                    stepStart = now;
+                }
+            }
             case 36 -> modelShot(t, now, "vanilla");
             case 37 -> {
                 if (t > 0.6) {
@@ -522,7 +622,7 @@ public final class VisualAutopilot {
                 }
             }
             case 38 -> { if (t > 0.6) { hold(mc, 35f); shot("anchors_pips_grid"); set(Settings.ANCHOR_MODEL, "vanilla"); set(Settings.BLOCK_FACE, "vanilla"); next(now); } }
-            case 39 -> { if (t > 0.6) { hold(mc, 35f); shot("anchors_vanilla"); set(Settings.ANCHOR_MODEL, "pips"); set(Settings.BLOCK_FACE, "bevel"); set(Settings.SIM_PING, 150); next(now); } }
+            case 39 -> { if (t > 0.6) { hold(mc, 35f); shot("anchors_vanilla"); set(Settings.SHATTER, true); set(Settings.ANCHOR_MODEL, "pips"); set(Settings.BLOCK_FACE, "bevel"); set(Settings.SIM_PING, 150); next(now); } }
             // ---------------------------------------------------------------- optimizers, with 150 ms of simulated ping (the most)
             case 40 -> {
                 if (t > 1.0) {
@@ -533,6 +633,8 @@ public final class VisualAutopilot {
                         return;
                     }
                     crystalId = c.getId();
+                    shatteredBefore = dev.ranastudios.crystal.render.model.CrystalShatter.total();
+                    shatterShot = false;
                     mc.gameMode.attack(mc.player, c);
                     check("crystal optimizer: a hit crystal is gone at once, with 150 ms ping", mc.level.getEntity(crystalId) == null);
                     t0 = now;
@@ -540,7 +642,14 @@ public final class VisualAutopilot {
                 }
             }
             case 41 -> {
+                if (t > 0.3 && !shatterShot) {
+                    shatterShot = true;
+                    shot("shatter");
+                }
                 if (t > 1.2) {
+                    check("shatter: the crystal's explosion broke it into shards (D-73)",
+                        dev.ranastudios.crystal.render.model.CrystalShatter.total() > shatteredBefore);
+                    set(Settings.SHATTER, false);
                     boolean gone = Minecraft.getInstance().getSingleplayerServer().submit(() ->
                         Minecraft.getInstance().getSingleplayerServer().overworld().getEntity(crystalId) == null).join();
                     check("...and the server broke it too (not restored)", gone && mc.level.getEntity(crystalId) == null);
