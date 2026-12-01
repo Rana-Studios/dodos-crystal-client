@@ -312,6 +312,7 @@ public final class TerrainSaturation {
         }
         String crystal = CrystalConfig.s(Settings.ACCENT_CRYSTAL);
         String anchor = CrystalConfig.s(Settings.ACCENT_ANCHOR);
+        boolean anchorFace = CrystalConfig.on(Settings.ANCHOR_FACE) && "pips".equals(CrystalConfig.s(Settings.ANCHOR_MODEL));
         for (Accent a : ACCENTS) {
             if (count == MAX) {
                 break;
@@ -321,15 +322,19 @@ public final class TerrainSaturation {
                 continue;
             }
             int rgb = Settings.rgb(a.crystalAccent() ? crystal : anchor);
+            // Anchor face like obsidian (D-73): the anchor's sides and bottom take the block face style, dimmer like obsidian
+            boolean face = a.kind() == 1 && anchorFace;
+            float level = face ? 0.5f : a.level();
+            int kind = face ? 0 : a.kind();
             int k = count * 4;
             rects[k] = sprite.getU0();
             rects[k + 1] = sprite.getV0();
             rects[k + 2] = sprite.getU1();
             rects[k + 3] = sprite.getV1();
-            info[k] = ((rgb >> 16) & 0xFF) / 255f * a.level();
-            info[k + 1] = ((rgb >> 8) & 0xFF) / 255f * a.level();
-            info[k + 2] = (rgb & 0xFF) / 255f * a.level();
-            info[k + 3] = rgb == 0 ? 10f + a.kind() : a.kind();
+            info[k] = ((rgb >> 16) & 0xFF) / 255f * level;
+            info[k + 1] = ((rgb >> 8) & 0xFF) / 255f * level;
+            info[k + 2] = (rgb & 0xFF) / 255f * level;
+            info[k + 3] = rgb == 0 ? 10f + kind : kind;
             count++;
         }
     }

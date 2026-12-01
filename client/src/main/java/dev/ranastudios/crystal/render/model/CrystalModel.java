@@ -26,18 +26,30 @@ public record CrystalModel(
     String axis,       // upright | tilted | tumble
     float bob,         // 0 .. 2, 1 = vanilla height
     boolean ring,
-    float height) {    // blocks above the default float height, -0.5 .. 1
+    float height,      // blocks above the default float height, -0.5 .. 1
+    float opacity,     // 0.1 .. 1, the frosted and edges shells' fill (D-73)
+    String coreShape,  // sphere | cube | octahedron | none
+    float coreSize,    // 0.5 .. 2
+    String coreColour, // crystal (its colour, whitened by brightness) | a named colour
+    float coreBrightness, // 0 .. 1
+    float pulseAmount, // 0 .. 1, how much the core and glow swell
+    float coreSpin) {  // 0 .. 3, 1.6 = the core's default
 
     public static final List<String> PRESETS = List.of("pebble", "orb", "prism", "shard", "halo");
 
     /** A built-in preset; null for "vanilla" and "custom". */
     public static CrystalModel preset(String id) {
         return switch (id) {
-            case "pebble" -> new CrystalModel("cube", 0.35f, 1f, 2, "frosted", "accent", "none", 0.6f, 0.3f, 1f, "upright", 1f, false, 0f);
-            case "orb" -> new CrystalModel("cube", 1f, 0.95f, 1, "frosted", "accent", "none", 1f, 0.45f, 0.6f, "upright", 1f, false, 0f);
-            case "prism" -> new CrystalModel("cube", 0f, 1f, 2, "frosted", "accent", "white", 0.5f, 0.2f, 0.4f, "tilted", 0.8f, false, 0f);
-            case "shard" -> new CrystalModel("octahedron", 0f, 1.1f, 2, "edges", "accent", "none", 0.7f, 0.35f, 1.2f, "upright", 1f, false, 0f);
-            case "halo" -> new CrystalModel("cube", 0.35f, 1f, 2, "frosted", "accent", "none", 0.6f, 0.3f, 1f, "upright", 1f, true, 0f);
+            case "pebble" -> new CrystalModel("cube", 0.35f, 1f, 2, "frosted", "accent", "none", 0.6f, 0.3f, 1f, "upright", 1f, false, 0f,
+                0.4f, "sphere", 1f, "crystal", 0.6f, 0.3f, 1.6f);
+            case "orb" -> new CrystalModel("cube", 1f, 0.95f, 1, "frosted", "accent", "none", 1f, 0.45f, 0.6f, "upright", 1f, false, 0f,
+                0.4f, "sphere", 1f, "crystal", 1f, 0.3f, 1.6f);
+            case "prism" -> new CrystalModel("cube", 0f, 1f, 2, "frosted", "accent", "white", 0.5f, 0.2f, 0.4f, "tilted", 0.8f, false, 0f,
+                0.4f, "sphere", 1f, "crystal", 0.5f, 0.3f, 1.6f);
+            case "shard" -> new CrystalModel("octahedron", 0f, 1.1f, 2, "edges", "accent", "none", 0.7f, 0.35f, 1.2f, "upright", 1f, false, 0f,
+                0.15f, "sphere", 1f, "crystal", 0.7f, 0.3f, 1.6f);
+            case "halo" -> new CrystalModel("cube", 0.35f, 1f, 2, "frosted", "accent", "none", 0.6f, 0.3f, 1f, "upright", 1f, true, 0f,
+                0.4f, "sphere", 1f, "crystal", 0.6f, 0.3f, 1.6f);
             default -> null;
         };
     }
@@ -65,7 +77,14 @@ public record CrystalModel(
             CrystalConfig.s(Settings.CRYSTAL_AXIS),
             CrystalConfig.i(Settings.CRYSTAL_BOB) / 100f,
             CrystalConfig.on(Settings.CRYSTAL_RING),
-            CrystalConfig.i(Settings.CRYSTAL_HEIGHT) / 10f);
+            CrystalConfig.i(Settings.CRYSTAL_HEIGHT) / 10f,
+            CrystalConfig.i(Settings.CRYSTAL_OPACITY) / 100f,
+            CrystalConfig.s(Settings.CORE_SHAPE),
+            CrystalConfig.i(Settings.CORE_SIZE) / 100f,
+            CrystalConfig.s(Settings.CORE_COLOUR),
+            CrystalConfig.i(Settings.CORE_BRIGHTNESS) / 100f,
+            CrystalConfig.i(Settings.CORE_PULSE) / 100f,
+            CrystalConfig.i(Settings.CORE_SPIN) / 100f);
     }
 
     /** This model's value for one of the custom crystal settings (what the Models tab shows while a preset is picked). */
@@ -85,6 +104,13 @@ public record CrystalModel(
             case "crystal_bob" -> Math.round(bob * 100);
             case "crystal_ring" -> ring;
             case "crystal_height" -> Math.round(height * 10);
+            case "crystal_opacity" -> Math.round(opacity * 100);
+            case "core_shape" -> coreShape;
+            case "core_size" -> Math.round(coreSize * 100);
+            case "core_colour" -> coreColour;
+            case "core_brightness" -> Math.round(coreBrightness * 100);
+            case "core_pulse" -> Math.round(pulseAmount * 100);
+            case "core_spin" -> Math.round(coreSpin * 100);
             default -> CrystalConfig.get(o);
         };
     }
@@ -105,6 +131,13 @@ public record CrystalModel(
         CrystalConfig.set(Settings.CRYSTAL_BOB, Math.round(bob * 100));
         CrystalConfig.set(Settings.CRYSTAL_RING, ring);
         CrystalConfig.set(Settings.CRYSTAL_HEIGHT, Math.round(height * 10));
+        CrystalConfig.set(Settings.CRYSTAL_OPACITY, Math.round(opacity * 100));
+        CrystalConfig.set(Settings.CORE_SHAPE, coreShape);
+        CrystalConfig.set(Settings.CORE_SIZE, Math.round(coreSize * 100));
+        CrystalConfig.set(Settings.CORE_COLOUR, coreColour);
+        CrystalConfig.set(Settings.CORE_BRIGHTNESS, Math.round(coreBrightness * 100));
+        CrystalConfig.set(Settings.CORE_PULSE, Math.round(pulseAmount * 100));
+        CrystalConfig.set(Settings.CORE_SPIN, Math.round(coreSpin * 100));
         CrystalConfig.set(Settings.CRYSTAL_MODEL, "custom");
     }
 
@@ -210,6 +243,31 @@ public record CrystalModel(
             }
         }
         return new Mesh(data, tris.length);
+    }
+
+    /**
+     * A torus around the y axis: tube centre at distance 1 from the axis, tube radius {@code tube}; smooth normals.
+     */
+    public static Mesh torus(float tube, int around, int sides) {
+        float[] data = new float[around * sides * 6 * 6];
+        int o = 0;
+        for (int i = 0; i < around; i++) {
+            for (int j = 0; j < sides; j++) {
+                float[][] q = new float[4][];
+                int[][] corners = {{i, j}, {i, j + 1}, {i + 1, j + 1}, {i + 1, j}};
+                for (int k = 0; k < 4; k++) {
+                    double u = corners[k][0] * Math.PI * 2 / around, v = corners[k][1] * Math.PI * 2 / sides;
+                    float nx = (float) (Math.cos(v) * Math.cos(u)), ny = (float) Math.sin(v), nz = (float) (Math.cos(v) * Math.sin(u));
+                    float cx = (float) Math.cos(u), cz = (float) Math.sin(u);
+                    q[k] = new float[]{cx + nx * tube, ny * tube, cz + nz * tube, nx, ny, nz};
+                }
+                for (int idx : new int[]{0, 1, 2, 0, 2, 3}) {
+                    System.arraycopy(q[idx], 0, data, o, 6);
+                    o += 6;
+                }
+            }
+        }
+        return new Mesh(data, around * sides * 2);
     }
 
     public static Edges cubeEdges() {

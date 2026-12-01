@@ -67,9 +67,45 @@ public final class Settings {
     /** How high the crystal floats, in tenths of a block (0 = where it floats by default); the hitbox never moves. */
     public static final Opt.Int CRYSTAL_HEIGHT = add(new Opt.Int("crystal_height", Tab.MODELS, "crystal", 0, 0, -5, 10, 1, "", null));
     public static final Opt.Bool CRYSTAL_RING = add(new Opt.Bool("crystal_ring", Tab.MODELS, "crystal", false, null));
+    // D-73 (Custom crystal, like the ones above): the shell's see-through, and the core inside it
+    public static final Opt.Int CRYSTAL_OPACITY = add(new Opt.Int("crystal_opacity", Tab.MODELS, "crystal", 40, 40, 10, 100, 5, "%", null));
+    public static final Opt.Choice CORE_SHAPE = add(new Opt.Choice("core_shape", Tab.MODELS, "crystal", "sphere", "sphere",
+        List.of("sphere", "cube", "octahedron", "none"), null));
+    public static final Opt.Int CORE_SIZE = add(new Opt.Int("core_size", Tab.MODELS, "crystal", 100, 100, 50, 200, 10, "%", null));
+    public static final Opt.Choice CORE_COLOUR = add(new Opt.Choice("core_colour", Tab.MODELS, "crystal", "crystal", "crystal",
+        concat(List.of("crystal"), COLOURS.subList(0, COLOURS.size() - 1)), null));
+    public static final Opt.Int CORE_BRIGHTNESS = add(new Opt.Int("core_brightness", Tab.MODELS, "crystal", 60, 60, 0, 100, 5, "%", null));
+    public static final Opt.Int CORE_PULSE = add(new Opt.Int("core_pulse", Tab.MODELS, "crystal", 30, 30, 0, 100, 5, "%", null));
+    public static final Opt.Int CORE_SPIN = add(new Opt.Int("core_spin", Tab.MODELS, "crystal", 160, 160, 0, 300, 10, "%", null));
+
+    // Crystal extras (D-73): on top of any CC crystal, preset or Custom; all off by default
+    public static final Opt.Int RING_COUNT = add(new Opt.Int("ring_count", Tab.MODELS, "crystal_fx", 1, 1, 1, 3, 1, "", null));
+    public static final Opt.Int RING_SIZE = add(new Opt.Int("ring_size", Tab.MODELS, "crystal_fx", 100, 100, 50, 200, 10, "%", null));
+    public static final Opt.Int RING_THICKNESS = add(new Opt.Int("ring_thickness", Tab.MODELS, "crystal_fx", 100, 100, 25, 300, 25, "%", null));
+    public static final Opt.Int RING_TILT = add(new Opt.Int("ring_tilt", Tab.MODELS, "crystal_fx", 15, 15, 0, 90, 5, "°", null));
+    public static final Opt.Int RING_SPIN = add(new Opt.Int("ring_spin", Tab.MODELS, "crystal_fx", 50, 50, 0, 300, 10, "%", null));
+    public static final Opt.Choice RING_COLOUR = add(new Opt.Choice("ring_colour", Tab.MODELS, "crystal_fx", "crystal", "crystal",
+        concat(List.of("crystal"), COLOURS.subList(0, COLOURS.size() - 1)), null));
+    public static final Opt.Bool SPARKLES = add(new Opt.Bool("sparkles", Tab.MODELS, "crystal_fx", false, null));
+    public static final Opt.Int SPARKLE_COUNT = add(new Opt.Int("sparkle_count", Tab.MODELS, "crystal_fx", 6, 6, 2, 12, 1, "", null));
+    public static final Opt.Bool HALO = add(new Opt.Bool("halo", Tab.MODELS, "crystal_fx", false, null));
+    public static final Opt.Bool BASE_GLOW = add(new Opt.Bool("base_glow", Tab.MODELS, "crystal_fx", false, null));
+    public static final Opt.Int ORBS = add(new Opt.Int("orbs", Tab.MODELS, "crystal_fx", 0, 0, 0, 3, 1, "", null));
+    public static final Opt.Bool BEAM = add(new Opt.Bool("beam", Tab.MODELS, "crystal_fx", false, null));
+    public static final Opt.Int BEAM_HEIGHT = add(new Opt.Int("beam_height", Tab.MODELS, "crystal_fx", 6, 6, 2, 16, 1, "", null));
+    public static final Opt.Bool SHATTER = add(new Opt.Bool("shatter", Tab.MODELS, "crystal_fx", false, null));
 
     public static final Opt.Choice ANCHOR_MODEL = add(new Opt.Choice("anchor_model", Tab.MODELS, "anchor", "pips", "vanilla",
         List.of("pips", "vanilla"), null));
+    // Anchor options (D-73); only for the pips model
+    public static final Opt.Choice PIP_STYLE = add(new Opt.Choice("pip_style", Tab.MODELS, "anchor", "squares", "squares",
+        List.of("squares", "dots", "bars", "ring", "number"), null));
+    public static final Opt.Choice PIP_COLOUR = add(new Opt.Choice("pip_colour", Tab.MODELS, "anchor", "accent", "accent",
+        concat(List.of("accent"), COLOURS.subList(0, COLOURS.size() - 1)), null));
+    public static final Opt.Bool PIP_SIDES = add(new Opt.Bool("pip_sides", Tab.MODELS, "anchor", false, null));
+    public static final Opt.Bool ANCHOR_TOP_GLOW = add(new Opt.Bool("anchor_top_glow", Tab.MODELS, "anchor", false, null));
+    public static final Opt.Bool ANCHOR_FULL_PULSE = add(new Opt.Bool("anchor_full_pulse", Tab.MODELS, "anchor", false, null));
+    public static final Opt.Bool ANCHOR_FACE = add(new Opt.Bool("anchor_face", Tab.MODELS, "anchor", false, null));
     public static final Opt.Choice BLOCK_FACE = add(new Opt.Choice("block_face", Tab.MODELS, "blocks", "bevel", "vanilla",
         List.of("flat", "bevel", "grid", "vanilla"), null));
     public static final Opt.Choice TOTEM_POP = add(new Opt.Choice("totem_pop", Tab.MODELS, "totem", "flash", "vanilla",
@@ -116,6 +152,16 @@ public final class Settings {
         }
         ALL.add(opt);
         return opt;
+    }
+
+    /** The Models tab's crystal page is split in four (D-73): crystal, core, movement, extras. */
+    public static String crystalPage(Opt<?> o) {
+        return switch (o.id()) {
+            case "core_shape", "core_size", "core_colour", "core_brightness", "crystal_pulse", "core_pulse", "core_spin" -> "core";
+            case "crystal_spin", "crystal_axis", "crystal_bob", "crystal_height" -> "movement";
+            case "crystal_ring" -> "extras";
+            default -> "crystal_fx".equals(o.group()) ? "extras" : "crystal";
+        };
     }
 
     private static List<String> concat(List<String> a, List<String> b) {

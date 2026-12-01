@@ -111,10 +111,13 @@ public final class PreviewTextures {
         } else if (accent == 0) {
             c = new float[]{r, g, b};
         } else {
-            float level = kind == Kind.STYLED_CRYSTAL ? 0.42f : 1f;
+            // Anchor face like obsidian (D-73), as the terrain shader does it
+            boolean anchorFace = kind == Kind.RECOLOUR_ANCHOR && CrystalConfig.on(Settings.ANCHOR_FACE)
+                && "pips".equals(CrystalConfig.s(Settings.ANCHOR_MODEL));
+            float level = kind == Kind.STYLED_CRYSTAL ? 0.42f : anchorFace ? 0.5f : 1f;
             float ar = ARGB.red(accent) / 255f * level, ag = ARGB.green(accent) / 255f * level, ab = ARGB.blue(accent) / 255f * level;
             String style = CrystalConfig.s(Settings.BLOCK_FACE);
-            boolean styled = (kind == Kind.STYLED_CRYSTAL || kind == Kind.STYLED_ANCHOR) && !"vanilla".equals(style);
+            boolean styled = (kind == Kind.STYLED_CRYSTAL || kind == Kind.STYLED_ANCHOR || anchorFace) && !"vanilla".equals(style);
             if (styled) {
                 float k = switch (style) {
                     case "flat" -> 1f;

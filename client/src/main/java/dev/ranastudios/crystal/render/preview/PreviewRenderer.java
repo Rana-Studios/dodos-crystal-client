@@ -155,6 +155,8 @@ public final class PreviewRenderer extends PictureInPictureRenderer<PreviewRende
         pose.mulPose(Axis.ZP.rotationDegrees(180f));
         pose.mulPose(Axis.XP.rotationDegrees(s.pitch()));
         pose.mulPose(Axis.YP.rotationDegrees(s.yaw()));
+        // Where the viewer stands, as a world yaw: the anchor's number turns to it
+        viewerYaw = 180f - s.yaw();
         GpuBufferSlice before = RenderSystem.getShaderFog();
         try {
             use(fog, 1);
@@ -292,7 +294,8 @@ public final class PreviewRenderer extends PictureInPictureRenderer<PreviewRende
             vanillaCrystal(pose, age);
         } else {
             pose.translate(0f, -0.15f, 0f);
-            CrystalRenderer.draw(m, pose, this::draw, age, FULL_BRIGHT, new Quaternionf());
+            // Billboards face the screen: the preview looks at them from the other side of the world's camera
+            CrystalRenderer.draw(m, pose, this::draw, age, FULL_BRIGHT, new Quaternionf().rotationY((float) Math.PI), 0.15f);
         }
         pose.popPose();
     }
@@ -366,25 +369,17 @@ public final class PreviewRenderer extends PictureInPictureRenderer<PreviewRende
         pose.popPose();
     }
 
+    private float viewerYaw;
+
     private void anchor(PoseStack pose, float x, float y, float z, int charges) {
         cube(pose, x, y, z, PreviewTextures.Face.ANCHOR_TOP, PreviewTextures.Face.ANCHOR_SIDE, PreviewTextures.Face.ANCHOR_BOTTOM);
         if (!"pips".equals(CrystalConfig.s(Settings.ANCHOR_MODEL))) {
             return;
         }
-        int accent = Settings.rgb(CrystalConfig.s(Settings.ACCENT_ANCHOR));
-        if (accent == 0) {
-            accent = 0xFFFF8A2A;
-        }
-        int dim = ARGB.color(255, ARGB.red(accent) / 6, ARGB.green(accent) / 6, ARGB.blue(accent) / 6);
-        int on = accent;
-        float[][] pips = {{-0.17f, -0.17f}, {0.17f, -0.17f}, {0.17f, 0.17f}, {-0.17f, 0.17f}};
-        draw(pose, RenderTypes.entitySolid(AnchorPips.WHITE), (p, vc) -> {
-            for (int i = 0; i < 4; i++) {
-                int c = i < charges ? on : dim;
-                float cx = x + 0.5f + pips[i][0], cz = z + 0.5f + pips[i][1], h = 0.085f, top = y + 1.003f;
-                quadUp(vc, p, cx, top, cz, h, c);
-            }
-        });
+        pose.pushPose();
+        pose.translate(x + 0.5f, y + 1.0005f, z + 0.5f);
+        AnchorPips.drawOne(pose, this::draw, charges, FULL_BRIGHT, (System.nanoTime() % 60_000_000_000L) / 1e9f, viewerYaw);
+        pose.popPose();
     }
 
     private void pearl(PoseStack pose, float age) {

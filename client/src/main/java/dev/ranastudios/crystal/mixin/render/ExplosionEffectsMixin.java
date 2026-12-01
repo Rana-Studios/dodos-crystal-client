@@ -20,7 +20,10 @@ abstract class ExplosionEffectsMixin {
         target = "Lnet/minecraft/client/multiplayer/ClientLevel;addParticle(Lnet/minecraft/core/particles/ParticleOptions;DDDDDD)V"))
     private void crystal$puff(ClientLevel level, ParticleOptions particle, double x, double y, double z, double dx, double dy, double dz,
                               Operation<Void> original) {
-        if (RenderTweaks.explosionPuff(new Vec3(x, y, z))) {
+        // A crystal's explosion shatters it instead, when Shatter is on (D-73); explosion particles off means none
+        Vec3 at = new Vec3(x, y, z);
+        boolean shatter = RenderTweaks.explosionParticles() > 0f && dev.ranastudios.crystal.render.model.CrystalShatter.explosion(at);
+        if (!shatter && RenderTweaks.explosionPuff(at)) {
             original.call(level, particle, x, y, z, dx, dy, dz);
         }
     }
