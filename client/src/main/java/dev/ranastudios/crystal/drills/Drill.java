@@ -30,7 +30,7 @@ public interface Drill {
         return true;
     }
 
-    /** False when the drill can't be played under this ruleset ("vanilla" or "delve"): Refill is Minecraft CPVP only (D-52). */
+    /** False when the drill can't be played under this ruleset ("vanilla" or "delve"); Custom is Minecraft CPVP only (D-59; Refill was too, D-52). */
     default boolean allows(String ruleset) {
         return true;
     }

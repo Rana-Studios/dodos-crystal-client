@@ -125,7 +125,7 @@ public final class DrillManager {
             }
             p.setHealth(p.getMaxHealth());
             if (!m.run.restartsOnDeath()) {
-                // Refill: a failed refill ends the run, with its results, and no death screen
+                // A drill that ends on death: the run ends, with its results, and no death screen
                 if (m.state == PracticeSession.Phase.RUNNING) {
                     m.run.playerDied();
                 }
@@ -141,7 +141,9 @@ public final class DrillManager {
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> frozen(player) ? InteractionResult.FAIL : InteractionResult.PASS);
         UseItemCallback.EVENT.register((player, level, hand) -> frozen(player) ? InteractionResult.FAIL : InteractionResult.PASS);
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> frozen(player) ? InteractionResult.FAIL : InteractionResult.PASS);
-        AttackBlockCallback.EVENT.register((player, level, hand, pos, dir) -> frozen(player) ? InteractionResult.FAIL : InteractionResult.PASS);
+        // Crosshair Placement (D-77): a left-click is a shot, never the start of breaking the wall
+        AttackBlockCallback.EVENT.register((player, level, hand, pos, dir) -> frozen(player) || CrosshairTargets.frozen()
+            ? InteractionResult.FAIL : InteractionResult.PASS);
     }
 
     /** Server thread only. Null when this isn't a practice world. */
@@ -283,7 +285,7 @@ public final class DrillManager {
     /**
      * Puts {@code slot} in the player's hand on the server and on their screen. Setting it on
      * the server alone leaves the screen showing the old slot while the server uses the new
-     * one: in Refill that killed a player holding a totem the server thought was a sword.
+     * one: in Refill (D-52) that killed a player holding a totem the server thought was a sword.
      */
     public static void select(ServerPlayer player, int slot) {
         player.getInventory().setSelectedSlot(slot);

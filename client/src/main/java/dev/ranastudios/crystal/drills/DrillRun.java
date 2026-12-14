@@ -43,7 +43,7 @@ public interface DrillRun {
 
     /**
      * The drill's player was about to die (no totem left): instead of dying, the
-     * run ends and shows its results (Refill). Asked after {@link #restartsOnDeath}.
+     * run ends and shows its results (no drill since Refill went, D-77). Asked after {@link #restartsOnDeath}.
      */
     default boolean endsOnDeath() {
         return false;

@@ -22,6 +22,10 @@ abstract class MinecraftClicksMixin {
         if (pressed && (key == mc.options.keyAttack || key == mc.options.keyUse)) {
             DrillClicks.click();
         }
+        // Crosshair Placement (D-77): a fresh click of any mouse key is a shot where the crosshair is
+        if (pressed && (key == mc.options.keyAttack || key == mc.options.keyUse || key == mc.options.keyPickItem)) {
+            dev.ranastudios.crystal.drills.CrosshairTargets.click(mc.hitResult);
+        }
         return pressed;
     }
 }

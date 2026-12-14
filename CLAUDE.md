@@ -11,7 +11,7 @@ memory of a previous session.
 
 | File | Covers |
 |---|---|
-| `docs/DESIGN-v0_35.md` | everything: toggle, practice, kits, HUD, multiplayer, options, visuals, bundled mods, architecture, milestones |
+| `docs/DESIGN-v0_36.md` | everything: toggle, practice, kits, HUD, multiplayer, options, visuals, bundled mods, architecture, milestones |
 | `docs/DECISIONS.md` | resolved decisions with reasoning — check before re-opening anything |
 | `docs/ai-combat-fight-script.md` | how the AI Combat bot decides what to do (Edo's fight script, D-58); `python tools/ai_situations.py` lists every situation |
 
@@ -51,7 +51,7 @@ no reconnect after a kick): `python tools/mp_server_test.py` ("Crystal mp check"
 lines). M7 stage 1 self test (Freeplay and its dummy, both rulesets):
 `./gradlew :client:1.21.11:runFreeplayTest` ("Crystal freeplay check" lines). M7 stage 2
 (Anchor Drill and Safe Anchor, a bot in both rulesets): `./gradlew :client:1.21.11:runAnchorTest`
-("Crystal anchor check" lines). M7 stage 3 (Refill, D-Tap, Hit-Crystal, a bot in both
+("Crystal anchor check" lines). M7 stage 3 (D-Tap, Hit-Crystal, a bot in both
 rulesets): `./gradlew :client:1.21.11:runStage3Test` ("Crystal stage3 check" lines). M7 stage 4 (AI Combat v1, both rulesets):
 `./gradlew :client:1.21.11:runAiTest` ("Crystal ai check" lines). M8 stage 1 (Custom worlds against a real Paper server: EULA, boot, join, CrystalCore,
 SimpleWarps, stop, crash clean-up): `./gradlew :client:1.21.11:runCustomTest` ("Crystal custom check" lines). M9 stage 1 (the optimization pack on a first launch, run like a launcher, nine launches of

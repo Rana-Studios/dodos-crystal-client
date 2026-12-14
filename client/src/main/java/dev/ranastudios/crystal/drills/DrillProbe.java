@@ -6,19 +6,6 @@ import org.jspecify.annotations.Nullable;
 public final class DrillProbe {
     private DrillProbe() {}
 
-    /** Refill: WAIT, SECOND (between the two blows) or REFILL; null when Refill isn't running. */
-    public static @Nullable String refillPhase() {
-        RefillDrill.Run r = RefillDrill.current();
-        return r == null ? null : r.phaseForTest();
-    }
-
-    /** Refill: refills, wrong slots, died, out of totems. */
-    public static String refillState() {
-        RefillDrill.Run r = RefillDrill.current();
-        return r == null ? "none" : r.refillTicksForTest() + " wrong=" + r.wrongSlotsForTest()
-            + " died=" + r.diedForTest() + " out=" + r.outOfTotemsForTest();
-    }
-
     /** D-Tap / Hit-Crystal: the dummy. */
     public static @Nullable Dummy airDummy() {
         AirDrill.Run r = AirDrill.current();
