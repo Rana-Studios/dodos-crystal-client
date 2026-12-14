@@ -4,19 +4,8 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Refill, D-Tap and Hit-Crystal scores (D-52, D-53). */
+/** D-Tap and Hit-Crystal scores (D-53). */
 class Stage3ScoreTest {
-
-    @Test
-    void refillTopIsUnderASecond() {
-        assertEquals(100, RefillDrill.score(1.0, 6, 0));
-        assertEquals(100, RefillDrill.score(0.1, 6, 0));
-        // Twice as slow: 0.5^0.75
-        assertEquals(59, RefillDrill.score(2.0, 6, 0));
-        // A wrong slot in seven refills
-        assertEquals(88, RefillDrill.score(0.5, 7, 1));
-        assertEquals(0, RefillDrill.score(0.0, 0, 0));
-    }
 
     @Test
     void dTapTopIsOneEveryTwoSeconds() {

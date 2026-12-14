@@ -13,6 +13,7 @@
     "combat.TotemEventMixin",
     "combat.UseOnContextAccessor",
     "combat.UseTickMixin",
+    "CrosshairFreezeMixin",
     "CubeMapMixin",
     "delve.ConsumableMixin",
     "delve.EndCrystalItemMixin",

@@ -45,6 +45,13 @@ public final class WorldMeta {
         if (preset == null) {
             preset = "";
         }
+        if ("refill".equals(preset)) {
+            // Refill is gone (D-77): its worlds open as Freeplay, on the same flat ground; Freeplay has no score
+            preset = "freeplay";
+            settings = new JsonObject();
+            bestScore = -1;
+            recentScores = new ArrayList<>();
+        }
         if (settings == null) {
             settings = new JsonObject();
         }

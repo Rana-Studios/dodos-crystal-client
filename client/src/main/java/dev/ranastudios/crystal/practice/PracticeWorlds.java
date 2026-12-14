@@ -131,7 +131,7 @@ public final class PracticeWorlds {
     }
 
     /** Drills played on endless flat mushroom fields (D-50, D-52). */
-    private static final java.util.Set<String> FLAT_PRESETS = java.util.Set.of("freeplay", "refill", "d_tap", "hit_crystal", "ai_combat", "ccc");
+    private static final java.util.Set<String> FLAT_PRESETS = java.util.Set.of("freeplay", "d_tap", "hit_crystal", "ai_combat", "ccc");
 
     /** No mobs, no day cycle, no weather. */
     private static GameRuleMap newWorldRules() {

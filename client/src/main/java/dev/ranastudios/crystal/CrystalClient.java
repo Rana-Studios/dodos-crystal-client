@@ -42,6 +42,7 @@ public final class CrystalClient implements ClientModInitializer {
         DelveWorld.init();
         DelveAnchorRenderer.init();
         dev.ranastudios.crystal.render.model.CrystalShatter.init();
+        dev.ranastudios.crystal.render.CrosshairRenderer.init();
         DrillHud.init();
         Autopilot.initIfRequested();
     }

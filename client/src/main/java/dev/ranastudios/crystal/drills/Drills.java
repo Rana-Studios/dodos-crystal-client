@@ -19,7 +19,8 @@ public final class Drills {
         ALL.add(new FreeplayDrill());
         ALL.add(AnchorDrill.anchor());
         ALL.add(AnchorDrill.safeAnchor());
-        ALL.add(new RefillDrill());
+        // In Refill's place (D-77)
+        ALL.add(new CrosshairDrill());
         ALL.add(AirDrill.dTap());
         ALL.add(AirDrill.hitCrystal());
         ALL.add(new AiCombatDrill());
