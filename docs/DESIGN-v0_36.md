@@ -822,6 +822,7 @@ Kit items are Minecraft's ItemStack JSON, one string per slot (D-27); a full def
 
 **v0.36 (Dec 14, 2026)**
 
+- Released as **0.9.3** (0.9.2 skipped, Edo's pick): one jar for 1.21.11 and one for 26.3; CrystalCore unchanged, still 0.9.1.
 - Refill removed; **Crosshair Placement** in its place (D-77): frozen on a platform with an empty inventory, click inside rings on a wall with any mouse key; the rings shrink as you get faster; score = 85 × accuracy × efficiency plus a size bonus up to 15; both rulesets. Refill worlds open as Freeplay.
 - Safe Anchor (D-78): a 32×32 platform; any block anywhere, at any time; several anchors at once; every block placed is useful, never a miss. The rebuild after a blast still clears everything within 7 blocks.
 
